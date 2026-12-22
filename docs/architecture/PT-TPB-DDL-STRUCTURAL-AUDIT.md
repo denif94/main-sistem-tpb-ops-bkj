@@ -28,12 +28,12 @@ The recommendation contract orders overdue work ahead of ordinary work, but the 
 
 **Severity:** Medium; production integration still required.
 
-The local competency claim test now checks that every active required skill has a current `VERIFIED` user-skill record at or above the configured minimum level. It rejects missing, pending, rejected, expired, and insufficient-level credentials; expired requirements and optional requirements do not block a claim.
+The local competency claim test now checks that every active required skill has a current `VERIFIED` user-skill record at or above the configured minimum level, within its validity window, and linked to an `ACTIVE` skill master. It rejects missing, pending, rejected, expired, insufficient-level, and inactive-skill credentials; expired requirements and optional requirements do not block a claim.
 
 Synthetic benchmark with 1,000 unrelated user-skill rows and eight claim attempts:
-- Without the candidate index: 5,129 Rows Read; EXPLAIN reports `SCAN us`.
-- With `user_skills(user_id, skill_id, verification_status)`: 45 Rows Read; EXPLAIN reports an indexed SEARCH.
-- Rows Read reduction: 99.12%.
+- Without the candidate index: 5,149 Rows Read; EXPLAIN reports `SCAN us`.
+- With `user_skills(user_id, skill_id, verification_status)`: 60 Rows Read; EXPLAIN reports an indexed SEARCH.
+- Rows Read reduction: 98.83%.
 - A user-skill insert increased from 2 to 3 Rows Written in the local D1-compatible runtime (one extra index write).
 
 Decision: retain `ix_user_skills_claim_eligibility` in the review DDL draft because the measured read reduction is large relative to one extra write per user-skill mutation. Reassess using the full operational workload before deployment. No index is added yet for `ticket_skill_requirements`; its small lookup path has not demonstrated a net benefit. If the competency matrix is not configured for a Ticket Type, no skill requirement is invented.
