@@ -10,7 +10,8 @@ import {
   markCommandConflict,
   markEvidenceVerified,
   openOfflineStore,
-  purgeVerifiedEvidence
+  purgeVerifiedEvidence,
+  reconcileConflict
 } from "../offline/outbox-store.js";
 
 let db;
@@ -127,6 +128,57 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
 
     expect(await getCommand(db, "cmd-should-rollback")).toBeUndefined();
     expect((await getEvidence(db, "photo-duplicate")).commandId).toBe("cmd-original");
+  });
+
+  it("reconciles a conflict with a new command ID while reusing the same local evidence Blob", async () => {
+    const oldCommandId = "cmd-before-reconcile";
+    const newCommandId = "cmd-after-reconcile";
+    await enqueueCommand(db, packet(oldCommandId, "ticket-reconcile", "photo-reconcile"));
+    await markCommandConflict(db, oldCommandId, {
+      ok: false, code: "STALE_VERSION", currentVersion: 4
+    });
+
+    await reconcileConflict(db, oldCommandId, {
+      commandId: newCommandId,
+      ticketId: "ticket-reconcile",
+      commandType: "SUBMIT_WORK_RECONCILED",
+      expectedVersion: 4,
+      payloadSha256: "c".repeat(64),
+      payload: { result: "reconciled after refresh" },
+      createdAt: 2
+    });
+
+    const oldCommand = await getCommand(db, oldCommandId);
+    const newCommand = await getCommand(db, newCommandId);
+    const evidence = await getEvidence(db, "photo-reconcile");
+    expect(oldCommand.syncState).toBe("CONFLICT");
+    expect(newCommand.syncState).toBe("READY");
+    expect(newCommand.supersedesCommandId).toBe(oldCommandId);
+    expect(newCommand.evidenceIds).toEqual(["photo-reconcile"]);
+    expect(evidence.commandId).toBe(oldCommandId);
+    expect(await evidence.blob.text()).toBe("synthetic-image-bytes");
+
+    await acknowledgeAcceptedCommand(db, newCommandId, {
+      ok: true, ticketId: "ticket-reconcile", version: 5
+    });
+    expect(await getCommand(db, newCommandId)).toBeUndefined();
+    expect((await getEvidence(db, "photo-reconcile")).commandAcked).toBe(true);
+    expect((await getCommand(db, oldCommandId)).syncState).toBe("CONFLICT");
+  });
+
+  it("serializes duplicate command enqueue attempts from two database connections", async () => {
+    const secondConnection = await openOfflineStore(dbName);
+    const samePacket = packet("cmd-two-tabs", "ticket-two-tabs", "photo-two-tabs");
+    const outcomes = await Promise.allSettled([
+      enqueueCommand(db, samePacket),
+      enqueueCommand(secondConnection, samePacket)
+    ]);
+    closeOfflineStore(secondConnection);
+
+    expect(outcomes.filter(item => item.status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.filter(item => item.status === "rejected")).toHaveLength(1);
+    expect((await getCommand(db, "cmd-two-tabs")).syncState).toBe("READY");
+    expect((await getEvidence(db, "photo-two-tabs")).commandId).toBe("cmd-two-tabs");
   });
 
   it("keeps per-Ticket sync outcomes independent and excludes conflicts from the ready queue", async () => {
