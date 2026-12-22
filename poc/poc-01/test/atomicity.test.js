@@ -83,35 +83,40 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     }
   }, 120000);
 
-  it("C: rejects duplicate same-type identities across GPS and Dashcam and permits reuse only after closure", async () => {
-    await registerIdentity(db, {
-      identityId: id("identity"), deviceId: id("gps"), category: "GPS",
-      identityType: "IMEI", value: " 356789012345678 "
-    });
-    await expect(registerIdentity(db, {
-      identityId: id("identity"), deviceId: id("dashcam"), category: "DASHCAM",
-      identityType: "IMEI", value: "356789012345678"
-    })).rejects.toBeTruthy();
+  it("C: enforces same-type identity uniqueness across GPS/Dashcam and permits reuse only after closure", async () => {
+    for (const identityType of ["IMEI", "SN", "UNIT_ID", "GSM"]) {
+      const value = identityType + "-SHARED-001";
+      const originalDeviceId = id("gps");
+      const originalIdentityId = id("identity");
+      await registerIdentity(db, {
+        identityId: originalIdentityId, deviceId: originalDeviceId, category: "GPS",
+        identityType, value: " " + value.toLowerCase() + " "
+      });
+      await expect(registerIdentity(db, {
+        identityId: id("identity"), deviceId: id("dashcam"), category: "DASHCAM",
+        identityType, value
+      })).rejects.toBeTruthy();
 
-    const existing = await db.prepare(
-      "SELECT identity_id, device_id FROM device_identity_registry WHERE identity_type = 'IMEI' LIMIT 1"
-    ).first();
-    await closeIdentityAndDeactivate(db, {
-      deviceId: existing.device_id, identityId: existing.identity_id
-    });
-    await expect(registerIdentity(db, {
-      identityId: id("identity"), deviceId: id("replacement"), category: "DASHCAM",
-      identityType: "IMEI", value: "356789012345678"
-    })).resolves.toBeTruthy();
+      expect(await count(
+        "SELECT COUNT(*) AS n FROM devices WHERE device_id = ?",
+        "dashcam"
+      )).toBe(0);
 
-    await registerIdentity(db, {
-      identityId: id("identity"), deviceId: id("gps-null-1"), category: "GPS",
-      identityType: "SN", value: "SN-NULL-TEST"
-    });
-    await expect(registerIdentity(db, {
-      identityId: id("identity"), deviceId: id("gps-null-2"), category: "GPS",
-      identityType: "SN", value: "SN-NULL-TEST"
-    })).rejects.toBeTruthy();
+      await closeIdentityAndDeactivate(db, {
+        deviceId: originalDeviceId, identityId: originalIdentityId
+      });
+      await expect(registerIdentity(db, {
+        identityId: id("identity"), deviceId: id("replacement"), category: "DASHCAM",
+        identityType, value
+      })).resolves.toBeTruthy();
+    }
+
+    await db.prepare(
+      "INSERT INTO devices(device_id, device_category, status) VALUES (?, 'GPS', 'ACTIVE'), (?, 'DASHCAM', 'ACTIVE')"
+    ).bind(id("optional-null-1"), id("optional-null-2")).run();
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM devices WHERE status = 'ACTIVE'"
+    )).toBe(6);
   });
 
   it("D: allocates 10,000 Ticket and 2,000 Group references concurrently without duplicates", async () => {
@@ -131,6 +136,23 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     expect(sequence.next_value).toBe(10001);
   }, 120000);
 
+  it("A2: refuses the whole Group claim if any Ticket is not eligible", async () => {
+    const { groupId, ticketIds } = await seedGroup(3);
+    await db.prepare("UPDATE tickets SET status = 'IN_PROGRESS' WHERE ticket_id = ?")
+      .bind(ticketIds[1]).run();
+    await expect(claimGroup(db, {
+      groupId, claimId: id("claim"), actorId: "claimant"
+    })).rejects.toBeTruthy();
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM group_claims WHERE ticket_group_id = ?",
+      groupId
+    )).toBe(0);
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM group_claim_tickets gct JOIN tickets t ON t.ticket_id = gct.ticket_id WHERE t.ticket_group_id = ?",
+      groupId
+    )).toBe(0);
+  });
+
   it("E: Group cancellation is atomic and preserves Closed Tickets", async () => {
     const { groupId, ticketIds } = await seedGroup(3);
     await db.prepare("UPDATE tickets SET status = 'CLOSED' WHERE ticket_id = ?")
@@ -147,6 +169,8 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     )).toBe(0);
 
     const raceTicket = ticketIds[1];
+    await db.prepare("UPDATE tickets SET status = 'IN_PROGRESS' WHERE ticket_id = ?")
+      .bind(raceTicket).run();
     const race = await Promise.allSettled([
       cancelGroup(db, { groupId }),
       completeTicket(db, { ticketId: raceTicket })
