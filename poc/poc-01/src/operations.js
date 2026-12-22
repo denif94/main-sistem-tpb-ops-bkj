@@ -91,9 +91,10 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
             SELECT 1 FROM processor_locks pl
             WHERE pl.ticket_id = tickets.ticket_id
               AND pl.actor_id = ?
+              AND pl.lock_id = ?
               AND pl.released_at IS NULL
           )
-      `).bind(ticketId, actorId)
+      `).bind(ticketId, actorId, lockId)
     ]);
   } catch (error) {
     if (/UNIQUE constraint failed: processor_locks\./i.test(error.message || "")) {
