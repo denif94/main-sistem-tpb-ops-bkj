@@ -3,7 +3,7 @@
 | Metadata | Value |
 |---|---|
 | Document ID | PTTPB-PERM-001 |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Authorization baseline |
 | Depends on | `/PRD.md`, Architecture Specification |
 
@@ -213,9 +213,9 @@ Audit fields: actor, action, entity, timestamp, location, old/new values, reason
 
 1. Confirm whether per-user permission overrides are enabled in MVP or all permissions are role + location only.
 2. Define exact assigned-location scope for each initial user.
-3. Define which roles may edit a draft Ticket before first claim; PRD only establishes that all users may create.
+3. Closed by owner: draft Ticket is editable only by its Creator; after submission only effective PIC or Superuser may edit.
 4. Define whether Supervisor/Manager may change Group PIC within their managed scope.
-5. Define technical operator identity and whether it is an application role or external infrastructure operator.
+5. Closed by owner: no Technical Operator application role or account exists. Any assisting technical person must work under direct in-person Superuser supervision and be recorded in audit metadata.
 6. Confirm last-active-Superuser safeguard.
 
 **End of Permission Matrix**
