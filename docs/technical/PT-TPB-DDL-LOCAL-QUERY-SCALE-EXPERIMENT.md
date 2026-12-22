@@ -114,3 +114,37 @@ The experiment removed all automatic ORDER BY clauses and measured the proposed 
 - Test full-text search (including FTS index maintenance writes) before deciding whether broad text search is retained.
 
 **Gate remains HOLD:** this experiment only covers first-page queue retrieval and simple search predicates. It does not include authorization joins, active claim/execution exclusions, skills, full-text indexing, stable pagination, full command cycles, sync, audit writes, or other modules. No hosted D1 test was run.
+
+
+## 6. Numeric Vehicle ID exact-search experiment — Run #43
+
+**Workflow:** Run #43 — `51098351029` (success), commit `67dd1bf304e4a5a7aed5eae726d25f9f87396345`.  
+**Runtime:** Local Workers D1-compatible runtime; not hosted Cloudflare D1.  
+**Fixture:** 100,000 synthetic Vehicle-to-Ticket lookup rows, 20 Work Locations, 5,000 distinct numeric Vehicle IDs.  
+**Suite:** Legacy POC 17/17; DDL suite 10/10.
+
+The DDL v0.1 currently has no Vehicle entity or Vehicle ID field. Therefore this experiment used a separate local-only fixture table; it did not change the operational DDL.
+
+| Query shape | Returned | Rows Read | Query plan |
+|---|---:|---:|---|
+| Exact Vehicle ID + Work Location, without index | 10 | **45,001** | Full table scan |
+| Exact Vehicle ID + Work Location, with composite index | 10 | **10** | Indexed search |
+
+Candidate index:
+```sql
+CREATE INDEX ix_vehicle_search_location_id
+ON vehicle_search_fixture(work_location_id, vehicle_id);
+```
+
+Additional observations:
+- One matching Vehicle ID may return multiple Tickets; the result is capped at 10. Production behavior must define whether the UI lists Tickets or a Vehicle detail with related Tickets.
+- Same numeric Vehicle ID values were deliberately allowed at different Work Locations. Work Location scoping is therefore part of the lookup and authorization predicate.
+- Vehicle ID was stored as TEXT with digits-only validation. Input `00001` preserved leading zeros and matched correctly.
+- Invalid alphanumeric input `12A34` matched zero rows.
+- Measured insert Rows Written were 3 without and 3 with the candidate index in this local fixture. This is one isolated insert measurement, not proof of zero write overhead for hosted D1 or bulk updates.
+
+### Recommendation
+
+For the search field, accept digits only and use exact equality, never `LIKE '%term%'`. Keep Vehicle ID stored as TEXT to preserve formatting/leading zeros. Include the authorized Work Location (or authorized scope predicate) in the lookup. The composite index is a strong candidate for a real Vehicle master / Ticket-to-Vehicle relationship, but must be tested against the final normalized schema and complete write lifecycle before adoption.
+
+**Gate remains HOLD:** the local fixture demonstrates a large read reduction for exact numeric lookup, but it is not a test of a production Vehicle schema, real data distribution, multiple vehicle associations, stable queue pagination, full-text needs, or complete authorization/command cycles. No hosted D1 request was made.
