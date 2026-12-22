@@ -5,9 +5,15 @@ on:
     branches:
       - poc/poc-01-d1-efficiency-audit
       - poc/poc-01-bug-hunt-hardening
+      - architecture/pttpb-redesign-stage-1
     paths:
       - "poc/poc-01/**"
       - ".github/workflows/poc-01-efficiency.yml"
+      - "docs/architecture/PT-TPB-DDL-DRAFT-v0.1.sql"
+      - "poc/poc-01/test/ddl-*"
+      - "poc/poc-01/vitest.ddl.config.js"
+      - "poc/poc-01/wrangler.ddl-test.jsonc"
+      - "poc/poc-01/package.json"
   workflow_dispatch:
 
 permissions:
@@ -34,8 +40,10 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund --legacy-peer-deps
 
-      - name: Run local D1 compatibility tests
+      - name: Run existing POC-01 local D1 compatibility tests
         run: npm test
+      - name: Run isolated PT TPB DDL draft local D1 compatibility tests
+        run: npm run test:ddl
 
       - name: Upload local test evidence
         if: always()
