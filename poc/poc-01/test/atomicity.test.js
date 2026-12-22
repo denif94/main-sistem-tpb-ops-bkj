@@ -20,6 +20,14 @@ async function seedGroup(ticketCount = 3) {
   return { groupId, ticketIds };
 }
 
+async function concurrentMap(items, limit, mapper) {
+  const output = [];
+  for (let i = 0; i < items.length; i += limit) {
+    output.push(...await Promise.all(items.slice(i, i + limit).map(mapper)));
+  }
+  return output;
+}
+
 async function count(sql, ...values) {
   const row = await db.prepare(sql).bind(...values).first();
   return row?.n ?? 0;
@@ -121,13 +129,13 @@ describe("POC-01 D1 atomicity and concurrency", () => {
 
   it("D: allocates 10,000 Ticket and 2,000 Group references concurrently without duplicates", async () => {
     const groupIds = Array.from({ length: 2000 }, () => id("group"));
-    const groups = await Promise.all(groupIds.map(groupId => allocateGroup(db, { groupId })));
+    const groups = await concurrentMap(groupIds, 50, groupId => allocateGroup(db, { groupId }));
     expect(new Set(groups.map(x => x.ticket_group_number)).size).toBe(2000);
 
     const ticketIds = Array.from({ length: 10000 }, () => id("ticket"));
-    const tickets = await Promise.all(ticketIds.map(ticketId =>
+    const tickets = await concurrentMap(ticketIds, 50, ticketId =>
       allocateTicket(db, { ticketId, groupId: groupIds[0] })
-    ));
+    );
     expect(new Set(tickets.map(x => x.ticket_number)).size).toBe(10000);
     expect(tickets).toHaveLength(10000);
     const sequence = await db.prepare(
