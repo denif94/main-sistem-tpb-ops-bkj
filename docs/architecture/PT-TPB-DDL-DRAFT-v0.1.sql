@@ -1,5 +1,6 @@
 -- PT TPB Operational System
 -- DDL v0.1 — REVIEW DRAFT ONLY
+-- Synthetic validator fixtures live in scripts/; they are not production data.
 -- Target: Cloudflare D1 / SQLite
 -- This file is intentionally stored under docs/, not migrations/.
 -- Do not apply to any database until reviewed and explicitly approved.
