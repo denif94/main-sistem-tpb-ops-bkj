@@ -662,7 +662,7 @@ No hosted D1 test until local simulation passes all correctness gates and the mo
 
 1. After the first successful Ticket claim, show a one-time recommendation prompt for other eligible queued Tickets matching Customer + exact Work Location/Site.
 2. Recommendations are additionally filtered by the actor's location scope, team assignment, competency/required skill, equipment access where applicable, and priority eligibility.
-3. Sort urgent/overdue first, then oldest created time, then stable Ticket ID. Do not use repeated random ordering.
+3. Keep REVISION as a distinct priority queue ahead of ordinary QUEUED/PENDING recommendations. Within each priority bucket, sort urgent/overdue first, then oldest created time, then stable Ticket ID. Do not use repeated random ordering.
 4. Initial page size is at most 20 candidates. More candidates are fetched only on explicit user request using keyset pagination.
 5. User may select none, some, or all visible eligible Tickets. No auto-claim of unselected Tickets.
 6. Selected Ticket claims are processed independently with per-Ticket accepted/conflict outcomes. A contested Ticket does not block other eligible selected Tickets.
