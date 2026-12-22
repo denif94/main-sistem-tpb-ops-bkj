@@ -1,4 +1,4 @@
-name: PT TPB DDL Draft SQLite Smoke Validation
+name: PT TPB DDL Draft SQLite Smoke Validation (retry)
 
 on:
   push:
