@@ -133,7 +133,7 @@ CREATE TABLE user_location_scopes (
 
 CREATE UNIQUE INDEX ux_user_location_scope_current
   ON user_location_scopes(user_id, work_location_id)
-  WHERE status = 'ACTIVE' AND valid_until IS NULL;
+  WHERE status = 'ACTIVE';
 
 CREATE TABLE ticket_types (
   ticket_type_id TEXT PRIMARY KEY,
