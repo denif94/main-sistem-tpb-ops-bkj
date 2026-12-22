@@ -319,5 +319,4 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     }
     expect(localOutbox).toHaveLength(0);
   });
-  });
 });
