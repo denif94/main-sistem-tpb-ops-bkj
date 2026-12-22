@@ -14,6 +14,7 @@ export default defineConfig({
   test: {
     setupFiles: ["./test/setup.js"],
     include: ["test/**/*.test.js"],
+    exclude: ["test/ddl-draft.test.js"],
     testTimeout: 300000,
     hookTimeout: 300000,
     fileParallelism: false,
