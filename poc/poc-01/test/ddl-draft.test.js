@@ -51,7 +51,7 @@ async function seedBase() {
       const priority = i % 29 === 0 ? "URGENT" : i % 13 === 0 ? "HIGH" : i % 5 === 0 ? "LOW" : "NORMAL";
       const pendingReason = status === "PENDING" ? "WAITING_PART" : null;
       const revisionReason = status === "REVISION" ? "NEED_MORE_EVIDENCE" : null;
-      const dueAt = i % 10 === 0 ? 500 + i : null;
+      const dueAt = i % 10 === 0 ? 1500 + i : null;
       batch.push(db.prepare(ticketSql).bind(...[
         "t" + n, null, "c1", location, "type1", priority, status,
         "Synthetic ticket " + n, "u1", 1000 + i, 1000 + i, dueAt, 1,
