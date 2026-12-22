@@ -32,9 +32,6 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund --legacy-peer-deps
 
-      - name: Install pinned IndexedDB test dependency
-        run: npm install --no-save --no-package-lock --legacy-peer-deps fake-indexeddb@6.2.2
-
       - name: Run existing POC-01 local D1 compatibility tests
         run: npm test
       - name: Run isolated PT TPB DDL draft local D1 compatibility tests
