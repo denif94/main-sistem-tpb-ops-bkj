@@ -5,7 +5,9 @@ function conflict(message) {
 }
 
 export async function claimGroup(db, { groupId, claimId, actorId }) {
-  const results = await db.batch([
+  let results;
+  try {
+    results = await db.batch([
       db.prepare(`
         INSERT INTO group_claims(claim_id, ticket_group_id, actor_id)
         SELECT ?, tg.ticket_group_id, ?
@@ -47,14 +49,22 @@ export async function claimGroup(db, { groupId, claimId, actorId }) {
           )
       `).bind(claimId, groupId, claimId)
     ]);
-    const claimed = results[0]?.meta?.changes ?? 0;
+  } catch (error) {
+    if (/UNIQUE constraint failed: group_claims\.ticket_group_id/i.test(error.message || "")) {
+      throw conflict("GROUP_ALREADY_CLAIMED");
+    }
+    throw error;
+  }
+  const claimed = results[0]?.meta?.changes ?? 0;
     const linked = results[1]?.meta?.changes ?? 0;
   if (claimed !== 1 || linked < 1) throw conflict("GROUP_NOT_CLAIMABLE");
   return { claimId, groupId, actorId, ticketCount: linked };
 }
 
 export async function startWork(db, { ticketId, lockId, actorId }) {
-  const results = await db.batch([
+  let results;
+  try {
+    results = await db.batch([
       db.prepare(`
         INSERT INTO processor_locks(lock_id, ticket_id, actor_id)
         SELECT ?, t.ticket_id, ?
@@ -79,6 +89,12 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
           )
       `).bind(ticketId, actorId)
     ]);
+  } catch (error) {
+    if (/UNIQUE constraint failed: processor_locks\./i.test(error.message || "")) {
+      throw conflict("TICKET_ALREADY_LOCKED");
+    }
+    throw error;
+  }
   if ((results[0]?.meta?.changes ?? 0) !== 1 ||
       (results[1]?.meta?.changes ?? 0) !== 1) {
     throw conflict("TICKET_LOCK_NOT_ACQUIRED");
