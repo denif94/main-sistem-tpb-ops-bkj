@@ -1,5 +1,5 @@
 import {
-  claimGroup, startWork, allocateGroup, allocateTicket, createGroupWithFirstTicket, cancelGroup,
+  claimGroup, startWork, allocateTicket, createGroupWithFirstTicket, cancelGroup,
   registerIdentity, closeIdentityAndDeactivate, completeTicket, injectAtomicFailure
 } from "./operations.js";
 
