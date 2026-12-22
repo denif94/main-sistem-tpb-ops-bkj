@@ -26,10 +26,11 @@ CREATE UNIQUE INDEX ux_group_claim_active
 CREATE TABLE group_claim_tickets (
   claim_id TEXT NOT NULL REFERENCES group_claims(claim_id),
   ticket_id TEXT NOT NULL REFERENCES tickets(ticket_id),
+  released_at TEXT,
   PRIMARY KEY (claim_id, ticket_id)
 );
 CREATE UNIQUE INDEX ux_group_claim_ticket_active
-  ON group_claim_tickets(ticket_id);
+  ON group_claim_tickets(ticket_id) WHERE released_at IS NULL;
 
 CREATE TABLE processor_locks (
   lock_id TEXT PRIMARY KEY,
