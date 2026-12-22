@@ -2,8 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 
 const db = env.DDL_DB;
-const id = (prefix) => prefix + "-" + crypto.randomUUID();
-
 async function run(sql, values = []) {
   return db.prepare(sql).bind(...values).run();
 }
@@ -34,7 +32,7 @@ async function seedBase() {
     const n = String(i).padStart(2, "0");
     locationRows.push(db.prepare(
       "INSERT INTO work_locations (work_location_id, customer_id, location_code, location_name, site_name, area_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)"
-    ).bind(["loc" + n, "c1", "LOC-" + n, "Location " + n, "Site " + n, "Area " + n, "ACTIVE", 1, 1]));
+    ).bind("loc" + n, "c1", "LOC-" + n, "Location " + n, "Site " + n, "Area " + n, "ACTIVE", 1, 1));
   }
   await db.batch(locationRows);
   await run(
@@ -150,6 +148,10 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     await expect(run("UPDATE ticket_events SET event_type='ALTERED' WHERE ticket_event_id='te1'")).rejects.toThrow();
     await expect(run("DELETE FROM ticket_events WHERE ticket_event_id='te1'")).rejects.toThrow();
 
+    await run(
+      "UPDATE mobilization_batches SET status='IN_PROGRESS', updated_at=?, version=? WHERE batch_id=?",
+      [52, 2, "b1"]
+    );
     await run(
       "INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?)",
       ["be1", "b1", "STARTED", "u1", 52, 2, null, null]
