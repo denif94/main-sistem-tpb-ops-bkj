@@ -52,13 +52,20 @@ Missing group-scoped indexes are a credible source of repeated table scans as hi
 ## 4. Additive index candidate
 
 Migration `0002_query_efficiency_indexes.sql` adds:
-- `idx_tickets_group_status(ticket_group_id, status)`;
+- `idx_tickets_group_ticket_status(ticket_group_id, ticket_id, status)`;
 - `idx_device_identity_device_valid_to(device_id, valid_to)`;
 - `idx_audit_events_entity_event(entity_id, event_type)`.
 
-The first index targets the highest-confidence repeated access path. The second supports active-identity lookup during device closure. The third supports entity-scoped audit history.
+The first index supports group-scoped ticket access and preserves ticket_id ordering for inspection while including status. The second supports identity lookup during device closure. The third supports entity-scoped audit history.
 
-These indexes are candidates, not proof of quota compliance. Their effect must be measured with identical synthetic data and query workloads. Indexes add storage and write-maintenance overhead; retain only indexes that demonstrate a net benefit.
+A local SQLite query-plan simulation with 10,000 synthetic Tickets, 3,000 identity rows, and 10,000 audit rows showed:
+- Before: group ticket, eligibility, device identity, and audit queries used table scans or the ticket primary-key index.
+- After: the group ticket query used the new group index; eligibility used a covering index; device closure and audit lookup used covering indexes.
+- The first simulation index ordering caused a temporary sort for the group inspection query. The candidate index was revised to put ticket_id before status so the inspection order can be preserved.
+
+This is supplemental SQLite planner evidence only. It is not Cloudflare D1/SQLite engine evidence and does not measure D1 row-read quotas. D1 query plans and before/after hosted metrics remain required.
+
+These indexes are candidates, not proof of quota compliance. Indexes add storage and write-maintenance overhead; retain only indexes that demonstrate a net benefit.
 
 ## 5. Required next measurements
 
