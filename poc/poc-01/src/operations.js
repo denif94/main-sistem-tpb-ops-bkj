@@ -101,15 +101,17 @@ export async function registerIdentity(db, {
 }) {
   const normalized = String(value).trim().toUpperCase();
   if (!normalized) throw new Error("IDENTITY_VALUE_REQUIRED");
-  await db.prepare(
-    "INSERT INTO devices(device_id, device_category, status) VALUES (?, ?, 'ACTIVE')"
-  ).bind(deviceId, category).run();
-  await db.prepare(`
-    INSERT INTO device_identity_registry(
-      identity_id, device_id, identity_type, normalized_identity_value
-    )
-    VALUES (?, ?, ?, ?)
-  `).bind(identityId, deviceId, identityType, normalized).run();
+  await db.batch([
+    db.prepare(
+      "INSERT INTO devices(device_id, device_category, status) VALUES (?, ?, 'ACTIVE')"
+    ).bind(deviceId, category),
+    db.prepare(`
+      INSERT INTO device_identity_registry(
+        identity_id, device_id, identity_type, normalized_identity_value
+      )
+      VALUES (?, ?, ?, ?)
+    `).bind(identityId, deviceId, identityType, normalized)
+  ]);
   return { deviceId, identityType, normalized };
 }
 
