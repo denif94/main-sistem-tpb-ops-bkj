@@ -265,5 +265,57 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
       "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id='idem-sync-conflict'"
     ).first();
     expect(Number(conflictReceipt.n)).toBe(0);
+
+  it("replays an accepted command after a simulated lost acknowledgement without duplicate writes", async () => {
+    const ticketId = "idem-ticket-lost-ack";
+    const commandId = "idem-cmd-lost-ack";
+    await seedTicket(ticketId);
+
+    const localOutbox = [{
+      ticketId,
+      commandId,
+      payloadHash: "3".repeat(64),
+      expectedVersion: 1,
+      evidence: [{ localId: "photo-lost-ack", sha256: "c".repeat(64) }]
+    }];
+
+    // Server commits, but the client simulates a dropped response and keeps its outbox item.
+    const firstServerResult = await submitCommand(localOutbox[0]);
+    expect(firstServerResult.kind).toBe("ACCEPTED");
+    expect(localOutbox).toHaveLength(1);
+
+    const eventBeforeRetry = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_events WHERE command_id=?"
+    ).bind(commandId).first();
+    const receiptBeforeRetry = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id=?"
+    ).bind(commandId).first();
+
+    // Client retries the exact same command after reconnecting.
+    const retryResult = await submitCommand(localOutbox[0]);
+    expect(retryResult.kind).toBe("REPLAY");
+    expect(retryResult.response).toEqual(firstServerResult.response);
+
+    const eventAfterRetry = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_events WHERE command_id=?"
+    ).bind(commandId).first();
+    const receiptAfterRetry = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id=?"
+    ).bind(commandId).first();
+    const ticket = await db.prepare(
+      "SELECT status, version FROM tickets WHERE ticket_id=?"
+    ).bind(ticketId).first();
+
+    expect(Number(eventAfterRetry.n)).toBe(Number(eventBeforeRetry.n));
+    expect(Number(receiptAfterRetry.n)).toBe(Number(receiptBeforeRetry.n));
+    expect(ticket.status).toBe("IN_PROGRESS");
+    expect(Number(ticket.version)).toBe(2);
+
+    // Only a confirmed acknowledgement permits local outbox removal.
+    if (retryResult.kind === "ACCEPTED" || retryResult.kind === "REPLAY") {
+      localOutbox.splice(0, 1);
+    }
+    expect(localOutbox).toHaveLength(0);
+  });
   });
 });
