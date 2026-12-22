@@ -300,4 +300,36 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       groupId
     )).toBe(1);
   });
+
+  it("F: uses group, device-identity, and audit indexes for targeted lookups", async () => {
+    const checks = [
+      {
+        sql: "EXPLAIN QUERY PLAN SELECT ticket_id, status FROM tickets WHERE ticket_group_id = ? ORDER BY ticket_id",
+        value: "group-plan",
+        index: "idx_tickets_group_ticket_status"
+      },
+      {
+        sql: "EXPLAIN QUERY PLAN SELECT 1 FROM tickets WHERE ticket_group_id = ? AND status NOT IN ('QUEUED','PENDING')",
+        value: "eligibility-plan",
+        index: "idx_tickets_group_ticket_status"
+      },
+      {
+        sql: "EXPLAIN QUERY PLAN SELECT 1 FROM device_identity_registry WHERE device_id = ? AND valid_to IS NULL",
+        value: "device-plan",
+        index: "idx_device_identity_device_valid_to"
+      },
+      {
+        sql: "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM audit_events WHERE entity_id = ? AND event_type = ?",
+        value: "audit-plan",
+        index: "idx_audit_events_entity_event"
+      }
+    ];
+
+    for (const check of checks) {
+      const values = check.value === "audit-plan" ? ["entity-1", "UPDATED"] : [check.value];
+      const result = await db.prepare(check.sql).bind(...values).all();
+      const details = result.results.map(row => row.detail || "").join("\\n");
+      expect(details).toContain(check.index);
+    }
+  });
 });
