@@ -114,6 +114,38 @@ export async function closeIdentityAndDeactivate(db, { deviceId, identityId }) {
   ]);
 }
 
+export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
+  const results = await db.batch([
+    db.prepare(`
+      INSERT INTO ticket_groups(ticket_group_id, ticket_group_number, lifecycle_state)
+      SELECT ?, 'G-' || printf('%010d', next_value), 'ACTIVE'
+      FROM reference_sequences
+      WHERE sequence_name = 'GROUP'
+    `).bind(groupId),
+    db.prepare(`
+      INSERT INTO tickets(ticket_id, ticket_group_id, ticket_number, status)
+      SELECT ?, ?, 'T-' || printf('%010d', next_value), 'QUEUED'
+      FROM reference_sequences
+      WHERE sequence_name = 'TICKET'
+        AND EXISTS (
+          SELECT 1 FROM ticket_groups
+          WHERE ticket_group_id = ?
+        )
+    `).bind(ticketId, groupId, groupId)
+  ]);
+  if ((results[0]?.meta?.changes ?? 0) !== 1 ||
+      (results[1]?.meta?.changes ?? 0) !== 1) {
+    throw new Error("GROUP_AND_FIRST_TICKET_ALLOCATION_FAILED");
+  }
+  const group = await db.prepare(
+    "SELECT ticket_group_id, ticket_group_number FROM ticket_groups WHERE ticket_group_id = ?"
+  ).bind(groupId).first();
+  const ticket = await db.prepare(
+    "SELECT ticket_id, ticket_number FROM tickets WHERE ticket_id = ?"
+  ).bind(ticketId).first();
+  return { group, ticket };
+}
+
 export async function allocateTicket(db, { ticketId, groupId }) {
   const result = await db.prepare(`
     INSERT INTO tickets(ticket_id, ticket_group_id, ticket_number, status)
