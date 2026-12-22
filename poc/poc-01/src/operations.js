@@ -112,7 +112,7 @@ export async function registerIdentity(db, {
       VALUES (?, ?, ?, ?)
     `).bind(identityId, deviceId, identityType, normalized)
   ]);
-  return { deviceId, identityType, normalized };
+  return { identityId, deviceId, identityType, normalized };
 }
 
 export async function closeIdentityAndDeactivate(db, { deviceId, identityId }) {
