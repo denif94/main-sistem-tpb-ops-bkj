@@ -3,7 +3,7 @@
 | Metadata | Value |
 |---|---|
 | Document ID | PTTPB-ARCH-001 |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Cloudflare ecosystem selected by owner; D1 correctness subject to POC gates |
 | Depends on | `/PRD.md` v1.1; `FREE-TIER-COST-CONSTRAINTS.md` v1.0 |
 | Scope | Phase 1: Master Data; Ticketing & Monitoring |
@@ -204,26 +204,19 @@ Required baseline:
 
 Recovery flow: Superuser requests and approves; Superuser executes or directly supervises a technical person. System records requester, approver, accountable Superuser, assisting person's identity (if any), source backup, target, start/end, validation, and outcome. Backup job success is not proof of recoverability.
 
-## 12. Technology Selection Gate (Not Yet Approved)
+## 12. Technology Selection Decision — Cloudflare Ecosystem
 
-A recommended MVP direction is:
-- PWA client.
-- API backend with modular domain services.
-- Managed relational SQL database with transactional guarantees.
-- Private object storage for photos.
-- Scheduled backup and independent archive.
+The owner has selected and locked the Cloudflare ecosystem for this system:
+- Cloudflare Pages for static PWA hosting.
+- Cloudflare Workers for API/business logic.
+- Cloudflare D1 as the selected relational database.
+- Cloudflare R2 for private primary photo/object storage.
 
-A Cloudflare-based implementation (e.g. Workers + D1 + R2) may be evaluated, but must pass the following before selection:
-- transaction and concurrency behavior for locks/sequences;
-- database limits and expected growth;
-- object storage pricing/egress and lifecycle;
-- offline client storage/encryption feasibility;
-- authentication and session controls;
-- backup export and restore independence;
-- free-tier limits, overage behavior, and current terms;
-- deployment portability and maintainability.
+This decision is consistent with the existing KKH implementation experience. The KKH application remains independent and is not a substitute for PT TPB workload testing.
 
-Google Sheets/Drive + Apps Script is not acceptable as the primary transactional engine for the new Ticketing system unless a documented proof demonstrates all required atomicity, locking, uniqueness, security, and concurrency guarantees. The existing KKH implementation is exempt from replacement during Phase 1.
+The platform-family decision is final for the current project baseline. POC gates validate the selected services and implementation patterns; they do not reopen the choice of platform family. D1 must pass critical transaction, concurrency, capacity, and free-tier tests before production use. If a specific D1 pattern fails, first evaluate a corrected D1-native pattern. If D1 cannot meet a mandatory requirement, prepare an RFC for a Cloudflare-native alternative that preserves Rp0, relational integrity, authorization, auditability, and offline behavior. Do not weaken a business rule or move outside the Cloudflare ecosystem without explicit owner approval.
+
+The Rp0 constraint remains mandatory: no paid plan, paid overage, automatic upgrade, or paid fallback may be enabled without explicit owner approval.
 
 ## 13. Observability and Operations
 
@@ -250,13 +243,12 @@ Google Sheets/Drive + Apps Script is not acceptable as the primary transactional
 ## 15. Open Technical Design Items
 
 These are implementation questions, not reasons to reopen settled Discovery:
-1. Final database, backend, hosting, and object-storage products.
-2. Exact eight-stage Group/Ticket allocation.
-3. Final local encryption/key lifecycle and device revocation mechanism.
-4. Maximum offline Ticket count and local storage threshold.
-5. Exact Ticket-to-Device cardinality if a Ticket may cover multiple physical devices.
-6. Exact archive retrieval and recovery UI.
-7. Load/concurrency targets derived from measured users and usage.
+1. Exact eight-stage Group/Ticket allocation.
+2. Final local encryption/key lifecycle and device revocation mechanism.
+3. Maximum offline Ticket count and local storage threshold.
+4. Exact Ticket-to-Device cardinality if a Ticket may cover multiple physical devices.
+5. Exact archive retrieval and recovery UI.
+6. Load/concurrency targets derived from measured users and usage.
 
 **End of Architecture Specification**
 
@@ -269,7 +261,7 @@ These are implementation questions, not reasons to reopen settled Discovery:
 - Free-tier request, read, write, CPU per invocation, and storage limits are accepted.
 - Monitor quota usage and notify both Superusers before limits are reached. At quota exhaustion, reject/defer only affected operations, preserve existing data, and show recovery guidance. Never route traffic silently to a paid service.
 
-### Preferred Cloudflare composition
+### Selected Cloudflare composition
 - Cloudflare Pages for static PWA hosting.
 - Cloudflare Workers for API/business logic.
 - Cloudflare D1 for relational data, subject to concurrency/atomicity proof tests.
