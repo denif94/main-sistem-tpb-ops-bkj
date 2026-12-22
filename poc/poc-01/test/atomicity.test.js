@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import {
   claimGroup, startWork, registerIdentity, closeIdentityAndDeactivate,
@@ -133,15 +133,39 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     const groups = await concurrentMap(groupIds, 50, groupId => allocateGroup(db, { groupId }));
     expect(new Set(groups.map(x => x.ticket_group_number)).size).toBe(2000);
 
-    const ticketIds = Array.from({ length: 10000 }, () => id("ticket"));
-    const tickets = await concurrentMap(ticketIds, 50, ticketId =>
+    const firstTickets = await concurrentMap(groupIds, 50, groupId =>
+      allocateTicket(db, { ticketId: id("ticket"), groupId })
+    );
+    const extraTicketIds = Array.from({ length: 8000 }, () => id("ticket"));
+    const extraTickets = await concurrentMap(extraTicketIds, 50, ticketId =>
       allocateTicket(db, { ticketId, groupId: groupIds[0] })
     );
+    const tickets = [...firstTickets, ...extraTickets];
     expect(new Set(tickets.map(x => x.ticket_number)).size).toBe(10000);
     expect(tickets).toHaveLength(10000);
-    const sequence = await db.prepare(
+    const firstTicket = tickets[0];
+    const originalReference = firstTicket.ticket_number;
+    await db.prepare(`
+      UPDATE tickets
+      SET provisional_customer_input = ?, resolved_customer_id = ?, resolved_location_id = ?
+      WHERE ticket_id = ?
+    `).bind("Legacy Customer Input", "customer-resolved-1", "location-resolved-1", firstTicket.ticket_id).run();
+    const afterResolution = await db.prepare(
+      "SELECT ticket_number FROM tickets WHERE ticket_id = ?"
+    ).bind(firstTicket.ticket_id).first();
+    expect(afterResolution.ticket_number).toBe(originalReference);
+
+    const beforeFailedInsert = await db.prepare(
       "SELECT next_value FROM reference_sequences WHERE sequence_name = 'TICKET'"
     ).first();
+    await expect(allocateTicket(db, {
+      ticketId: id("orphan-ticket"), groupId: "missing-group"
+    })).rejects.toBeTruthy();
+    const afterFailedInsert = await db.prepare(
+      "SELECT next_value FROM reference_sequences WHERE sequence_name = 'TICKET'"
+    ).first();
+    expect(afterFailedInsert.next_value).toBe(beforeFailedInsert.next_value);
+    const sequence = afterFailedInsert;
     expect(sequence.next_value).toBe(10001);
   }, 120000);
 
