@@ -115,8 +115,10 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 
 - DDL structural audit: completed; findings recorded separately.
 - SQLite smoke harness: updated to use explicit column lists; latest passing execution has not been observed.
-- Workers D1-compatible host simulation: not run.
+- Dedicated Workers D1-compatible test harness has been added under `poc/poc-01/test/ddl-draft.test.js`, with its own local D1 binding and Vitest config.
+- CI workflow has been extended to target the architecture branch and run `npm run test:ddl` after the legacy POC tests.
+- No workflow run has been returned for the latest commits, so the harness is prepared but not yet executed/verified.
 - Rows Read/Rows Written workload replay: not run.
 - Hosted D1: prohibited at this stage.
 
-**Decision: HOLD.** The next engineering work is to make the test harness executable in the repository's CI environment, then run local Workers D1-compatible simulations. Do not prepare a production migration yet.
+**Decision: HOLD.** Next gate is a passing run of the isolated local Workers D1-compatible suite, followed by broader full-cycle Rows Read/Rows Written simulation. Do not prepare a production migration yet.
