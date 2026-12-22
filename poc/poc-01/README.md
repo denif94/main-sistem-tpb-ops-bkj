@@ -1,6 +1,6 @@
 # POC-01 — Cloudflare D1 Atomicity & Concurrency
 
-**Status: Efficiency-branch local tests are pending verified CI evidence; hosted Cloudflare D1 retest is blocked pending a quota-safe measurement plan.**
+**Status: Efficiency-branch local tests passed (9/9, including the full Group Claim query-plan assertion); hosted Cloudflare D1 before/after measurement remains blocked pending a quota-safe plan.**
 
 This isolated experiment tests Cloudflare D1 transaction and concurrency behavior for the PT TPB operational system. It uses synthetic records only.
 
@@ -100,4 +100,4 @@ See `RESULTS.md`. Every remote test result must include date/time (WITA), enviro
 
 The branch `poc/poc-01-d1-efficiency-audit` adds an additive index migration in `migrations/0002_query_efficiency_indexes.sql`, query-plan assertions, and an isolated local D1-compatible GitHub Actions workflow. This branch does not target the hosted Cloudflare test database and must not be used to trigger another hosted stress run.
 
-The index migration is a candidate optimization. It must pass local D1-compatible tests and then a quota-controlled hosted measurement before adoption into the primary POC branch. The current quota-exhausted hosted database must not be stress-tested again.
+The index migration is a candidate optimization. Local CI passed in [GitHub Actions Run #8](https://github.com/denif94/app-development-roadmap/actions/runs/51045781196): 9 tests passed, 0 failed, 0 errors, 0 skipped. Experiment F checked the complete Group Claim eligibility INSERT and its correlated predicates. This confirms local query-plan selection only; it does not measure Cloudflare-hosted row-read savings. A quota-controlled hosted before/after measurement is still required before adoption into the primary POC branch. The current quota-exhausted hosted database must not be stress-tested again.
