@@ -52,7 +52,7 @@ Remote execution is a separate step and must not be enabled until a dedicated te
 8. Record request logs and database snapshots. The script prints a JSON summary; preserve it as the POC evidence.
 6. Confirm the account remains on the free plan and no paid fallback is enabled.
 
-The current Vitest suite is local. A remote-runner extension is required before the hosted test can be reported as passed. Do not interpret local Vitest success as a hosted concurrency result.
+The Vitest suite is local; `scripts/remote-run.mjs` exercises the deployed test Worker and hosted D1. Local success is not hosted evidence. The remote script's result must be preserved and reviewed before POC-01 can pass.
 
 ## Expected commands after creating the isolated D1 database
 
