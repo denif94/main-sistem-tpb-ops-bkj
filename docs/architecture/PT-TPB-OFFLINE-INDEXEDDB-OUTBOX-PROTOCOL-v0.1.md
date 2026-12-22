@@ -1,0 +1,78 @@
+# PT TPB Offline IndexedDB Outbox Protocol — Prototype v0.1
+
+**Status:** local prototype and test evidence only. Not approved for production deployment.
+
+## 1. Purpose
+
+Model browser-local persistence for Ticket work performed offline. The local store must preserve the command and its evidence until the server outcome is known, and must not confuse a locally completed task with a server-accepted Ticket transition.
+
+## 2. IndexedDB stores
+
+### `commands`
+
+One record per client-generated command ID:
+
+- `commandId`: stable idempotency key; never regenerate for a retry of the same command.
+- `ticketId`, `commandType`, `expectedVersion`.
+- `payloadSha256` and immutable command payload.
+- `evidenceIds`: references to locally stored evidence.
+- `createdAt`.
+- `syncState`: `READY` or `CONFLICT`.
+- `conflictResponse`: canonical server conflict response, when applicable.
+
+### `evidence`
+
+One record per local evidence item:
+
+- `localId`, `commandId`, SHA-256, file name, media type, and Blob bytes.
+- `uploadState`: `LOCAL_ONLY` or `VERIFIED` in this prototype.
+- `commandAcked`, `objectKey`, and server-confirmed hash.
+
+The two stores are separate so a Ticket command can be acknowledged without prematurely deleting its photos or other evidence.
+
+## 3. Required state rules
+
+1. **Enqueue atomically.** Insert the command and all evidence references/Blobs in one IndexedDB read-write transaction. If any evidence insert fails, the command insert must roll back too.
+2. **Retry after lost acknowledgement.** Keep the same command ID, payload hash, expected version, and payload. Do not create a second command merely because the response was lost.
+3. **Accepted command.** Delete the command from the ready outbox only after receiving the canonical server acknowledgement. Keep evidence bytes locally; mark them as belonging to an acknowledged command.
+4. **Evidence retention.** Retain the local Blob until the server confirms that the uploaded object exists and its SHA-256 matches. Only then may local evidence be purged.
+5. **Version conflict.** Mark the old command `CONFLICT`; exclude it from automatic retries, but preserve the command and all evidence. Reconciliation must use refreshed server state and a **new command ID**. Never mutate the old command payload or expected version.
+6. **Per-Ticket isolation.** A successful Ticket sync must not delete or overwrite another Ticket's conflicted work packet.
+
+## 4. Server command receipt contract
+
+- The server authenticates the user and device before executing a command or replaying a stored receipt.
+- Same actor + device + command ID + same payload hash returns the stored result.
+- Same command ID with a different payload hash is rejected as idempotency-key reuse.
+- A genuine stale-version conflict is stored as a terminal `CONFLICT` receipt. A retry returns that same conflict.
+- Missing Ticket, same-version invalid transition, and unauthorized/revoked device are not misclassified as stale-version conflicts.
+- A conflict receipt acknowledges the server's decision; it does **not** authorize the client to delete its offline evidence.
+
+## 5. Prototype implementation and CI evidence
+
+Prototype files:
+
+- `poc/poc-01/offline/outbox-store.js`
+- `poc/poc-01/test/offline-indexeddb.test.js`
+- `poc/poc-01/test/command-receipt.test.js`
+
+Run #89: 47 tests passed in total:
+
+- Existing POC-01 local Workers D1-compatible suite: 17/17.
+- PT TPB DDL and SQL protocol suite: 25/25.
+- IndexedDB outbox/evidence lifecycle suite: 5/5.
+
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51199345262
+
+## 6. Explicit limitations
+
+- `fake-indexeddb` exercises the IndexedDB API contract in a Node test process; it is not a real Chrome/Android browser test.
+- No actual PWA, Service Worker, browser reload, background sync, multi-tab contention, browser quota exhaustion, device power-loss, or storage eviction test has been run.
+- The outbox prototype is not wired to production Worker command handlers or Cloudflare D1.
+- R2 upload, resumable upload, orphan cleanup, and server-side object/hash verification are not implemented or tested.
+- Browser-local data is not encrypted by this prototype. Device/session revocation, local logout cleanup, and protection against another person using the same device remain production security requirements.
+- A successful local IndexedDB test does not prove that the full system meets the D1 daily read/write budget.
+
+## 7. Production gate
+
+Do not deploy this prototype as an operational offline system until real-browser tests, command-handler integration, authorization/device-revocation behavior, attachment upload integrity, multi-tab conflict handling, and storage-failure recovery are implemented and tested. Keep D1 as the authority for shared Ticket state and ownership; IndexedDB is only a bounded local work queue and evidence cache.
