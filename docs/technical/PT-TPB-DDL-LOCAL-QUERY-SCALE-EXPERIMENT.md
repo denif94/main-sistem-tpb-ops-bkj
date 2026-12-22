@@ -209,3 +209,39 @@ ON queue_customer_fixture(work_location_id, customer_id, status, ticket_id);
 - No new Customer index adopted from this experiment.
 
 **Gate remains HOLD.** Local queue retrieval test: PASS. Customer filter: PASS. Additional Customer index benefit: NOT DEMONSTRATED. Stable pagination and full command-cycle / whole-system budget: NOT PROVEN. No hosted D1 test was run.
+
+
+## 8. Authorized keyset pagination — Run #55
+
+**Workflow:** Run #55 — `51102078730` (success), commit `131e6b2b634b47edcd1170aece9ee104da0e60f9`.  
+**Runtime:** Local Workers D1-compatible runtime; not hosted Cloudflare D1.  
+**Suite:** POC 17/17; DDL 10/10; total 27/27 passed.
+
+The first attempt (Run #54) failed because the synthetic fixture accidentally assigned one Customer to each Work Location, leaving the selected Customer absent from the chosen location. The fixture was corrected so each Work Location contains all 20 Customers; the test now asserts that distribution before measuring. Run #55 passed.
+
+The test uses 100,000 rows, 20 Customers, 20 Work Locations, duplicate `created_at` values, one active authorized Work Location for the test user, and actionable-status filtering. It traverses three default pages and two Customer-filtered pages using the stable cursor `(created_at, ticket_id)`.
+
+### Rows Read comparison
+
+| Index shape | Default page 1 | Default page 2 | Customer page 1 | Customer page 2 |
+|---|---:|---:|---:|---:|
+| Current `(work_location_id, status, created_at, ticket_id)` | 26 | 29 | 222 | 238 |
+| Add `(work_location_id, created_at, ticket_id, status)` | **11** | **12** | 188 | — |
+| Also add `(work_location_id, customer_id, created_at, ticket_id, status)` | — | — | **11** | **12** |
+
+Current plan uses the status-first index and a temporary B-tree sort. The ordered alternative uses the Work Location + created-time index and does not report a temporary sort. The Customer-specific alternative uses its covering index.
+
+### Correctness checks passed
+
+- Only the test user's authorized Work Location is eligible.
+- Only `REVISION`, `QUEUED`, and `PENDING` rows are returned.
+- Cursor is the pair `created_at, ticket_id`, so duplicate timestamps do not create duplicate/omitted rows across pages.
+- First three default pages contain 30 unique Ticket IDs in stable order.
+- Customer filter is retained on subsequent pages and returns only the selected Customer.
+- Results from candidate index shapes match baseline result IDs.
+
+### Decision
+
+The current index shape is measurably inefficient for keyset pagination with multiple actionable statuses. The ordered index reduces default page reads from 26/29 to 11/12. Customer-filter reads fall from 222/238 to 11/12 only when the Customer-leading alternative is also present.
+
+**Do not yet add either candidate to the production DDL.** The test so far measures reads and query plans, not the extra index maintenance for the full create/claim/status/verification lifecycle. A follow-up local test is measuring insert and status-update Rows Written for the current index, the ordered index, and the Customer index. Keep the architecture gate HOLD until those write costs and full command-cycle cost are reviewed.
