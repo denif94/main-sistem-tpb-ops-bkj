@@ -15,6 +15,7 @@ try {
   }
   if (!ready) throw new Error("VITE_TEST_SERVER_NOT_READY");
 
+  await context.setOffline(true);
   const result = await page.evaluate(async () => {
     const {
       openOfflineStore, closeOfflineStore, enqueueCommand, getCommand, getEvidence,
@@ -49,7 +50,6 @@ try {
     }
     results.push("version-1-to-2 migration preserved queued command and Blob");
 
-    await context.setOffline(true);
     const packet = (id, createdAt) => ({
       commandId:id, ticketId:"ticket-"+id, commandType:"SAVE_DRAFT",
       expectedVersion:1, payloadSha256:"a".repeat(64), payload:{draft:true},
@@ -74,7 +74,6 @@ try {
     }
     results.push("terminal conflict retained command packet and evidence");
 
-    await context.setOffline(false);
     closeOfflineStore(db);
     closeOfflineStore(migrated);
     for (const dbName of [name, name+"-legacy"]) {
@@ -87,6 +86,7 @@ try {
     return results;
   });
 
+  await context.setOffline(false);
   console.log(JSON.stringify({ browser:"Chromium", environment:"real browser with network emulation", passed:result.length, checks:result }, null, 2));
 } finally {
   await browser.close();
