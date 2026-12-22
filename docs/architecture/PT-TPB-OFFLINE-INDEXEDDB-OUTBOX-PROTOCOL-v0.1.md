@@ -56,13 +56,13 @@ Prototype files:
 - `poc/poc-01/test/offline-indexeddb.test.js`
 - `poc/poc-01/test/command-receipt.test.js`
 
-Run #89: 47 tests passed in total:
+Run #92: 49 tests passed in total:
 
 - Existing POC-01 local Workers D1-compatible suite: 17/17.
 - PT TPB DDL and SQL protocol suite: 25/25.
-- IndexedDB outbox/evidence lifecycle suite: 5/5.
+- IndexedDB outbox/evidence lifecycle suite: 7/7, including conflict reconciliation with a new command ID reusing the same evidence Blob and duplicate enqueue contention across two database connections.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51199345262
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51199730463
 
 ## 6. Explicit limitations
 
