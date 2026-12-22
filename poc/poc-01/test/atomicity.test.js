@@ -523,4 +523,27 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     )).toBe(0);
   });
 
+
+
+  it("M: does not allocate a Ticket into an existing Group when the Group sequence is missing", async () => {
+    const { groupId } = await seedGroup(1);
+    await db.prepare(
+      "DELETE FROM reference_sequences WHERE sequence_name = 'GROUP'"
+    ).run();
+
+    const extraTicketId = id("ticket");
+    await expect(createGroupWithFirstTicket(db, {
+      groupId, ticketId: extraTicketId
+    })).rejects.toBeTruthy();
+
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM tickets WHERE ticket_id = ?",
+      extraTicketId
+    )).toBe(0);
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM tickets WHERE ticket_group_id = ?",
+      groupId
+    )).toBe(1);
+  });
+
 });
