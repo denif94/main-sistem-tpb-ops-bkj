@@ -1,0 +1,173 @@
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { env } from "cloudflare:workers";
+import {
+  claimGroup, startWork, registerIdentity, closeIdentityAndDeactivate,
+  allocateGroup, allocateTicket, cancelGroup, completeTicket, injectAtomicFailure
+} from "../src/operations.js";
+
+const db = env.DB;
+const id = (prefix) => prefix + "-" + crypto.randomUUID();
+
+async function seedGroup(ticketCount = 3) {
+  const groupId = id("group");
+  await allocateGroup(db, { groupId });
+  const ticketIds = [];
+  for (let i = 0; i < ticketCount; i++) {
+    const ticketId = id("ticket");
+    await allocateTicket(db, { ticketId, groupId });
+    ticketIds.push(ticketId);
+  }
+  return { groupId, ticketIds };
+}
+
+async function count(sql, ...values) {
+  const row = await db.prepare(sql).bind(...values).first();
+  return row?.n ?? 0;
+}
+
+describe("POC-01 D1 atomicity and concurrency", () => {
+  beforeEach(async () => {
+    await db.exec("DELETE FROM audit_events; DELETE FROM processor_locks; DELETE FROM group_claim_tickets; DELETE FROM group_claims; DELETE FROM device_identity_registry; DELETE FROM devices; DELETE FROM tickets; DELETE FROM ticket_groups;");
+    await db.exec("UPDATE reference_sequences SET next_value = 1;");
+  });
+
+  it("A: allows exactly one winner across 20 simultaneous Group Batch Claims, repeated 100 rounds", async () => {
+    for (let round = 0; round < 100; round++) {
+      const { groupId } = await seedGroup(4);
+      const attempts = await Promise.allSettled(
+        Array.from({ length: 20 }, (_, i) =>
+          claimGroup(db, {
+            groupId, claimId: id("claim"), actorId: "actor-" + i
+          })
+        )
+      );
+      const winners = attempts.filter(x => x.status === "fulfilled");
+      expect(winners).toHaveLength(1);
+      expect(await count(
+        "SELECT COUNT(*) AS n FROM group_claims WHERE ticket_group_id = ? AND released_at IS NULL",
+        groupId
+      )).toBe(1);
+      expect(await count(
+        "SELECT COUNT(*) AS n FROM group_claim_tickets gct JOIN tickets t ON t.ticket_id = gct.ticket_id WHERE t.ticket_group_id = ?",
+        groupId
+      )).toBe(4);
+      expect(await count(
+        "SELECT COUNT(*) AS n FROM (SELECT ticket_id FROM group_claim_tickets GROUP BY ticket_id HAVING COUNT(*) > 1)"
+      )).toBe(0);
+    }
+  }, 120000);
+
+  it("B: permits exactly one active Processor Lock under 20 simultaneous Start Work attempts, repeated 100 rounds", async () => {
+    for (let round = 0; round < 100; round++) {
+      const { groupId, ticketIds } = await seedGroup(1);
+      await claimGroup(db, { groupId, claimId: id("claim"), actorId: "batch-claimer" });
+      const ticketId = ticketIds[0];
+      const attempts = await Promise.allSettled(
+        Array.from({ length: 20 }, (_, i) =>
+          startWork(db, { ticketId, lockId: id("lock"), actorId: "processor-" + i })
+        )
+      );
+      expect(attempts.filter(x => x.status === "fulfilled")).toHaveLength(1);
+      expect(await count(
+        "SELECT COUNT(*) AS n FROM processor_locks WHERE ticket_id = ? AND released_at IS NULL",
+        ticketId
+      )).toBe(1);
+      const winner = await db.prepare(
+        "SELECT actor_id FROM processor_locks WHERE ticket_id = ? AND released_at IS NULL"
+      ).bind(ticketId).first();
+      const ticket = await db.prepare(
+        "SELECT status FROM tickets WHERE ticket_id = ?"
+      ).bind(ticketId).first();
+      expect(ticket.status).toBe("IN_PROGRESS");
+      expect(winner.actor_id).toBeTruthy();
+    }
+  }, 120000);
+
+  it("C: rejects duplicate same-type identities across GPS and Dashcam and permits reuse only after closure", async () => {
+    await registerIdentity(db, {
+      identityId: id("identity"), deviceId: id("gps"), category: "GPS",
+      identityType: "IMEI", value: " 356789012345678 "
+    });
+    await expect(registerIdentity(db, {
+      identityId: id("identity"), deviceId: id("dashcam"), category: "DASHCAM",
+      identityType: "IMEI", value: "356789012345678"
+    })).rejects.toBeTruthy();
+
+    const existing = await db.prepare(
+      "SELECT identity_id, device_id FROM device_identity_registry WHERE identity_type = 'IMEI' LIMIT 1"
+    ).first();
+    await closeIdentityAndDeactivate(db, {
+      deviceId: existing.device_id, identityId: existing.identity_id
+    });
+    await expect(registerIdentity(db, {
+      identityId: id("identity"), deviceId: id("replacement"), category: "DASHCAM",
+      identityType: "IMEI", value: "356789012345678"
+    })).resolves.toBeTruthy();
+
+    await registerIdentity(db, {
+      identityId: id("identity"), deviceId: id("gps-null-1"), category: "GPS",
+      identityType: "SN", value: "SN-NULL-TEST"
+    });
+    await expect(registerIdentity(db, {
+      identityId: id("identity"), deviceId: id("gps-null-2"), category: "GPS",
+      identityType: "SN", value: "SN-NULL-TEST"
+    })).rejects.toBeTruthy();
+  });
+
+  it("D: allocates 10,000 Ticket and 2,000 Group references concurrently without duplicates", async () => {
+    const groupIds = Array.from({ length: 2000 }, () => id("group"));
+    const groups = await Promise.all(groupIds.map(groupId => allocateGroup(db, { groupId })));
+    expect(new Set(groups.map(x => x.ticket_group_number)).size).toBe(2000);
+
+    const ticketIds = Array.from({ length: 10000 }, () => id("ticket"));
+    const tickets = await Promise.all(ticketIds.map(ticketId =>
+      allocateTicket(db, { ticketId, groupId: groupIds[0] })
+    ));
+    expect(new Set(tickets.map(x => x.ticket_number)).size).toBe(10000);
+    expect(tickets).toHaveLength(10000);
+    const sequence = await db.prepare(
+      "SELECT next_value FROM reference_sequences WHERE sequence_name = 'TICKET'"
+    ).first();
+    expect(sequence.next_value).toBe(10001);
+  }, 120000);
+
+  it("E: Group cancellation is atomic and preserves Closed Tickets", async () => {
+    const { groupId, ticketIds } = await seedGroup(3);
+    await db.prepare("UPDATE tickets SET status = 'CLOSED' WHERE ticket_id = ?")
+      .bind(ticketIds[0]).run();
+
+    await expect(injectAtomicFailure(db, groupId)).rejects.toBeTruthy();
+    const afterFailure = await db.prepare(
+      "SELECT lifecycle_state FROM ticket_groups WHERE ticket_group_id = ?"
+    ).bind(groupId).first();
+    expect(afterFailure.lifecycle_state).toBe("ACTIVE");
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM tickets WHERE ticket_group_id = ? AND status = 'CANCELLED'",
+      groupId
+    )).toBe(0);
+
+    const raceTicket = ticketIds[1];
+    const race = await Promise.allSettled([
+      cancelGroup(db, { groupId }),
+      completeTicket(db, { ticketId: raceTicket })
+    ]);
+    expect(race.some(x => x.status === "fulfilled")).toBe(true);
+
+    const rows = await db.prepare(
+      "SELECT ticket_id, status FROM tickets WHERE ticket_group_id = ?"
+    ).bind(groupId).all();
+    const statuses = new Map(rows.results.map(x => [x.ticket_id, x.status]));
+    expect(statuses.get(ticketIds[0])).toBe("CLOSED");
+    expect(statuses.get(ticketIds[2])).toBe("CANCELLED");
+    expect(["CLOSED", "CANCELLED"]).toContain(statuses.get(raceTicket));
+
+    const group = await db.prepare(
+      "SELECT lifecycle_state FROM ticket_groups WHERE ticket_group_id = ?"
+    ).bind(groupId).first();
+    expect(group.lifecycle_state).toBe("CANCELLED");
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM audit_events WHERE entity_id = ? AND event_type = 'GROUP_CANCELLED'",
+      groupId
+    )).toBe(1);
+  });
+});
