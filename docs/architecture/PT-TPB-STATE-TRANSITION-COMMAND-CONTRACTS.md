@@ -183,7 +183,7 @@ Never return raw SQL errors, stack traces, secrets, or internal authorization de
 
 | Command | Required payload | Success result | Key errors |
 |---|---|---|---|
-| `CreateTicket` | customer_id, work_location_id, ticket_type_id, priority, summary | ticket_id, ticket_ref, QUEUED, version | INVALID_LOCATION, CUSTOMER_LOCATION_MISMATCH, FORBIDDEN |
+| `CreateTicket` | customer_id, work_location_id, ticket_type_id, priority, summary | ticket_id, ticket_ref, QUEUED, version, due_at (nullable server snapshot) | INVALID_LOCATION, CUSTOMER_LOCATION_MISMATCH, FORBIDDEN |
 | `ClaimTicket` | none beyond Ticket ID/version | claim_id, assigned_to, claim version | NOT_ELIGIBLE, ALREADY_CLAIMED, FORBIDDEN, STALE_VERSION |
 | `DispatchTicket` | assigned_to, reason_code | claim_id, assigned_to, assigned_by | ASSIGNEE_INELIGIBLE, SCOPE_DENIED, ALREADY_CLAIMED |
 | `ReleaseClaim` | reason_code | released claim ID and Ticket version | NOT_CLAIM_OWNER, ACTIVE_EXECUTION, FORBIDDEN |
@@ -202,7 +202,7 @@ Ticket creation may remain online-only in the initial implementation. Offline Ti
 - Trigger only after a successful first claim or explicit user refresh.
 - Inputs: anchor_ticket_id, optional keyset cursor, page_size capped at 20.
 - Server derives Customer, Work Location, actor scope, team eligibility, and configured skill rules from canonical records; client cannot widen scope.
-- Candidate statuses are QUEUED, PENDING, and REVISION. REVISION is a distinct priority bucket shown ahead of ordinary QUEUED/PENDING candidates; within each bucket, urgent/overdue first, then oldest created time, then stable Ticket ID.
+- Candidate statuses are QUEUED, PENDING, and REVISION. REVISION is a distinct priority bucket shown ahead of ordinary QUEUED/PENDING candidates; within each bucket, urgent/overdue first, then oldest created time, then stable Ticket ID. Overdue is determined only from a non-null server-assigned Ticket `due_at`; it remains null until an approved SLA/deadline policy is configured.
 - Returns eligible Ticket summaries and opaque next cursor; no separate COUNT query.
 - No auto-claim.
 
