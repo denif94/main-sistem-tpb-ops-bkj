@@ -37,7 +37,9 @@ async function submitCommand({ ticketId, commandId, payloadHash, expectedVersion
     if (existing.payload_sha256 !== payloadHash) {
       return { kind: "IDEMPOTENCY_KEY_REUSED", replayed: false };
     }
-    return { kind: "REPLAY", replayed: true, response: JSON.parse(existing.response_json) };
+    return existing.outcome === "CONFLICT"
+      ? { kind: "CONFLICT_REPLAY", replayed: true, response: JSON.parse(existing.response_json) }
+      : { kind: "REPLAY", replayed: true, response: JSON.parse(existing.response_json) };
   }
 
   const response = {
@@ -72,13 +74,32 @@ async function submitCommand({ ticketId, commandId, payloadHash, expectedVersion
       if (racedReceipt.payload_sha256 !== payloadHash) {
         return { kind: "IDEMPOTENCY_KEY_REUSED", replayed: false };
       }
-      return {
-        kind: "REPLAY",
-        replayed: true,
-        response: JSON.parse(racedReceipt.response_json)
-      };
+      return racedReceipt.outcome === "CONFLICT"
+        ? { kind: "CONFLICT_REPLAY", replayed: true, response: JSON.parse(racedReceipt.response_json) }
+        : { kind: "REPLAY", replayed: true, response: JSON.parse(racedReceipt.response_json) };
     }
-    return { kind: "STALE_VERSION", replayed: false };
+
+    const conflictResponse = { ok: false, code: "STALE_VERSION", ticketId, expectedVersion };
+    await db.prepare(`
+      INSERT OR IGNORE INTO command_receipts (
+        receipt_id, actor_user_id, device_id, command_id, command_type,
+        payload_sha256, outcome, entity_type, entity_id, response_json, created_at
+      )
+      VALUES (?, 'idem-u1', 'idem-dev1', ?, 'START_WORK', ?, 'CONFLICT',
+        'TICKET', ?, ?, 10)
+    `).bind(
+      "idem-receipt-" + commandId, commandId, payloadHash, ticketId,
+      JSON.stringify(conflictResponse)
+    ).run();
+
+    const canonical = await db.prepare(receiptLookup)
+      .bind("idem-u1", "idem-dev1", commandId).first();
+    if (canonical.payload_sha256 !== payloadHash) {
+      return { kind: "IDEMPOTENCY_KEY_REUSED", replayed: false };
+    }
+    return canonical.outcome === "CONFLICT"
+      ? { kind: "STALE_VERSION", replayed: false, response: JSON.parse(canonical.response_json) }
+      : { kind: "REPLAY", replayed: true, response: JSON.parse(canonical.response_json) };
   }
   const stored = await db.prepare(receiptLookup)
     .bind("idem-u1", "idem-dev1", commandId).first();
@@ -126,9 +147,10 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
       ticketId, commandId: "idem-cmd-stale", payloadHash: "c".repeat(64), expectedVersion: 1
     });
     expect(result.kind).toBe("STALE_VERSION");
-    const receipt = await db.prepare("SELECT COUNT(*) AS n FROM command_receipts WHERE command_id='idem-cmd-stale'").first();
+    const receipt = await db.prepare("SELECT outcome, response_json FROM command_receipts WHERE command_id='idem-cmd-stale'").first();
     const event = await db.prepare("SELECT COUNT(*) AS n FROM ticket_events WHERE command_id='idem-cmd-stale'").first();
-    expect(Number(receipt.n)).toBe(0);
+    expect(receipt.outcome).toBe("CONFLICT");
+    expect(JSON.parse(receipt.response_json)).toEqual(result.response);
     expect(Number(event.n)).toBe(0);
   });
 
@@ -262,10 +284,62 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     expect(Number(conflicted.version)).toBe(2);
 
     const conflictReceipt = await db.prepare(
-      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id='idem-sync-conflict'"
+      "SELECT outcome FROM command_receipts WHERE command_id='idem-sync-conflict'"
     ).first();
-    expect(Number(conflictReceipt.n)).toBe(0);
+    expect(conflictReceipt.outcome).toBe("CONFLICT");
 
+  });
+
+
+  it("replays a terminal STALE_VERSION conflict without re-evaluating or deleting local evidence", async () => {
+    const ticketId = "idem-ticket-conflict-replay";
+    const commandId = "idem-cmd-conflict-replay";
+    await seedTicket(ticketId, { status: "QUEUED", version: 2 });
+    const packet = {
+      ticketId, commandId, payloadHash: "9".repeat(64), expectedVersion: 1,
+      evidence: [{ localId: "conflict-photo", sha256: "d".repeat(64) }]
+    };
+
+    const first = await submitCommand(packet);
+    expect(first.kind).toBe("STALE_VERSION");
+    const retry = await submitCommand(packet);
+    expect(retry.kind).toBe("CONFLICT_REPLAY");
+    expect(retry.response).toEqual(first.response);
+    expect(packet.evidence).toHaveLength(1);
+
+    const receipt = await db.prepare(
+      "SELECT outcome FROM command_receipts WHERE command_id=?"
+    ).bind(commandId).first();
+    expect(receipt.outcome).toBe("CONFLICT");
+
+    const reused = await submitCommand({ ...packet, payloadHash: "8".repeat(64) });
+    expect(reused.kind).toBe("IDEMPOTENCY_KEY_REUSED");
+  });
+
+  it("allows reconciliation only through a new command ID and the current Ticket version", async () => {
+    const ticketId = "idem-ticket-conflict-resolved";
+    await seedTicket(ticketId, { status: "QUEUED", version: 2 });
+    const stale = await submitCommand({
+      ticketId, commandId: "idem-cmd-before-reconcile",
+      payloadHash: "7".repeat(64), expectedVersion: 1
+    });
+    expect(stale.kind).toBe("STALE_VERSION");
+
+    const reconciled = await submitCommand({
+      ticketId, commandId: "idem-cmd-after-reconcile",
+      payloadHash: "6".repeat(64), expectedVersion: 2
+    });
+    expect(reconciled.kind).toBe("ACCEPTED");
+    expect(reconciled.response.version).toBe(3);
+
+    const oldReceipt = await db.prepare(
+      "SELECT outcome FROM command_receipts WHERE command_id='idem-cmd-before-reconcile'"
+    ).first();
+    const newReceipt = await db.prepare(
+      "SELECT outcome FROM command_receipts WHERE command_id='idem-cmd-after-reconcile'"
+    ).first();
+    expect(oldReceipt.outcome).toBe("CONFLICT");
+    expect(newReceipt.outcome).toBe("ACCEPTED");
   });
 
   it("replays an accepted command after a simulated lost acknowledgement without duplicate writes", async () => {
