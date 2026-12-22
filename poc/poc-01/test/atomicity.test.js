@@ -368,7 +368,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
 
   it("G: rolls back a Group Claim if no claim-ticket rows can be linked", async () => {
     const { groupId, ticketIds } = await seedGroup(2);
-    await db.exec(`
+    await db.prepare(`
       CREATE TRIGGER force_group_claim_link_miss
       AFTER INSERT ON group_claims
       BEGIN
@@ -378,7 +378,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
           WHERE ticket_group_id = NEW.ticket_group_id
         );
       END;
-    `);
+    `).run();
 
     await expect(claimGroup(db, {
       groupId, claimId: id("claim"), actorId: "claimant"
@@ -403,14 +403,14 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     await claimGroup(db, {
       groupId, claimId: id("claim"), actorId: "batch-claimer"
     });
-    await db.exec(`
+    await db.prepare(`
       CREATE TRIGGER force_start_status_miss
       AFTER INSERT ON processor_locks
       BEGIN
         UPDATE tickets SET status = 'CLOSED'
         WHERE ticket_id = NEW.ticket_id;
       END;
-    `);
+    `).run();
 
     await expect(startWork(db, {
       ticketId: ticketIds[0], lockId: id("lock"), actorId: "processor"
@@ -452,13 +452,13 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       "SELECT next_value FROM reference_sequences WHERE sequence_name = 'GROUP'"
     ).first();
 
-    await db.exec(`
+    await db.prepare(`
       CREATE TRIGGER force_first_ticket_insert_miss
       AFTER INSERT ON ticket_groups
       BEGIN
         DELETE FROM reference_sequences WHERE sequence_name = 'TICKET';
       END;
-    `);
+    `).run();
 
     await expect(createGroupWithFirstTicket(db, { groupId, ticketId }))
       .rejects.toBeTruthy();
@@ -498,7 +498,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
 
   it("L: maps an invariant guard failure to HTTP 409 and rolls back Group Claim", async () => {
     const { groupId } = await seedGroup(2);
-    await db.exec(`
+    await db.prepare(`
       CREATE TRIGGER force_api_claim_link_miss
       AFTER INSERT ON group_claims
       BEGIN
@@ -508,7 +508,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
           WHERE ticket_group_id = NEW.ticket_group_id
         );
       END;
-    `);
+    `).run();
 
     const response = await worker.fetch(new Request("https://poc.test/poc/group/claim", {
       method: "POST",
