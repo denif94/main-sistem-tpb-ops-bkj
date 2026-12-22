@@ -36,14 +36,14 @@ npm install
 npm test
 ```
 
-The tests run against a local D1-compatible runtime through Cloudflare's Workers Vitest integration. A local pass is necessary but does not prove hosted D1 behavior.
+The tests run against a local D1-compatible runtime through Cloudflare's Workers Vitest integration. A local pass is necessary but does not prove hosted D1 behavior. D1 databases process queries one at a time; the hosted concurrency tests therefore measure queued competing requests, uniqueness, and transaction outcomes rather than simultaneous parallel SQL execution.
 
 ## Remote hosted-D1 execution
 
 Remote execution is a separate step and must not be enabled until a dedicated test database exists.
 
 1. Create a new D1 database specifically for POC-01. Do not reuse the KKH or production database.
-2. Copy its database ID into the `env.test.d1_databases[0].database_id` field in a local-only copy of `wrangler.jsonc`. Do not commit the real ID.
+2. Copy `wrangler.jsonc` to `wrangler.local.jsonc` and replace the test environment database ID in that local copy only. The local file is ignored by Git; do not commit the real ID.
 3. Apply the migration to that test database only.
 4. Deploy the POC Worker to the test environment only.
 5. Set the Worker secret with `npx wrangler secret put POC_SECRET --env test`.
@@ -57,8 +57,8 @@ The Vitest suite is local; `scripts/remote-run.mjs` exercises the deployed test 
 ## Expected commands after creating the isolated D1 database
 
 ```powershell
-npx wrangler d1 migrations apply pttpb-poc01-test --remote --env test
-npx wrangler deploy --env test
+npx wrangler d1 migrations apply pttpb-poc01-test --remote --env test --config wrangler.local.jsonc
+npx wrangler deploy --env test --config wrangler.local.jsonc
 ```
 
 Verify the selected database name and ID in the Wrangler output before confirming any remote operation. Stop if it identifies any database other than the dedicated POC database.
