@@ -1,7 +1,7 @@
 // Browser-local offline outbox prototype. Not yet wired to a production PWA or Worker API.
 function requestResult(request) {
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {\n      request.result.onversionchange = () => request.result.close();\n      resolve(request.result);\n    };
     request.onerror = () => reject(request.error);
   });
 }
@@ -17,16 +17,31 @@ function transactionDone(transaction) {
 export function openOfflineStore(name, indexedDBFactory = globalThis.indexedDB) {
   if (!indexedDBFactory) throw new Error("IndexedDB is unavailable");
   return new Promise((resolve, reject) => {
-    const request = indexedDBFactory.open(name, 1);
+    const request = indexedDBFactory.open(name, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
-      const commands = db.createObjectStore("commands", { keyPath: "commandId" });
-      commands.createIndex("bySyncState", "syncState", { unique: false });
-      commands.createIndex("bySyncOrder", ["syncState", "createdAt", "commandId"], { unique: false });
-      commands.createIndex("byTicketId", "ticketId", { unique: false });
-      const evidence = db.createObjectStore("evidence", { keyPath: "localId" });
-      evidence.createIndex("byCommandId", "commandId", { unique: false });
-      evidence.createIndex("byUploadState", "uploadState", { unique: false });
+      const upgradeTx = request.transaction;
+      const commands = db.objectStoreNames.contains("commands")
+        ? upgradeTx.objectStore("commands")
+        : db.createObjectStore("commands", { keyPath: "commandId" });
+      if (!commands.indexNames.contains("bySyncState")) {
+        commands.createIndex("bySyncState", "syncState", { unique: false });
+      }
+      if (!commands.indexNames.contains("bySyncOrder")) {
+        commands.createIndex("bySyncOrder", ["syncState", "createdAt", "commandId"], { unique: false });
+      }
+      if (!commands.indexNames.contains("byTicketId")) {
+        commands.createIndex("byTicketId", "ticketId", { unique: false });
+      }
+      const evidence = db.objectStoreNames.contains("evidence")
+        ? upgradeTx.objectStore("evidence")
+        : db.createObjectStore("evidence", { keyPath: "localId" });
+      if (!evidence.indexNames.contains("byCommandId")) {
+        evidence.createIndex("byCommandId", "commandId", { unique: false });
+      }
+      if (!evidence.indexNames.contains("byUploadState")) {
+        evidence.createIndex("byUploadState", "uploadState", { unique: false });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
