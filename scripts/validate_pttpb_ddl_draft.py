@@ -65,11 +65,11 @@ def main():
     db.execute("INSERT INTO mobilization_batches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                ("b1", None, "c1", "l1", "team1", "u1", "OPEN",
                 "BASE", "BASE", "u1", 1, 1, 1, None, None))
-    db.execute("INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?)",
-               ("m1", "b1", "t1", "u1", 1, None, None, None, 1))
+    db.execute("INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?,?)",
+               ("m1", "b1", "t1", "u1", 1, None, None, None, None, 1))
     must_fail("duplicate active Batch membership", lambda: db.execute(
         "INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?)",
-        ("m2", "b1", "t1", "u1", 2, None, None, None, 1)))
+        ("m2", "b1", "t1", "u1", 2, None, None, None, None, 1)))
 
     # Event history must reject UPDATE and DELETE.
     db.execute("INSERT INTO ticket_events VALUES (?,?,?,?,?,?,?,?,?,?,?)",
