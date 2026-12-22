@@ -107,15 +107,24 @@ All these measurements are local Workers D1-compatible or real-browser test resu
 
 ## 7. Validation gates
 
-DDL v0.1 is not accepted until all of the following are complete:
+### Completed in local test environments
 
 - SQL syntax and foreign-key smoke validation.
-- Constraint tests for duplicate active claim, execution and membership rejection.
-- Append-only event guard tests.
-- Atomic rollback tests for Ticket claim/start/submit/verify and Batch attach/close/cancel command sequences.
-- Workers D1-compatible local host simulation, not only stock SQLite syntax checks.
-- Full-cycle workload simulation including index maintenance, retries, sync, audit and attachments metadata.
-- Daily whole-system projections remain at or below 3.5M Rows Read and 70K Rows Written, with the agreed reserve.
-- Architecture and ERD cross-check, including all explicit policy gaps.
+- Constraint tests for duplicate active Claim, Execution and Batch Membership.
+- Append-only Ticket/Batch event guard tests.
+- Local atomic rollback and lifecycle-model tests, including Ticket Claim/Start/Submit/Verify and Batch attach/close behavior.
+- Workers D1-compatible local runtime tests, including ten concurrent independent Ticket lifecycles.
+- IndexedDB outbox persistence, schema migration, keyset paging, conflict retention/reconciliation, and four real-Chromium offline storage checks.
+- Competency gate predicate tests and a measured user-skill index tradeoff.
 
-**No hosted Cloudflare D1 request, migration, production deployment, KKH change, PR merge, or paid service is authorized by this draft.**
+### Still required before DDL acceptance or production implementation
+
+- Production Worker command handlers and authorization middleware; current SQL tests are models, not end-to-end API tests.
+- Complete lifecycle rollback coverage for all final business commands, including Batch cancellation and administrative recovery.
+- Actual IndexedDB-to-Worker sync, idempotent conflict resolution, attachment upload to R2, server-side hash verification, resumable uploads, and orphan cleanup.
+- Approved competency matrix, skill levels, verifier separation-of-duty, role/scope administration, and recovery grace period.
+- Full-system workload simulation across Ticketing/Reports, KKH, SK24J, P2H and other modules, including query/index writes, audit, sync and attachments.
+- Daily whole-system projections at or below 3.5M Rows Read and 70K Rows Written, with the agreed reserve.
+- Architecture/ERD cross-check and closure of remaining business/legal policy gaps.
+
+**Overall DDL gate remains HOLD.** Passing local tests does not authorize hosted D1 load tests, migration, production deployment, KKH changes, PR merge, or any paid service. Hosted D1 remains prohibited until local host-like simulations and aggregate budget projections meet the agreed thresholds.
