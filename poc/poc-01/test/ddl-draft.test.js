@@ -1291,7 +1291,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     expect(beforeResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1]);
 
     await run("DELETE FROM ticket_claims WHERE ticket_id LIKE 'skill-ticket-%'");
-    await run("CREATE INDEX ix_user_skills_claim_candidate ON user_skills(user_id, skill_id, verification_status)");
+    await run("CREATE INDEX ix_user_skills_claim_eligibility ON user_skills(user_id, skill_id, verification_status)");
     const afterProbe = await db.prepare(
       "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
     ).bind("us-probe-after", "skill-filler-0001", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1", now, now).run();
@@ -1305,7 +1305,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     expect(afterRowsRead).toBeLessThan(beforeRowsRead);
     expect(readReduction).toBeGreaterThan(90);
     expect(Number(afterProbe.meta?.rows_written ?? 0)).toBeGreaterThan(Number(baselineProbe.meta?.rows_written ?? 0));
-    expect(afterPlan.results.some(row => String(row.detail).includes("ix_user_skills_claim_candidate"))).toBe(true);
+    expect(afterPlan.results.some(row => String(row.detail).includes("ix_user_skills_claim_eligibility"))).toBe(true);
 
     const denied = await db.prepare(
       "SELECT COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'skill-ticket-%' AND state='ACTIVE' AND ticket_id NOT IN ('skill-ticket-5','skill-ticket-6','skill-ticket-7')"
