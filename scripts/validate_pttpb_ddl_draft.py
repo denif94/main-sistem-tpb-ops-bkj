@@ -41,9 +41,9 @@ def main():
                 1, 1))
     db.execute("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
                ("type1", "TYPE-1", "General", "ACTIVE", 1, 1))
-    db.execute("INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                ("t1", None, "c1", "l1", "type1", "NORMAL", "QUEUED",
-                "Synthetic test", "u1", 1, 1, 1, None, None, None, None))
+                "Synthetic test", "u1", 1, 1, None, 1, None, None, None, None))
 
     # Exactly one active claim per Ticket.
     db.execute("INSERT INTO ticket_claims (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
