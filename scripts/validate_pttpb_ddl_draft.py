@@ -24,51 +24,51 @@ def main():
     db.executescript(sql)
 
     # Master fixtures.
-    db.execute("INSERT INTO customers VALUES (?,?,?,?,?,?)",
+    db.execute("INSERT INTO customers (customer_id, customer_code, customer_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
                ("c1", "C-001", "Customer One", "ACTIVE", 1, 1))
-    db.execute("INSERT INTO work_locations VALUES (?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO work_locations (work_location_id, customer_id, location_code, location_name, site_name, area_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
                ("l1", "c1", "LOC-1", "Location One", "Site One", "Area One",
                 "ACTIVE", 1, 1))
-    db.execute("INSERT INTO users VALUES (?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
                ("u1", "auth-u1", "EMP-001", "Technician One", "TECHNICIAN",
                 "ACTIVE", 1, 1))
-    db.execute("INSERT INTO teams VALUES (?,?,?,?,?,?)",
+    db.execute("INSERT INTO teams (team_id, team_code, team_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
                ("team1", "TEAM-1", "Team One", "ACTIVE", 1, 1))
-    db.execute("INSERT INTO team_memberships VALUES (?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO team_memberships (membership_id, team_id, user_id, valid_from, valid_until, status, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
                ("tm1", "team1", "u1", 1, None, "ACTIVE", "u1", 1, 1))
-    db.execute("INSERT INTO user_location_scopes VALUES (?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO user_location_scopes (scope_id, user_id, work_location_id, valid_from, valid_until, status, granted_by, reason_code, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                ("scope1", "u1", "l1", 1, None, "ACTIVE", "u1", "ASSIGNMENT",
                 1, 1))
-    db.execute("INSERT INTO ticket_types VALUES (?,?,?,?,?,?)",
+    db.execute("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
                ("type1", "TYPE-1", "General", "ACTIVE", 1, 1))
-    db.execute("INSERT INTO tickets VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                ("t1", None, "c1", "l1", "type1", "NORMAL", "QUEUED",
                 "Synthetic test", "u1", 1, 1, 1, None, None, None, None))
 
     # Exactly one active claim per Ticket.
-    db.execute("INSERT INTO ticket_claims VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO ticket_claims (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                ("claim1", "t1", "SELF_CLAIM", "u1", "u1", None,
                 "ACTIVE", 1, None, None, 1))
     must_fail("duplicate active claim", lambda: db.execute(
-        "INSERT INTO ticket_claims VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO ticket_claims (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         ("claim2", "t1", "SELF_CLAIM", "u1", "u1", None,
          "ACTIVE", 2, None, None, 1)))
 
     # Exactly one active execution per Ticket.
-    db.execute("INSERT INTO ticket_executions VALUES (?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?)",
                ("exec1", "t1", "u1", "u1", 1, None, None, 1))
     must_fail("duplicate active execution", lambda: db.execute(
-        "INSERT INTO ticket_executions VALUES (?,?,?,?,?,?,?,?)",
+        "INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?)",
         ("exec2", "t1", "u1", "u1", 2, None, None, 1)))
 
     # One active Batch membership per Ticket.
-    db.execute("INSERT INTO mobilization_batches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                ("b1", None, "c1", "l1", "team1", "u1", "OPEN",
                 "BASE", "BASE", "u1", 1, 1, 1, None, None))
-    db.execute("INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?)",
                ("m1", "b1", "t1", "u1", 1, None, None, None, None, 1))
     must_fail("duplicate active Batch membership", lambda: db.execute(
-        "INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?)",
         ("m2", "b1", "t1", "u1", 2, None, None, None, None, 1)))
 
     # Closing the old Batch ends membership without changing Ticket status,
@@ -78,14 +78,14 @@ def main():
         "SET ended_by=?, ended_at=?, end_type=?, end_reason_code=? "
         "WHERE membership_id=?",
         ("u1", 3, "BATCH_CLOSED", "BATCH_CLOSED", "m1"))
-    db.execute("INSERT INTO mobilization_batches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                ("b2", None, "c1", "l1", "team1", "u1", "OPEN",
                 "BASE", "BASE", "u1", 4, 4, 1, None, None))
-    db.execute("INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?)",
                ("m3", "b2", "t1", "u1", 4, None, None, None, None, 1))
 
     # Event history must reject UPDATE and DELETE.
-    db.execute("INSERT INTO ticket_events VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                ("te1", "t1", "TICKET_CREATED", "u1", 1, None, "QUEUED",
                 1, "cmd-1", None, None))
     must_fail("Ticket event UPDATE guard", lambda: db.execute(
@@ -93,7 +93,7 @@ def main():
     must_fail("Ticket event DELETE guard", lambda: db.execute(
         "DELETE FROM ticket_events WHERE ticket_event_id='te1'"))
 
-    db.execute("INSERT INTO mobilization_events VALUES (?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?)",
                ("be1", "b1", "BATCH_CREATED", "u1", 1, 1, None, None))
     must_fail("Batch event UPDATE guard", lambda: db.execute(
         "UPDATE mobilization_events SET event_type='ALTERED' WHERE mobilization_event_id='be1'"))
