@@ -209,14 +209,14 @@ Audit at minimum:
 
 Audit fields: actor, action, entity, timestamp, location, old/new values, reason, source, sync event/correlation ID.
 
-## 12. Open Permission Design Items
+## 12. Implementation Defaults and Remaining Configuration
 
-1. Confirm whether per-user permission overrides are enabled in MVP or all permissions are role + location only.
-2. Define exact assigned-location scope for each initial user.
-3. Closed by owner: draft Ticket is editable only by its Creator; after submission only effective PIC or Superuser may edit.
-4. Define whether Supervisor/Manager may change Group PIC within their managed scope.
+1. MVP permission grants are configured by system role with default deny. Per-user permission overrides are excluded from this baseline; effective user location/assignment scope is configured separately.
+2. Exact assigned-location scope for each initial user is configured by Superuser during account setup and retained as effective-dated history.
+3. Closed by owner: Draft Ticket is editable only by its Creator; after submission only effective PIC or Superuser may edit.
+4. Group PIC changes are restricted to Superuser in the MVP unless an explicit role permission is configured later; every change records reason and old/new PIC.
 5. Closed by owner: no Technical Operator application role or account exists. Any assisting technical person must work under direct in-person Superuser supervision and be recorded in audit metadata.
-6. Confirm last-active-Superuser safeguard.
+6. At least one active Superuser account must remain. The system blocks deactivation of the last active Superuser unless a second eligible Superuser is activated in the same controlled operation.
 
 **End of Permission Matrix**
 
