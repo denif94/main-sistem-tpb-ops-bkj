@@ -199,7 +199,13 @@ export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
           SELECT 1 FROM ticket_groups
           WHERE ticket_group_id = ?
         )
-    `).bind(ticketId, groupId, groupId)
+    `).bind(ticketId, groupId, groupId),
+    // Prevent a committed orphan Group if the first Ticket INSERT affects zero rows.
+    db.prepare(`
+      INSERT INTO tickets(ticket_id, ticket_group_id, ticket_number, status)
+      SELECT ?, NULL, NULL, 'QUEUED'
+      WHERE NOT EXISTS (SELECT 1 FROM tickets WHERE ticket_id = ?)
+    `).bind(ticketId, ticketId)
   ]);
   const group = await db.prepare(
     "SELECT ticket_group_id, ticket_group_number FROM ticket_groups WHERE ticket_group_id = ?"
