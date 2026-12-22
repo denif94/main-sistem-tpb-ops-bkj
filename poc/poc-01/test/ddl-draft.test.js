@@ -183,6 +183,39 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     await expect(run(receiptSql, ["r2", "u1", "dev1", "cmd-unique", "CLAIM", "a".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 72])).rejects.toThrow();
   });
 
+  it("allows only one concurrent Ticket transition for the same expected version", async () => {
+    const ticketId = "t-version-race";
+    await run(
+      "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      [ticketId, null, "c1", "loc01", "type1", "NORMAL", "QUEUED", "Version race fixture", "u1", 80, 80, null, 1, null, null, null, null]
+    );
+
+    const transition = () => db.prepare(
+      "UPDATE tickets SET status='IN_PROGRESS', updated_at=?, version=version+1 WHERE ticket_id=? AND status='QUEUED' AND version=1"
+    ).bind(81, ticketId).run();
+
+    const results = await Promise.all([transition(), transition()]);
+    const changed = results.filter(result => Number(result.meta?.changes ?? 0) === 1);
+    const unchanged = results.filter(result => Number(result.meta?.changes ?? 0) === 0);
+    expect(changed).toHaveLength(1);
+    expect(unchanged).toHaveLength(1);
+
+    const final = await db.prepare(
+      "SELECT status, version FROM tickets WHERE ticket_id=?"
+    ).bind(ticketId).first();
+    expect(final.status).toBe("IN_PROGRESS");
+    expect(Number(final.version)).toBe(2);
+
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; not hosted D1",
+      concurrentCommands: results.length,
+      acceptedTransitions: changed.length,
+      staleVersionConflicts: unchanged.length,
+      finalTicket: final,
+      limitation: "SQL optimistic-concurrency guard only; command receipt persistence and Worker response mapping are not part of this test."
+    }));
+  });
+
   it("uses the bounded Ticket queue index and reports local D1 row accounting", async () => {
     const plan = await db.prepare(
       "EXPLAIN QUERY PLAN SELECT ticket_id, priority, due_at, created_at FROM tickets WHERE work_location_id=? AND status='QUEUED' ORDER BY created_at, ticket_id LIMIT 20"
