@@ -5,13 +5,13 @@
 | Document ID | PTTPB-POC-001 |
 | Version | 1.0 |
 | Status | Mandatory pre-implementation validation |
-| Related | Implementation Plan v1.0; Architecture v0.2; API Specification v1.0; Test Strategy v1.0 |
-| Preferred platform | Cloudflare Workers, D1, R2, Pages — ecosystem selected by owner |
+| Related | Implementation Plan v1.0; Architecture v0.3; API Specification v1.0; Test Strategy v1.0 |
+| Selected platform | Cloudflare Workers, D1, R2, Pages |
 | Cost constraint | Rp0; no paid tier, overage, auto-upgrade or paid fallback |
 
 ## 1. Purpose and Decision Rule
 
-This document defines small, isolated experiments to determine whether the preferred free-tier platform can implement PT TPB's mandatory correctness, security, offline, archive, and cost requirements.
+This document defines small, isolated experiments to determine whether the selected Cloudflare free-tier services can implement PT TPB's mandatory correctness, security, offline, archive, and cost requirements.
 
 A POC is evidence, not a demonstration video. Every result must include source code/commit, environment, test data, execution procedure, raw logs, measured results, pass/fail decision, and reviewer.
 
