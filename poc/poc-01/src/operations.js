@@ -5,8 +5,7 @@ function conflict(message) {
 }
 
 export async function claimGroup(db, { groupId, claimId, actorId }) {
-  try {
-    const results = await db.batch([
+  const results = await db.batch([
       db.prepare(`
         INSERT INTO group_claims(claim_id, ticket_group_id, actor_id)
         SELECT ?, tg.ticket_group_id, ?
@@ -50,17 +49,12 @@ export async function claimGroup(db, { groupId, claimId, actorId }) {
     ]);
     const claimed = results[0]?.meta?.changes ?? 0;
     const linked = results[1]?.meta?.changes ?? 0;
-    if (claimed !== 1 || linked < 1) throw conflict("GROUP_NOT_CLAIMABLE");
-    return { claimId, groupId, actorId, ticketCount: linked };
-  } catch (error) {
-    if (error.code === "CONFLICT") throw error;
-    throw conflict("GROUP_ALREADY_CLAIMED_OR_NOT_ELIGIBLE");
-  }
+  if (claimed !== 1 || linked < 1) throw conflict("GROUP_NOT_CLAIMABLE");
+  return { claimId, groupId, actorId, ticketCount: linked };
 }
 
 export async function startWork(db, { ticketId, lockId, actorId }) {
-  try {
-    const results = await db.batch([
+  const results = await db.batch([
       db.prepare(`
         INSERT INTO processor_locks(lock_id, ticket_id, actor_id)
         SELECT ?, t.ticket_id, ?
@@ -85,15 +79,11 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
           )
       `).bind(ticketId, actorId)
     ]);
-    if ((results[0]?.meta?.changes ?? 0) !== 1 ||
-        (results[1]?.meta?.changes ?? 0) !== 1) {
-      throw conflict("TICKET_LOCK_NOT_ACQUIRED");
-    }
-    return { ticketId, lockId, actorId, status: "IN_PROGRESS" };
-  } catch (error) {
-    if (error.code === "CONFLICT") throw error;
-    throw conflict("TICKET_ALREADY_LOCKED_OR_NOT_ELIGIBLE");
+  if ((results[0]?.meta?.changes ?? 0) !== 1 ||
+      (results[1]?.meta?.changes ?? 0) !== 1) {
+    throw conflict("TICKET_LOCK_NOT_ACQUIRED");
   }
+  return { ticketId, lockId, actorId, status: "IN_PROGRESS" };
 }
 
 export async function registerIdentity(db, {
