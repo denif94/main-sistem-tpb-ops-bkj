@@ -199,3 +199,73 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     expect(Number(events.n)).toBe(1);
   });
 });
+
+
+  it("syncs independent Ticket commands separately and preserves a stale offline work packet", async () => {
+    const acceptedTicketId = "idem-ticket-sync-accepted";
+    const conflictedTicketId = "idem-ticket-sync-conflict";
+    await seedTicket(acceptedTicketId, { status: "QUEUED", version: 1 });
+    // Simulate another authorized actor changing this Ticket while the device is offline.
+    await seedTicket(conflictedTicketId, { status: "IN_PROGRESS", version: 2 });
+
+    // Client-side durable-outbox model. Evidence stays attached to the local packet
+    // until the server returns an acknowledgement for that exact Ticket command.
+    const localOutbox = [
+      {
+        ticketId: acceptedTicketId,
+        commandId: "idem-sync-accepted",
+        payloadHash: "1".repeat(64),
+        expectedVersion: 1,
+        evidence: [{ localId: "photo-a", sha256: "a".repeat(64) }]
+      },
+      {
+        ticketId: conflictedTicketId,
+        commandId: "idem-sync-conflict",
+        payloadHash: "2".repeat(64),
+        expectedVersion: 1,
+        evidence: [{ localId: "photo-b", sha256: "b".repeat(64) }]
+      }
+    ];
+
+    const acknowledgements = [];
+    const conflicts = [];
+    for (const packet of [...localOutbox]) {
+      const result = await submitCommand({
+        ticketId: packet.ticketId,
+        commandId: packet.commandId,
+        payloadHash: packet.payloadHash,
+        expectedVersion: packet.expectedVersion
+      });
+      if (result.kind === "ACCEPTED" || result.kind === "REPLAY") {
+        acknowledgements.push({ ticketId: packet.ticketId, response: result.response });
+        const index = localOutbox.findIndex(x => x.commandId === packet.commandId);
+        if (index >= 0) localOutbox.splice(index, 1);
+      } else {
+        conflicts.push({ ticketId: packet.ticketId, kind: result.kind });
+      }
+    }
+
+    expect(acknowledgements).toHaveLength(1);
+    expect(acknowledgements[0].ticketId).toBe(acceptedTicketId);
+    expect(conflicts).toEqual([{ ticketId: conflictedTicketId, kind: "STALE_VERSION" }]);
+    expect(localOutbox).toHaveLength(1);
+    expect(localOutbox[0].ticketId).toBe(conflictedTicketId);
+    expect(localOutbox[0].evidence).toEqual([
+      { localId: "photo-b", sha256: "b".repeat(64) }
+    ]);
+
+    const accepted = await db.prepare("SELECT status, version FROM tickets WHERE ticket_id=?")
+      .bind(acceptedTicketId).first();
+    const conflicted = await db.prepare("SELECT status, version FROM tickets WHERE ticket_id=?")
+      .bind(conflictedTicketId).first();
+    expect(accepted.status).toBe("IN_PROGRESS");
+    expect(Number(accepted.version)).toBe(2);
+    expect(conflicted.status).toBe("IN_PROGRESS");
+    expect(Number(conflicted.version)).toBe(2);
+
+    const conflictReceipt = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id='idem-sync-conflict'"
+    ).first();
+    expect(Number(conflictReceipt.n)).toBe(0);
+  });
+});
