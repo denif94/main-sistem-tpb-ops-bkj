@@ -135,3 +135,13 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 - Backend continues to enforce actionable Ticket statuses and authorized Work Location.
 - Page size is 10.
 - Customer-only filter retest is pending; see `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
+
+
+### Customer-only queue filter retest — Run #49
+- Workflow Run #49 (`51101028550`) succeeded: legacy POC 17/17 and DDL 9/9, total 26/26.
+- 100,000-row isolated fixture: default unsorted queue with Work Location + actionable statuses returned 10 rows at 12 Rows Read.
+- Customer filter without dedicated Customer index: 10 rows at 12 Rows Read.
+- Customer filter with candidate `(work_location_id, customer_id, status, ticket_id)` index: 10 rows at 12 Rows Read.
+- Candidate Customer index did not reduce Rows Read; do not adopt based on this test.
+- Queue has no search control, only optional Customer filter; no UI status filter or automatic business sorting; page size 10.
+- Local first-page queue and Customer filter test PASS. Stable keyset pagination, complete authorization/eligibility, command-cycle cost, and whole-system daily budget remain NOT PROVEN. Hosted D1 remains prohibited.
