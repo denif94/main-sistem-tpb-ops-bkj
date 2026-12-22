@@ -7,7 +7,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:remote": "node scripts/remote-run.mjs",
-    "deploy:test-worker": "wrangler deploy --env test"
+    "deploy:test-worker": "wrangler deploy --env test --config wrangler.local.jsonc"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
