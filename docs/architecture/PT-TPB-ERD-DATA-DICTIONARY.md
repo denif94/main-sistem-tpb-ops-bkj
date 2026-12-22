@@ -53,7 +53,8 @@ erDiagram
     MOBILIZATION_BATCHES ||--o{ MOBILIZATION_EVENTS : trip_events
     USERS ||--o{ MOBILIZATION_EVENTS : actor
 
-    TICKETS ||--o{ ATTACHMENTS : evidence\n    USER_SKILLS ||--o{ ATTACHMENTS : competency_evidence
+    TICKETS ||--o{ ATTACHMENTS : evidence
+    USER_SKILLS ||--o{ ATTACHMENTS : competency_evidence
     USERS ||--o{ ATTACHMENTS : uploaded_by
     USERS ||--o{ COMMAND_RECEIPTS : submits
     DEVICES ||--o{ COMMAND_RECEIPTS : originates
