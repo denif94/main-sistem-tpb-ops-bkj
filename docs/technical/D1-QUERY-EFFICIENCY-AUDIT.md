@@ -114,3 +114,48 @@ These indexes are candidates, not proof of quota compliance. Indexes add storage
 - Local tests pass after migration 0002, with a recorded workflow run and test artifact.
 - Hosted staged retest plan has a hard stop below quota exhaustion.
 - Projected combined-module usage fits within Rp0 limits with operational headroom.
+
+
+## 8. Rows-written audit — source-level findings (2026-12-22)
+
+The supplied Query Insights evidence identifies the dominant read statement, but the supplied extract does not include a ranked Rows Written view. Therefore no SQL statement can yet be named as the measured top write contributor. The write-side findings below are source-level hypotheses, not Query Insights attribution.
+
+### Write amplification visible in POC-01 source
+
+1. Each Ticket INSERT fires 'trg_ticket_number_sequence', which updates one row in 'reference_sequences'. A normal Ticket allocation therefore writes at least the Ticket row plus the sequence row, before counting affected indexes.
+2. Each Group INSERT similarly fires 'trg_group_number_sequence', adding a sequence-row update.
+3. Group Claim writes one 'group_claims' row and one 'group_claim_tickets' row for each eligible Ticket in the group.
+4. Start Work writes a 'processor_locks' row and updates the Ticket status.
+5. Device registration writes both 'devices' and 'device_identity_registry'.
+6. Device closure updates both device and identity-registry rows.
+7. Group cancellation can update the Group, multiple Tickets, active Group Claim, Group Claim Ticket rows, and Processor Lock rows. Cancellation triggers also insert audit rows for the Group and each Ticket transitioned to CANCELLED.
+8. The current Group Claim index adds write-maintenance cost for inserts/updates/deletes that affect its indexed columns. This cost must be measured against read savings before adoption.
+
+### Hosted test harness contribution
+
+The existing hosted A–E runner is not a quota-safe workload. Experiment D alone allocates 2,000 Groups and 10,000 Tickets. Each Ticket and Group insert also fires its sequence trigger. A/B add repeated Group, Ticket, claim, claim-ticket, lock, and status writes. The runner does not clean up synthetic historical rows between runs. Repeated hosted runs therefore increase both cumulative writes and the historical data scanned by unindexed queries. Do not rerun this harness for efficiency measurement.
+
+### Evidence still required
+
+- Obtain Query Insights sorted by Rows Written for the same 24-hour window and record the top SQL statements, executions, total/average rows written, and runtime.
+- Use per-statement D1 result metadata ('meta.rows_read', 'meta.rows_written') in a bounded test harness to capture exact per-operation costs. Do not persist per-query counters into D1 because that creates additional writes and distorts the measurement.
+- Separate base table writes from index maintenance when comparing migration 0002. D1's metered 'rows_written' includes index writes.
+- Do not infer top write contributors from the number of INSERT statements alone; triggers, indexes, multi-row updates, and batch statements also contribute.
+
+## 9. Quota-control decision
+
+The internal planning ceiling is 70% of the D1 Free daily limits: 3.5 million Rows Read and 70,000 Rows Written. The remaining 30% is operational reserve. This is a PT TPB safety policy proposal, not a Cloudflare-enforced quota or a measured capacity guarantee.
+
+The earlier module allocations are provisional. They must be recalibrated after collecting actual combined-module usage and the Rows Written Query Insights view. No module may consume its provisional allowance merely because it was allocated; aggregate usage remains authoritative.
+
+For application-side telemetry, use D1 statement result metadata where available and aggregate outside D1 or in non-persistent request telemetry. Avoid a D1 usage-counter table that writes on every request. A globally consistent automatic daily kill switch is not implemented yet; it requires a quota source and a shared state mechanism whose own free-tier cost and consistency must first be validated.
+
+## 10. Revised decision and outstanding gates
+
+- Local full-query plan assertion: PASS (9/9 local tests in Run #8).
+- Source-level read hotspot: identified (Group Claim eligibility INSERT).
+- Source-level write amplification paths: identified; measured top write SQL: BLOCKED pending Rows Written Query Insights.
+- Hosted before/after index measurement: BLOCKED until the daily quota reset and a bounded, explicitly staged test can be run.
+- Full application quota guard: NOT IMPLEMENTED; threshold policy and design constraints documented, but no reliable global counter/kill switch is claimed.
+- Combined-module capacity: NOT PROVEN. Initial ticket volume and concurrency assumptions are known, but daily active users for other modules and per-workflow operation costs still need measurement.
+- Gate 2 remains HOLD. No migration to the main branch, production deployment, paid plan, or KKH modification.
