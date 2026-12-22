@@ -85,7 +85,7 @@ For each hot query:
 
 Specific paths still requiring evidence:
 - Ticket queue retrieval without business sorting, including stable keyset pagination and user Work Location scope.
-- Search by exact Ticket identifier/reference and full-text search, including index-maintenance write cost.
+- Search by exact Ticket identifier/reference and numeric Vehicle ID (digits-only, exact equality, Work Location scoped); broad full-text search is not the default and requires separate evidence.
 - Competency eligibility by Ticket Type and Technician/Skill.
 - Current Team Membership and Work Location Scope.
 - Active Batch discovery for PIC/team.
@@ -119,9 +119,10 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 - Candidate index experiment passed in run #36: DDL 7/7. The candidate composite index was rejected because it did not reduce Rows Read or remove the temporary sort and increased one measured Ticket insert from 5 to 6 Rows Written.
 - 100,000-Ticket sorted recommendation query in run #37 returned 20 rows but read 9,996 rows and used a temporary B-tree for ordering.
 - Run #42 passed: POC 17/17 and DDL 9/9. With sorting removed, an indexed Work Location + actionable-status query returned 10 rows at 11 Rows Read. Customer + Work Location returned 10 rows at 11 Rows Read. A leading-wildcard summary search returned one row at 5,001 Rows Read; exact Ticket ID lookup returned one row at 1 Rows Read.
+- Run #43 passed: POC 17/17 and DDL 10/10. A separate 100,000-row local Vehicle lookup fixture returned 10 matches at 10 Rows Read using exact digits-only Vehicle ID + Work Location with a composite index, versus 45,001 Rows Read without the index. Vehicle ID is not yet modeled in the DDL; this was a local-only fixture.
 - Detailed measurements and interpretation: `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
 - Schema/constraint smoke tests now pass locally. The first-page queue query looks efficient in this fixture, but stable pagination, broad text search, full eligibility predicates, and complete command-cycle Rows Read/Rows Written replay are not yet proven.
 - Failure injection across every command boundary, command receipt replay/payload mismatch, stale version/device revocation, competency eligibility, and all-module daily workload remain untested.
 - Hosted D1: prohibited at this stage.
 
-**Decision: HOLD.** Adopt unsorted first-page retrieval as the leading candidate, not as a production-approved query. Next prove stable indexed keyset pagination, define identifier/full-text search semantics, then add Work Location scope, competency, active claim/execution exclusions, and full command-cycle read/write accounting. Do not prepare a production migration or run hosted D1 yet.
+**Decision: HOLD.** Adopt unsorted first-page retrieval as the leading candidate, not as a production-approved query. Next prove stable indexed keyset pagination, model Vehicle and Ticket-to-Vehicle relationships, then validate exact numeric Vehicle ID search on that normalized schema and add Work Location scope, competency, active claim/execution exclusions, and full command-cycle read/write accounting. Do not prepare a production migration or run hosted D1 yet.
