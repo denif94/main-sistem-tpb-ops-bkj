@@ -219,3 +219,13 @@ Audit fields: actor, action, entity, timestamp, location, old/new values, reason
 6. Confirm last-active-Superuser safeguard.
 
 **End of Permission Matrix**
+
+
+## 13. Owner Decision Update — Superuser and Supervised Technical Access
+
+- Exactly two Superuser accounts are provisioned initially: Primary and Backup. Both have identical permissions and can manage each other.
+- Primary is the normal operational account. Backup is used only when Primary is genuinely unavailable/unreachable or when assisting Primary. This is an operating protocol, not a permission difference.
+- No Technical Operator role or account is created.
+- A technical person who develops, maintains, or changes the system accesses the application using a Superuser account while directly accompanied in person by a Superuser. The accountable Superuser remains responsible for the session and records the technical person's real identity, purpose, start/end time, affected components, change/commit reference, and outcome in the audit/change record.
+- Do not share credentials or permit an unsupervised session. The authenticated actor remains the Superuser account holder; supervised-person details are supplemental audit metadata, not a separate authenticated account.
+- Before submission, only the Ticket Creator may edit a draft. After submission, only the effective PIC or Superuser may edit. All post-submission edits require reason and audit/version history.
