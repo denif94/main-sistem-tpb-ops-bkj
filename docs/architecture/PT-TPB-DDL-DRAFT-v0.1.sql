@@ -416,7 +416,7 @@ CREATE TABLE ticket_events (
   ticket_version  INTEGER NOT NULL CHECK (ticket_version >= 1),
   command_id      TEXT NOT NULL,
   reason_code     TEXT,
-  metadata_json   TEXT
+  metadata_json   TEXT,
   FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
@@ -428,9 +428,7 @@ CREATE TABLE ticket_events (
   CHECK (new_status IS NULL OR new_status IN (
     'QUEUED', 'IN_PROGRESS', 'PENDING', 'AWAITING_VERIFICATION',
     'REVISION', 'CLOSED', 'CANCELLED'
-  )),
-  -- Multiple meaningful events may share an entity version (e.g. claim and
-  -- execution sub-events); command receipts provide retry idempotency.
+  ))
 );
 
 CREATE TABLE mobilization_events (
@@ -445,12 +443,11 @@ CREATE TABLE mobilization_events (
   occurred_at           INTEGER NOT NULL,
   batch_version         INTEGER NOT NULL CHECK (batch_version >= 1),
   reason_code           TEXT,
-  metadata_json         TEXT
+  metadata_json         TEXT,
   FOREIGN KEY (batch_id) REFERENCES mobilization_batches(batch_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
-  -- Multiple lifecycle/audit events may share a Batch version.
+    ON UPDATE RESTRICT ON DELETE RESTRICT
 );
 
 CREATE UNIQUE INDEX ux_batch_single_start_event
