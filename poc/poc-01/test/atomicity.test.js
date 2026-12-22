@@ -301,7 +301,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     )).toBe(1);
   });
 
-  it("F: uses group, device-identity, and audit indexes for targeted lookups", async () => {
+  it("F: uses the ticket-group index for targeted ticket lookups", async () => {
     const checks = [
       {
         sql: "EXPLAIN QUERY PLAN SELECT ticket_id, status FROM tickets WHERE ticket_group_id = ? ORDER BY ticket_id",
