@@ -468,4 +468,161 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     }));
   });
 
+
+  it("validates authorized stable keyset pagination and compares queue index shapes at 100,000 rows", async () => {
+    await db.prepare(`
+      CREATE TABLE queue_pagination_fixture (
+        ticket_id TEXT PRIMARY KEY,
+        customer_id TEXT NOT NULL,
+        work_location_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare(`
+      CREATE TABLE queue_pagination_scope_fixture (
+        user_id TEXT NOT NULL,
+        work_location_id TEXT NOT NULL,
+        valid_from INTEGER NOT NULL,
+        valid_until INTEGER,
+        status TEXT NOT NULL,
+        PRIMARY KEY(user_id, work_location_id)
+      )
+    `).run();
+    await db.prepare(`
+      CREATE INDEX ix_queue_pagination_location_status_created
+      ON queue_pagination_fixture(work_location_id, status, created_at, ticket_id)
+    `).run();
+    await db.prepare(`
+      INSERT INTO queue_pagination_scope_fixture
+      VALUES ('u1', 'loc01', 1, NULL, 'ACTIVE')
+    `).run();
+
+    const insert = db.prepare(
+      "INSERT INTO queue_pagination_fixture(ticket_id, customer_id, work_location_id, status, created_at) VALUES (?, ?, ?, ?, ?)"
+    );
+    for (let start = 1; start <= 100000; start += 100) {
+      const batch = [];
+      for (let i = start; i < start + 100; i++) {
+        const customer = "c" + String((((i - 1) * 7) % 20) + 1).padStart(2, "0");
+        const location = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
+        const status = ["QUEUED", "PENDING", "REVISION", "CLOSED", "CANCELLED"][(i - 1) % 5];
+        const createdAt = Math.floor((i - 1) / 3);
+        batch.push(insert.bind("qp" + String(i).padStart(6, "0"), customer, location, status, createdAt));
+      }
+      await db.batch(batch);
+    }
+
+    const baseSql = (customerFiltered, afterCursor) => `
+      SELECT q.ticket_id, q.customer_id, q.status, q.created_at
+      FROM queue_pagination_fixture q
+      WHERE EXISTS (
+        SELECT 1 FROM queue_pagination_scope_fixture s
+        WHERE s.user_id = ?
+          AND s.work_location_id = q.work_location_id
+          AND s.status = 'ACTIVE'
+          AND s.valid_from <= ?
+          AND (s.valid_until IS NULL OR s.valid_until > ?)
+      )
+        AND q.work_location_id = ?
+        ${customerFiltered ? "AND q.customer_id = ?" : ""}
+        AND q.status IN ('REVISION', 'QUEUED', 'PENDING')
+        ${afterCursor ? "AND (q.created_at, q.ticket_id) > (?, ?)" : ""}
+      ORDER BY q.created_at, q.ticket_id
+      LIMIT 10
+    `;
+
+    const execute = async (customerId, cursor, now = 50000) => {
+      const filtered = customerId !== null;
+      const after = cursor !== null;
+      const values = ["u1", now, now, "loc01"];
+      if (filtered) values.push(customerId);
+      if (after) values.push(cursor.created_at, cursor.ticket_id);
+      const sql = baseSql(filtered, after);
+      const result = await db.prepare(sql).bind(...values).all();
+      const plan = await db.prepare("EXPLAIN QUERY PLAN " + sql).bind(...values).all();
+      return {
+        rows: result.results,
+        rowsRead: Number(result.meta?.rows_read ?? NaN),
+        rowsWritten: Number(result.meta?.rows_written ?? NaN),
+        plan: plan.results.map((row) => row.detail ?? "").join(" | ")
+      };
+    };
+
+    const page1 = await execute(null, null);
+    const page2 = await execute(null, page1.rows.at(-1));
+    const page3 = await execute(null, page2.rows.at(-1));
+    const traversed = [...page1.rows, ...page2.rows, ...page3.rows];
+    const ids = traversed.map(row => row.ticket_id);
+    expect(page1.rows).toHaveLength(10);
+    expect(page2.rows).toHaveLength(10);
+    expect(page3.rows).toHaveLength(10);
+    expect(new Set(ids).size).toBe(30);
+    expect(ids).toEqual([...ids].sort((a, b) => {
+      const left = traversed.find(x => x.ticket_id === a);
+      const right = traversed.find(x => x.ticket_id === b);
+      return left.created_at - right.created_at || a.localeCompare(b);
+    }));
+    expect(traversed.every(row => row.status === "QUEUED" || row.status === "PENDING" || row.status === "REVISION")).toBe(true);
+
+    const customerFirst = await execute("c07", null);
+    const customerSecond = await execute("c07", customerFirst.rows.at(-1));
+    expect(customerFirst.rows).toHaveLength(10);
+    expect(customerSecond.rows).toHaveLength(10);
+    expect([...customerFirst.rows, ...customerSecond.rows].every(row => row.customer_id === "c07")).toBe(true);
+    expect(new Set([...customerFirst.rows, ...customerSecond.rows].map(row => row.ticket_id)).size).toBe(20);
+
+    const baseline = {
+      defaultPage1: page1.rowsRead,
+      defaultPage2: page2.rowsRead,
+      customerPage1: customerFirst.rowsRead,
+      customerPage2: customerSecond.rowsRead,
+      plan: page1.plan
+    };
+
+    await db.prepare(`
+      CREATE INDEX ix_queue_pagination_location_created
+      ON queue_pagination_fixture(work_location_id, created_at, ticket_id, status)
+    `).run();
+    const orderedIndexPage1 = await execute(null, null);
+    const orderedIndexPage2 = await execute(null, page1.rows.at(-1));
+    const orderedIndexCustomer = await execute("c07", null);
+
+    await db.prepare(`
+      CREATE INDEX ix_queue_pagination_location_customer_created
+      ON queue_pagination_fixture(work_location_id, customer_id, created_at, ticket_id, status)
+    `).run();
+    const customerIndexPage1 = await execute("c07", null);
+    const customerIndexPage2 = await execute("c07", customerFirst.rows.at(-1));
+
+    for (const result of [page1, page2, page3, page1, page2, customerFirst, customerSecond, orderedIndexPage1, orderedIndexPage2, orderedIndexCustomer, customerIndexPage1, customerIndexPage2]) {
+      expect(Number.isFinite(result.rowsRead)).toBe(true);
+      expect(result.rowsWritten).toBe(0);
+    }
+    expect(orderedIndexPage1.rows.map(x => x.ticket_id)).toEqual(page1.rows.map(x => x.ticket_id));
+    expect(orderedIndexPage2.rows.map(x => x.ticket_id)).toEqual(page2.rows.map(x => x.ticket_id));
+    expect(customerIndexPage1.rows.map(x => x.ticket_id)).toEqual(customerFirst.rows.map(x => x.ticket_id));
+    expect(customerIndexPage2.rows.map(x => x.ticket_id)).toEqual(customerSecond.rows.map(x => x.ticket_id));
+
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; isolated 100k-row fixture; not hosted D1",
+      fixture: { tickets: 100000, customers: 20, workLocations: 20, authorizedLocationsForUser: 1, duplicateCreatedAtValues: true },
+      baselineCurrentIndex: baseline,
+      alternativeOrderedIndex: {
+        defaultPage1RowsRead: orderedIndexPage1.rowsRead,
+        defaultPage2RowsRead: orderedIndexPage2.rowsRead,
+        customerPage1RowsRead: orderedIndexCustomer.rowsRead,
+        plan: orderedIndexPage1.plan
+      },
+      alternativeCustomerIndex: {
+        customerPage1RowsRead: customerIndexPage1.rowsRead,
+        customerPage2RowsRead: customerIndexPage2.rowsRead,
+        plan: customerIndexPage1.plan
+      },
+      invariants: ["authorized Work Location only", "actionable statuses only", "stable created_at + ticket_id cursor", "no duplicate Ticket across first three pages", "Customer filter preserved across pages"],
+      note: "Index alternatives are benchmark-only. Do not add them to production DDL unless read savings justify write amplification across the complete command cycle."
+    }));
+  });
+
+
 });
