@@ -541,4 +541,77 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     console.log(JSON.stringify(result));
   });
 
+
+  it("benchmarks exact formatted Vehicle ID search with optional Customer filter at 100,000 rows", async () => {
+    await db.prepare(`
+      CREATE TABLE vehicle_search_fixture (
+        ticket_id TEXT PRIMARY KEY,
+        customer_id TEXT NOT NULL,
+        work_location_id TEXT NOT NULL,
+        vehicle_id TEXT NOT NULL
+          CHECK (length(vehicle_id) = 9 AND substr(vehicle_id, 5, 1) = '-')
+      )
+    `).run();
+
+    const insertSql = "INSERT INTO vehicle_search_fixture (ticket_id, customer_id, work_location_id, vehicle_id) VALUES (?,?,?,?)";
+    const customers = Array.from({ length: 20 }, (_, i) => "cust" + String(i + 1).padStart(2, "0"));
+    let insertedRowsWritten = 0;
+    for (let start = 1; start <= 100000; start += 100) {
+      const batch = [];
+      for (let i = start; i < start + 100; i++) {
+        const vehicleNo = Math.floor((i - 1) / 20) + 1;
+        const vehicleId = "VHCL-" + String(vehicleNo).padStart(4, "0");
+        const customerId = customers[(i - 1) % customers.length];
+        const locationId = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
+        batch.push(db.prepare(insertSql).bind("vs" + String(i).padStart(6, "0"), customerId, locationId, vehicleId));
+      }
+      const results = await db.batch(batch);
+      insertedRowsWritten += results.reduce((sum, result) => sum + Number(result.meta?.rows_written ?? 0), 0);
+    }
+
+    const targetVehicle = "VHCL-0123";
+    const exactUnindexed = await db.prepare(
+      "SELECT ticket_id, customer_id, work_location_id, vehicle_id FROM vehicle_search_fixture WHERE vehicle_id = ? LIMIT 10"
+    ).bind(targetVehicle).all();
+    const unindexedRead = Number(exactUnindexed.meta?.rows_read ?? NaN);
+
+    await db.prepare("CREATE INDEX ix_vehicle_search_id ON vehicle_search_fixture(vehicle_id)").run();
+    const exactIndexed = await db.prepare(
+      "SELECT ticket_id, customer_id, work_location_id, vehicle_id FROM vehicle_search_fixture WHERE vehicle_id = ? LIMIT 10"
+    ).bind(targetVehicle).all();
+    const indexedRead = Number(exactIndexed.meta?.rows_read ?? NaN);
+
+    await db.prepare("CREATE INDEX ix_vehicle_search_customer_id ON vehicle_search_fixture(customer_id, vehicle_id)").run();
+    const customerFiltered = await db.prepare(
+      "SELECT ticket_id, customer_id, work_location_id, vehicle_id FROM vehicle_search_fixture WHERE customer_id = ? AND vehicle_id = ? LIMIT 10"
+    ).bind("cust04", targetVehicle).all();
+    const customerRead = Number(customerFiltered.meta?.rows_read ?? NaN);
+
+    const invalidFormat = "VHCL1234";
+    const invalidInputRejected = !/^[A-Z0-9]{4}-[0-9]{4}$/.test(invalidFormat);
+    const validInputAccepted = /^[A-Z0-9]{4}-[0-9]{4}$/.test(targetVehicle);
+
+    expect(exactIndexed.results.length).toBeLessThanOrEqual(10);
+    expect(exactIndexed.results.every((row) => row.vehicle_id === targetVehicle)).toBe(true);
+    expect(customerFiltered.results.every((row) => row.customer_id === "cust04")).toBe(true);
+    expect(validInputAccepted).toBe(true);
+    expect(invalidInputRejected).toBe(true);
+    expect([unindexedRead, indexedRead, customerRead].every(Number.isFinite)).toBe(true);
+
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; isolated synthetic fixture; not hosted D1",
+      fixture: { rows: 100000, distinctVehicleIds: 5000, customers: 20, ticketsPerVehicle: 20 },
+      vehicleIdFormat: "AAAA-0000; stored as TEXT; exact equality",
+      exactVehicleSearch: {
+        rowsReturned: exactIndexed.results.length,
+        rowsReadWithoutIndex: unindexedRead,
+        rowsReadWithVehicleIndex: indexedRead,
+        rowsReadWithCustomerFilter: customerRead
+      },
+      indexes: ["vehicle_id", "(customer_id, vehicle_id)"],
+      fixtureInsertRowsWritten: insertedRowsWritten,
+      note: "This isolates lookup cost; final production query must also enforce authorized Work Location and active queue status."
+    }));
+  });
+
 });
