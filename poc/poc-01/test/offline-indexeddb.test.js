@@ -81,7 +81,7 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
     };
 
     await markCommandConflict(db, "cmd-conflict", conflict);
-    expect(await listReadyCommands(db)).toHaveLength(0);
+    expect((await listReadyCommands(db)).items).toHaveLength(0);
     expect((await getCommand(db, "cmd-conflict")).syncState).toBe("CONFLICT");
     expect((await getCommand(db, "cmd-conflict")).conflictResponse).toEqual(conflict);
     expect(await (await getEvidence(db, "photo-conflict")).blob.text()).toBe("synthetic-image-bytes");
@@ -194,8 +194,34 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
 
     expect(await getCommand(db, "cmd-ticket-a")).toBeUndefined();
     expect((await getCommand(db, "cmd-ticket-b")).syncState).toBe("CONFLICT");
-    expect((await listReadyCommands(db)).map(item => item.commandId)).toEqual([]);
+    expect((await listReadyCommands(db)).items.map(item => item.commandId)).toEqual([]);
     expect(await getEvidence(db, "photo-a")).not.toBeUndefined();
     expect(await getEvidence(db, "photo-b")).not.toBeUndefined();
   });
+
+  it("pages a large READY outbox in stable bounded keyset batches", async () => {
+    const ids = ["cmd-page-e", "cmd-page-a", "cmd-page-d", "cmd-page-b", "cmd-page-c"];
+    for (const id of ids) {
+      await enqueueCommand(db, packet(id, "ticket-" + id, "photo-" + id, 100));
+    }
+
+    const first = await listReadyCommands(db, { limit: 2 });
+    expect(first.items.map(item => item.commandId)).toEqual(["cmd-page-a", "cmd-page-b"]);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextCursor).toEqual({ createdAt: 100, commandId: "cmd-page-b" });
+
+    const second = await listReadyCommands(db, { limit: 2, after: first.nextCursor });
+    expect(second.items.map(item => item.commandId)).toEqual(["cmd-page-c", "cmd-page-d"]);
+    expect(second.hasMore).toBe(true);
+
+    const third = await listReadyCommands(db, { limit: 2, after: second.nextCursor });
+    expect(third.items.map(item => item.commandId)).toEqual(["cmd-page-e"]);
+    expect(third.hasMore).toBe(false);
+    expect(third.nextCursor).toBeNull();
+
+    await expect(listReadyCommands(db, { limit: 0 })).rejects.toThrow("PAGE_LIMIT_MUST_BE_1_TO_100");
+    await expect(listReadyCommands(db, { after: { createdAt: -1, commandId: "x" } }))
+      .rejects.toThrow("INVALID_PAGE_CURSOR");
+  });
+
 });
