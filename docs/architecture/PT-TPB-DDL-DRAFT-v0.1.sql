@@ -399,7 +399,7 @@ CREATE UNIQUE INDEX ux_membership_one_active_per_ticket
 
 CREATE UNIQUE INDEX ux_membership_no_active_duplicate_pair
   ON mobilization_ticket_memberships(batch_id, ticket_id)
-  WHERE detached_at IS NULL;
+  WHERE ended_at IS NULL;
 
 -- ---------------------------------------------------------------------------
 -- 4. Business events, evidence, devices, idempotency
