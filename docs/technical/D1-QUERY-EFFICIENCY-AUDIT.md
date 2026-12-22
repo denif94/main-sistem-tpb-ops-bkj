@@ -31,6 +31,33 @@ The hosted runner performs more than the A–E concurrency checks:
 
 The test intentionally accumulates synthetic historical rows in the dedicated database. It does not clean them between hosted runs. Repeated runs therefore operate against a larger history unless the isolated test database is reset under a controlled procedure.
 
+
+## 2A. Cloudflare Query Insights evidence supplied after initial audit
+
+The user supplied the top-query table for the dedicated POC database with the dashboard set to Last 24 hours. The dominant statement is the Group Claim eligibility INSERT:
+
+- SQL shape: `INSERT INTO group_claims ... SELECT ...` with correlated EXISTS / NOT EXISTS checks against `tickets`, `processor_locks`, and `group_claims`.
+- Executions: 6,907.
+- Rows read: 403.96 million.
+- Runtime share: 69.15%.
+- Total time: 22.9 seconds; P50 4.8 ms; P99 7.4 ms.
+- Average: approximately 58,493 rows read per execution.
+
+This confirms the primary hotspot is Group Claim eligibility, not ticket insertion. The next largest listed group-member insert reads 3.9 million rows over 5,698 executions; the group-member count query reads 2.84 million over 464 executions. The top Group Claim statement accounts for the overwhelming majority of the observed read volume.
+
+### Interpretation
+
+The eligibility statement has multiple correlated predicates that repeatedly access `tickets` by `ticket_group_id`. Migration 0001 does not define an index beginning with `tickets.ticket_group_id`. This is the highest-confidence optimization target. The composite index `(ticket_group_id, ticket_id, status)` is intended to narrow those correlated checks to the target group and support ordered group inspection.
+
+The evidence does not yet prove how much of the 403.96 million rows will be eliminated by this index. It must be verified with the D1 query plan and a controlled before/after measurement. The migration was narrowed to this one evidence-driven index; speculative indexes on device identities and audit events were removed to avoid unnecessary write amplification.
+
+### Updated priority
+
+1. Validate the Group Claim query plan after adding `idx_tickets_group_ticket_status`.
+2. Measure Group Claim rows read and total D1 reads in a small, quota-safe hosted test using a fresh/reset dedicated test database only after the local workflow passes.
+3. Then inspect the group-member insert and count query if they remain material contributors.
+4. Do not optimize low-volume statements or add indexes without query evidence.
+
 ## 3. Source-level findings
 
 ### High-confidence findings
