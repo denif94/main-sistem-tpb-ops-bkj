@@ -17,7 +17,8 @@ Included:
 - A small candidate set of access-path indexes.
 
 Excluded because policy or workload evidence is not ready:
-- Ticket work-packet/checklist/finding/parts schema.\n- SLA policy configuration; `tickets.due_at` is a nullable server snapshot only and is not calculated until policy is approved.
+- Ticket work-packet/checklist/finding/parts schema.
+- SLA policy configuration; `tickets.due_at` is a nullable server snapshot only and is not calculated until policy is approved.
 - Human-readable Ticket/Batch reference allocation.
 - Sync cursor/feed implementation.
 - Reporting aggregates.
