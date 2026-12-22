@@ -22,6 +22,7 @@ export function openOfflineStore(name, indexedDBFactory = globalThis.indexedDB) 
       const db = request.result;
       const commands = db.createObjectStore("commands", { keyPath: "commandId" });
       commands.createIndex("bySyncState", "syncState", { unique: false });
+      commands.createIndex("bySyncOrder", ["syncState", "createdAt", "commandId"], { unique: false });
       commands.createIndex("byTicketId", "ticketId", { unique: false });
       const evidence = db.createObjectStore("evidence", { keyPath: "localId" });
       evidence.createIndex("byCommandId", "commandId", { unique: false });
@@ -36,6 +37,9 @@ export function openOfflineStore(name, indexedDBFactory = globalThis.indexedDB) 
 export async function enqueueCommand(db, packet) {
   if (!packet?.commandId || !packet?.ticketId || !packet?.payloadSha256) {
     throw new Error("commandId, ticketId, and payloadSha256 are required");
+  }
+  if (!Number.isSafeInteger(packet.createdAt) || packet.createdAt < 0) {
+    throw new Error("createdAt must be a non-negative safe integer");
   }
   const evidence = packet.evidence || [];
   const tx = db.transaction(["commands", "evidence"], "readwrite");
@@ -79,11 +83,52 @@ export async function getEvidence(db, localId) {
   return requestResult(db.transaction("evidence").objectStore("evidence").get(localId));
 }
 
-export async function listReadyCommands(db) {
-  const rows = await requestResult(
-    db.transaction("commands").objectStore("commands").index("bySyncState").getAll("READY")
-  );
-  return rows.sort((a, b) => a.createdAt - b.createdAt || a.commandId.localeCompare(b.commandId));
+// Bounded keyset page. Cursor order is stable even when multiple commands share createdAt.
+export async function listReadyCommands(db, { limit = 20, after = null } = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error("PAGE_LIMIT_MUST_BE_1_TO_100");
+  }
+  if (after && (
+    !Number.isSafeInteger(after.createdAt) ||
+    after.createdAt < 0 ||
+    typeof after.commandId !== "string" ||
+    !after.commandId
+  )) {
+    throw new Error("INVALID_PAGE_CURSOR");
+  }
+
+  const lower = after
+    ? ["READY", after.createdAt, after.commandId]
+    : ["READY", 0, ""];
+  const upper = ["READY", Number.MAX_SAFE_INTEGER, "\uffff"];
+  const range = IDBKeyRange.bound(lower, upper, Boolean(after), false);
+  const tx = db.transaction("commands");
+  const index = tx.objectStore("commands").index("bySyncOrder");
+  const rows = await new Promise((resolve, reject) => {
+    const collected = [];
+    const request = index.openCursor(range, "next");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor || collected.length >= limit + 1) {
+        resolve(collected);
+        return;
+      }
+      collected.push(cursor.value);
+      cursor.continue();
+    };
+  });
+
+  const hasMore = rows.length > limit;
+  const items = rows.slice(0, limit);
+  const last = items[items.length - 1];
+  return {
+    items,
+    hasMore,
+    nextCursor: hasMore && last
+      ? { createdAt: last.createdAt, commandId: last.commandId }
+      : null
+  };
 }
 
 export async function markCommandConflict(db, commandId, conflictResponse) {
