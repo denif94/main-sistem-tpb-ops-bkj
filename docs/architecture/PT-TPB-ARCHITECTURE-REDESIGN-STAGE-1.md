@@ -158,7 +158,7 @@ Candidate Group claim predicate becomes a bounded check against one Group row:
 
 Then a conditional update acquires the claim using the Group version/state. The claim and its audit receipt are committed atomically.
 
-**Important:** This preserves the current POC's all-Tickets-eligible rule as a working assumption. Whether real operations allow partial Group claims is unresolved and must be confirmed before final DDL.
+**Business decision confirmed:** Group Claim reserves the entire Group for one responsible owner (an individual or team). Tickets inside that Group are not independently claimed by different owners. This does not necessarily mean only one technician may physically perform all work; whether a responsible team can distribute execution among its members remains a separate authorization detail. The Group remains the ownership boundary. The all-Tickets-eligible claim rule remains a candidate invariant and must be checked against the intended Pending/revision workflow.
 
 ### 6.3 Ticket execution ownership
 
@@ -385,7 +385,7 @@ Do not apply the 94.76% single-query local result as a multiplier to the full ap
 
 These are not safe to guess:
 
-1. **Group Claim meaning:** Does one claim reserve the entire Group for a team/actor, or can multiple technicians claim different Tickets within the same Group?
+1. **Group Claim meaning — RESOLVED:** One claim reserves the entire Group for one responsible individual/team. Tickets inside that Group cannot be independently claimed by different owners. The exact representation of the responsible owner (individual account, team entity, or team plus PIC) remains to be designed.
 2. **Claim actor vs worker:** Must the person who claims a Group be the same person who starts each Ticket, or can a Supervisor claim/dispatch and technicians execute?
 3. **Partial Ticket progress:** Can a Group contain a mixture of IN_PROGRESS, PENDING, AWAITING_VERIFICATION, and QUEUED Tickets while its claim remains active?
 4. **Pending semantics:** Does Pending release the execution lock immediately and make the Ticket claimable again? Is there a reason code and required photo/checklist?
@@ -412,4 +412,20 @@ Stage 1 is complete only when these are accepted:
 - performance budget and simulation workload specification;
 - resolved business decisions in Section 13.
 
-**Current status:** Architecture direction drafted; state machine and logical data model are provisional; business decisions unresolved; DDL not approved; implementation not started; Gate 2 remains HOLD.
+**Current status:** Architecture direction drafted; whole-Group ownership decision confirmed; state machine and logical data model remain provisional; other business decisions unresolved; DDL not approved; implementation not started; Gate 2 remains HOLD.
+
+
+## 15. Decision log — Group ownership boundary (2026-12-22)
+
+**Decision:** Option 1 selected. A Group Claim assigns the entire Ticket Group to one responsible owner (an individual or team). Tickets within that Group are not independently claimed by different owners.
+
+**Architecture consequences:**
+- Group is the primary ownership and reservation boundary.
+- A single active Group claim is sufficient to represent responsibility for the Group.
+- Ticket-level execution state may still be needed to record which team member is actively performing a particular Ticket, but it must be subordinate to the Group owner and must not create independent cross-owner claims.
+- Group-level cancellation, release, reassignment, and recovery must operate against the whole Group and account for all child Ticket work in progress.
+- Group Summary becomes especially valuable: it can represent the aggregate state of all child Tickets while ownership is represented once at Group level.
+- Sync conflict validation must check both the Group ownership/version and the Ticket's work version.
+- A team may potentially contain multiple executing technicians; this is not yet confirmed. Do not interpret whole-Group ownership as proof that only one human may perform all child Tickets.
+
+**Still unresolved:** whether Group responsibility is assigned to one named individual, a team entity with a designated PIC, or either depending on the case; whether team members may execute different child Tickets; and the authorization needed for Supervisor dispatch. These are distinct from the now-resolved rule that different owners cannot independently claim Tickets within the same Group.
