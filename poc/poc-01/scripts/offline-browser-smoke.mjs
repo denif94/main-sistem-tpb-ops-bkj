@@ -15,12 +15,15 @@ try {
   }
   if (!ready) throw new Error("VITE_TEST_SERVER_NOT_READY");
 
+  await page.evaluate(async () => {
+    window.__pttpbOfflineStore = await import("/offline/outbox-store.js");
+  });
   await context.setOffline(true);
   const result = await page.evaluate(async () => {
     const {
       openOfflineStore, closeOfflineStore, enqueueCommand, getCommand, getEvidence,
       listReadyCommands, markCommandConflict
-    } = await import("/offline/outbox-store.js");
+    } = window.__pttpbOfflineStore;
 
     const name = "pttpb-real-browser-" + crypto.randomUUID();
     const db = await openOfflineStore(name);
