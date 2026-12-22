@@ -40,6 +40,15 @@ jobs:
       - name: Run browser-local IndexedDB outbox tests
         run: npm run test:offline
 
+      - name: Install Chromium for real browser validation
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local test server
+        run: npx vite --host 127.0.0.1 --port 4173 > /tmp/pttpb-vite.log 2>&1 &
+
+      - name: Run real Chromium offline storage tests
+        run: npm run test:browser
+
       - name: Upload local test evidence
         if: always()
         uses: actions/upload-artifact@v4
