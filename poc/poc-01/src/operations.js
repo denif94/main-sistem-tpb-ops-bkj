@@ -215,6 +215,9 @@ export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
       FROM reference_sequences
       WHERE sequence_name = 'TICKET'
         AND EXISTS (
+          SELECT 1 FROM reference_sequences WHERE sequence_name = 'GROUP'
+        )
+        AND EXISTS (
           SELECT 1 FROM ticket_groups
           WHERE ticket_group_id = ?
         )
