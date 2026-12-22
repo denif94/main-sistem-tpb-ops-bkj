@@ -907,7 +907,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         const result = await promise;
         return { outcome: Number(result.meta?.changes ?? 0) === 1 ? "won" : "no_change" };
       } catch (error) {
-        if (/UNIQUE constraint failed: ticket_claims\\.ticket_id/i.test(String(error))) {
+        if (/UNIQUE constraint failed: ticket_claims\.ticket_id/i.test(String(error))) {
           return { outcome: "conflict" };
         }
         throw error;
