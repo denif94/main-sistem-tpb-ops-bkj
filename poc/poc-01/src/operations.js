@@ -4,6 +4,12 @@ function conflict(message) {
   return error;
 }
 
+function invalidInput(message) {
+  const error = new Error(message);
+  error.code = "INVALID_INPUT";
+  return error;
+}
+
 export async function claimGroup(db, { groupId, claimId, actorId }) {
   let results;
   try {
@@ -138,9 +144,13 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
 export async function registerIdentity(db, {
   identityId, deviceId, category, identityType, value
 }) {
-  if (typeof value !== "string") throw new Error("IDENTITY_VALUE_REQUIRED");
+  if (typeof identityId !== "string" || !identityId.trim()) throw invalidInput("IDENTITY_ID_REQUIRED");
+  if (typeof deviceId !== "string" || !deviceId.trim()) throw invalidInput("DEVICE_ID_REQUIRED");
+  if (!["GPS", "DASHCAM"].includes(category)) throw invalidInput("DEVICE_CATEGORY_INVALID");
+  if (!["IMEI", "SN", "UNIT_ID", "GSM"].includes(identityType)) throw invalidInput("IDENTITY_TYPE_INVALID");
+  if (typeof value !== "string") throw invalidInput("IDENTITY_VALUE_REQUIRED");
   const normalized = value.trim().toUpperCase();
-  if (!normalized) throw new Error("IDENTITY_VALUE_REQUIRED");
+  if (!normalized) throw invalidInput("IDENTITY_VALUE_REQUIRED");
   await db.batch([
     db.prepare(
       "INSERT INTO devices(device_id, device_category, status) VALUES (?, ?, 'ACTIVE')"
