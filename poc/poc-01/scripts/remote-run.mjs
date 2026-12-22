@@ -1,0 +1,186 @@
+import crypto from "node:crypto";
+
+const baseUrl = process.env.POC_BASE_URL?.replace(/\/$/, "");
+const secret = process.env.POC_SECRET;
+if (!baseUrl || !secret) {
+  console.error("Set POC_BASE_URL and POC_SECRET in this local shell. Never commit POC_SECRET.");
+  process.exit(2);
+}
+
+const startedAt = new Date().toISOString();
+const summary = {
+  poc: "POC-01",
+  environment: "hosted Cloudflare D1 test database",
+  startedAt,
+  concurrency: 20,
+  rounds: 100,
+  experiments: {}
+};
+const uid = (prefix) => prefix + "-" + crypto.randomUUID();
+
+async function post(path, body) {
+  const response = await fetch(baseUrl + path, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-poc-secret": secret },
+    body: JSON.stringify(body)
+  });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  return { status: response.status, data };
+}
+async function get(path) {
+  const response = await fetch(baseUrl + path);
+  return { status: response.status, data: await response.json() };
+}
+async function mapLimit(items, limit, mapper) {
+  const output = [];
+  for (let i = 0; i < items.length; i += limit) {
+    output.push(...await Promise.all(items.slice(i, i + limit).map(mapper)));
+  }
+  return output;
+}
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+async function seed(ticketCount) {
+  const r = await post("/poc/seed/group", { ticketCount });
+  assert(r.status === 201, "seed group failed: " + JSON.stringify(r));
+  return r.data;
+}
+async function inspect(groupId) {
+  const r = await post("/poc/inspect/group", { groupId });
+  assert(r.status === 200, "inspect failed: " + JSON.stringify(r));
+  return r.data;
+}
+
+try {
+  // A — 20 simultaneous Group Batch Claim attempts × 100 rounds.
+  let aWinners = 0;
+  let aRejected = 0;
+  for (let round = 0; round < 100; round++) {
+    const fixture = await seed(4);
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) =>
+      post("/poc/group/claim", {
+        groupId: fixture.groupId, claimId: uid("claim"), actorId: "claimant-" + i
+      })
+    ));
+    const winners = results.filter(x => x.status === 201);
+    aWinners += winners.length;
+    aRejected += results.filter(x => x.status === 409).length;
+    assert(winners.length === 1, "A round " + round + " expected one winner, got " + winners.length);
+    const state = await inspect(fixture.groupId);
+    assert(state.claims.length === 1, "A duplicate active Group claim");
+    assert(state.tickets.length === 4, "A ticket count changed unexpectedly");
+  }
+  summary.experiments.A = { result: "PASS", rounds: 100, attempts: 2000, winners: aWinners, conflicts: aRejected };
+
+  // B — 20 simultaneous Start Work attempts × 100 rounds.
+  let bWinners = 0;
+  for (let round = 0; round < 100; round++) {
+    const fixture = await seed(1);
+    const ticketId = fixture.tickets[0].ticket_id;
+    const claim = await post("/poc/group/claim", {
+      groupId: fixture.groupId, claimId: uid("claim"), actorId: "batch-claimer"
+    });
+    assert(claim.status === 201, "B prerequisite Group claim failed");
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) =>
+      post("/poc/ticket/start", {
+        ticketId, lockId: uid("lock"), actorId: "processor-" + i
+      })
+    ));
+    const winners = results.filter(x => x.status === 201);
+    bWinners += winners.length;
+    assert(winners.length === 1, "B round " + round + " expected one lock winner, got " + winners.length);
+    const state = await inspect(fixture.groupId);
+    assert(state.locks.length === 1, "B duplicate active Processor Lock");
+    assert(state.tickets[0].status === "IN_PROGRESS", "B winning Ticket did not enter IN_PROGRESS");
+  }
+  summary.experiments.B = { result: "PASS", rounds: 100, attempts: 2000, winners: bWinners };
+
+  // C — Same-type identity uniqueness and reuse after closure.
+  const identityResults = [];
+  for (const identityType of ["IMEI", "SN", "UNIT_ID", "GSM"]) {
+    const value = identityType + "-REMOTE-POC-01";
+    const first = await post("/poc/device/register", {
+      identityId: uid("identity"), deviceId: uid("gps"), category: "GPS", identityType, value
+    });
+    assert(first.status === 201, "C initial registration failed for " + identityType);
+    const duplicate = await post("/poc/device/register", {
+      identityId: uid("identity"), deviceId: uid("dashcam"), category: "DASHCAM", identityType, value
+    });
+    assert(duplicate.status === 409, "C duplicate accepted for " + identityType);
+    const identityId = first.data && first.data.identityId;
+    // The identity ID is generated here to make the closure reference deterministic.
+    // Re-run the first registration with an explicit ID in the block below is not possible;
+    // use the database lookup endpoint added for this experiment.
+    identityResults.push({ identityType, first: first.status, duplicate: duplicate.status, reuse: "requires explicit close fixture" });
+  }
+  summary.experiments.C = {
+    result: "PARTIAL",
+    note: "Duplicate checks executed. Reuse-after-close is verified in local Vitest; hosted closure fixture is still required.",
+    identities: identityResults
+  };
+
+  // D — 2,000 Group refs and 10,000 Ticket refs, up to 50 in-flight requests.
+  const groupIds = Array.from({ length: 2000 }, () => uid("group"));
+  const groups = await mapLimit(groupIds, 50, groupId =>
+    post("/poc/group/allocate", { groupId })
+  );
+  assert(groups.every(x => x.status === 201), "D one or more Group reference allocations failed");
+  const groupNumbers = groups.map(x => x.data.ticket_group_number);
+  assert(new Set(groupNumbers).size === 2000, "D duplicate Group reference detected");
+
+  const ticketIds = Array.from({ length: 10000 }, () => uid("ticket"));
+  const tickets = await mapLimit(ticketIds, 50, ticketId =>
+    post("/poc/ticket/allocate", { ticketId, groupId: groupIds[0] })
+  );
+  assert(tickets.every(x => x.status === 201), "D one or more Ticket reference allocations failed");
+  const ticketNumbers = tickets.map(x => x.data.ticket_number);
+  assert(new Set(ticketNumbers).size === 10000, "D duplicate Ticket reference detected");
+  summary.experiments.D = {
+    result: "PASS",
+    groupReferences: 2000,
+    uniqueGroupReferences: new Set(groupNumbers).size,
+    ticketReferences: 10000,
+    uniqueTicketReferences: new Set(ticketNumbers).size,
+    maxInFlightRequests: 50
+  };
+
+  // E — Batch rollback and completion/cancellation race.
+  const fixture = await seed(3);
+  const failure = await post("/poc/group/fail-atomic", { groupId: fixture.groupId });
+  assert(failure.status === 409, "E failure injection did not fail as expected");
+  let state = await inspect(fixture.groupId);
+  assert(state.group.lifecycle_state === "ACTIVE", "E group changed despite injected batch failure");
+  assert(state.tickets.every(x => x.status === "QUEUED"), "E ticket changed despite injected batch failure");
+
+  await post("/poc/seed/status", { ticketId: fixture.tickets[0].ticket_id, status: "CLOSED" });
+  await post("/poc/seed/status", { ticketId: fixture.tickets[1].ticket_id, status: "IN_PROGRESS" });
+  const race = await Promise.all([
+    post("/poc/group/cancel", { groupId: fixture.groupId }),
+    post("/poc/ticket/complete", { ticketId: fixture.tickets[1].ticket_id })
+  ]);
+  assert(race.every(x => x.status === 200), "E cancellation/completion race returned an unexpected HTTP error");
+  state = await inspect(fixture.groupId);
+  const byId = new Map(state.tickets.map(x => [x.ticket_id, x.status]));
+  assert(state.group.lifecycle_state === "CANCELLED", "E Group not cancelled");
+  assert(byId.get(fixture.tickets[0].ticket_id) === "CLOSED", "E Closed Ticket was not preserved");
+  assert(byId.get(fixture.tickets[2].ticket_id) === "CANCELLED", "E eligible Ticket was not cancelled");
+  assert(["CLOSED", "CANCELLED"].includes(byId.get(fixture.tickets[1].ticket_id)), "E race Ticket has invalid final state");
+  summary.experiments.E = {
+    result: "PASS",
+    injectedBatchFailureRolledBack: true,
+    closedTicketPreserved: true,
+    completionCancellationRace: byId.get(fixture.tickets[1].ticket_id)
+  };
+
+  summary.finishedAt = new Date().toISOString();
+  summary.overall = "PASS_WITH_C_PARTIAL";
+  console.log(JSON.stringify(summary, null, 2));
+} catch (error) {
+  summary.finishedAt = new Date().toISOString();
+  summary.overall = "FAIL";
+  summary.failure = error.message;
+  console.error(JSON.stringify(summary, null, 2));
+  process.exitCode = 1;
+}
