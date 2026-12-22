@@ -74,6 +74,12 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
           AND EXISTS (
             SELECT 1 FROM group_claim_tickets gct
             WHERE gct.ticket_id = t.ticket_id
+              AND gct.released_at IS NULL
+              AND EXISTS (
+                SELECT 1 FROM group_claims gc
+                WHERE gc.claim_id = gct.claim_id
+                  AND gc.released_at IS NULL
+              )
           )
       `).bind(lockId, actorId, ticketId),
       db.prepare(`
@@ -121,13 +127,28 @@ export async function registerIdentity(db, {
   return { identityId, deviceId, identityType, normalized };
 }
 
-export async function closeIdentityAndDeactivate(db, { deviceId, identityId }) {
-  await db.batch([
-    db.prepare("UPDATE devices SET status = 'NONACTIVE' WHERE device_id = ?")
-      .bind(deviceId),
-    db.prepare("UPDATE device_identity_registry SET valid_to = CURRENT_TIMESTAMP WHERE identity_id = ? AND device_id = ? AND valid_to IS NULL")
-      .bind(identityId, deviceId)
+export async function closeIdentityAndDeactivate(db, { deviceId }) {
+  const results = await db.batch([
+    db.prepare(`
+      UPDATE devices
+      SET status = 'NONACTIVE'
+      WHERE device_id = ?
+        AND status = 'ACTIVE'
+        AND EXISTS (
+          SELECT 1 FROM device_identity_registry
+          WHERE device_id = ? AND valid_to IS NULL
+        )
+    `).bind(deviceId, deviceId),
+    db.prepare(`
+      UPDATE device_identity_registry
+      SET valid_to = CURRENT_TIMESTAMP
+      WHERE device_id = ? AND valid_to IS NULL
+    `).bind(deviceId)
   ]);
+  if ((results[0]?.meta?.changes ?? 0) !== 1 ||
+      (results[1]?.meta?.changes ?? 0) < 1) {
+    throw conflict("DEVICE_IDENTITY_CLOSURE_FAILED");
+  }
 }
 
 export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
@@ -193,7 +214,26 @@ export async function cancelGroup(db, { groupId }) {
           SELECT 1 FROM ticket_groups
           WHERE ticket_group_id = ? AND lifecycle_state = 'CANCELLED'
         )
-    `).bind(groupId, groupId)
+    `).bind(groupId, groupId),
+    db.prepare(`
+      UPDATE group_claims
+      SET released_at = CURRENT_TIMESTAMP
+      WHERE ticket_group_id = ? AND released_at IS NULL
+    `).bind(groupId),
+    db.prepare(`
+      UPDATE group_claim_tickets
+      SET released_at = CURRENT_TIMESTAMP
+      WHERE ticket_id IN (
+        SELECT ticket_id FROM tickets WHERE ticket_group_id = ?
+      ) AND released_at IS NULL
+    `).bind(groupId),
+    db.prepare(`
+      UPDATE processor_locks
+      SET released_at = CURRENT_TIMESTAMP
+      WHERE ticket_id IN (
+        SELECT ticket_id FROM tickets WHERE ticket_group_id = ?
+      ) AND released_at IS NULL
+    `).bind(groupId)
   ]);
 }
 
