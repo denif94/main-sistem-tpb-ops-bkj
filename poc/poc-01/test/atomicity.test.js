@@ -37,6 +37,11 @@ async function count(sql, ...values) {
 
 describe("POC-01 D1 atomicity and concurrency", () => {
   beforeEach(async () => {
+    await db.exec(`
+      DROP TRIGGER IF EXISTS force_group_claim_link_miss;
+      DROP TRIGGER IF EXISTS force_start_status_miss;
+      DROP TRIGGER IF EXISTS force_first_ticket_insert_miss;
+    `);
     await db.exec("DELETE FROM audit_events; DELETE FROM processor_locks; DELETE FROM group_claim_tickets; DELETE FROM group_claims; DELETE FROM device_identity_registry; DELETE FROM devices; DELETE FROM tickets; DELETE FROM ticket_groups;");
     await db.exec("UPDATE reference_sequences SET next_value = 1;");
   });
