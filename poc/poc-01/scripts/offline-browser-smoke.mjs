@@ -79,18 +79,33 @@ try {
 
     closeOfflineStore(db);
     closeOfflineStore(migrated);
-    for (const dbName of [name, name+"-legacy"]) {
-      await new Promise((resolve,reject) => {
+    return { checks: results, databaseName: name, legacyDatabaseName: name + "-legacy" };
+  });
+
+  await context.setOffline(false);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const persistenceCheck = await page.evaluate(async (databaseName) => {
+    const { openOfflineStore, closeOfflineStore, getCommand, getEvidence } =
+      await import("/offline/outbox-store.js");
+    const db = await openOfflineStore(databaseName);
+    const command = await getCommand(db, "cmd-a");
+    const evidence = await getEvidence(db, "photo-cmd-a");
+    const persisted = command?.syncState === "CONFLICT" &&
+      command?.conflictResponse?.code === "STALE_VERSION" &&
+      evidence && await evidence.blob.text() === "offline photo bytes";
+    closeOfflineStore(db);
+    if (!persisted) throw new Error("BROWSER_RELOAD_PERSISTENCE_FAILED");
+    for (const dbName of [databaseName, databaseName + "-legacy"]) {
+      await new Promise((resolve, reject) => {
         const request = indexedDB.deleteDatabase(dbName);
         request.onsuccess = () => resolve();
         request.onerror = () => reject(request.error);
       });
     }
-    return results;
-  });
-
-  await context.setOffline(false);
-  console.log(JSON.stringify({ browser:"Chromium", environment:"real browser with network emulation", passed:result.length, checks:result }, null, 2));
+    return "IndexedDB command and Blob survived a full page reload";
+  }, result.databaseName);
+  result.checks.push(persistenceCheck);
+  console.log(JSON.stringify({ browser:"Chromium", environment:"real browser with network emulation", passed:result.checks.length, checks:result.checks }, null, 2));
 } finally {
   await browser.close();
 }
