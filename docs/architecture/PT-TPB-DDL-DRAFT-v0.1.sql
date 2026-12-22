@@ -17,8 +17,6 @@
 -- Important: D1 batch atomicity and supported SQLite features must be verified
 -- in the local Workers D1-compatible test harness before any hosted test.
 
-PRAGMA foreign_keys = ON;
-
 -- ---------------------------------------------------------------------------
 -- 1. Master data and application identity
 -- ---------------------------------------------------------------------------
