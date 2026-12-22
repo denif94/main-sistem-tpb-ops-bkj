@@ -1,0 +1,27 @@
+name: PT TPB DDL Draft SQLite Smoke Validation
+
+on:
+  push:
+    branches:
+      - architecture/pttpb-redesign-stage-1
+    paths:
+      - 'docs/architecture/PT-TPB-DDL-DRAFT-v0.1.sql'
+      - 'scripts/validate_pttpb_ddl_draft.py'
+      - '.github/workflows/pttpb-ddl-draft-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate DDL syntax and core constraints
+        run: python scripts/validate_pttpb_ddl_draft.py
