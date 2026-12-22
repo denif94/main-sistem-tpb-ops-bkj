@@ -304,6 +304,36 @@ describe("POC-01 D1 atomicity and concurrency", () => {
   it("F: uses the ticket-group index for targeted ticket lookups", async () => {
     const checks = [
       {
+        sql: `EXPLAIN QUERY PLAN
+          INSERT INTO group_claims(claim_id, ticket_group_id, actor_id)
+          SELECT ?, tg.ticket_group_id, ?
+          FROM ticket_groups tg
+          WHERE tg.ticket_group_id = ?
+            AND tg.lifecycle_state = 'ACTIVE'
+            AND EXISTS (
+              SELECT 1 FROM tickets t
+              WHERE t.ticket_group_id = tg.ticket_group_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM tickets t
+              WHERE t.ticket_group_id = tg.ticket_group_id
+                AND t.status NOT IN ('QUEUED','PENDING')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM processor_locks pl
+              JOIN tickets t ON t.ticket_id = pl.ticket_id
+              WHERE t.ticket_group_id = tg.ticket_group_id
+                AND pl.released_at IS NULL
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM group_claims gc
+              WHERE gc.ticket_group_id = tg.ticket_group_id
+                AND gc.released_at IS NULL
+            )`,
+        values: ["claim-plan", "actor-plan", "group-plan"],
+        index: "idx_tickets_group_ticket_status"
+      },
+      {
         sql: "EXPLAIN QUERY PLAN SELECT ticket_id, status FROM tickets WHERE ticket_group_id = ? ORDER BY ticket_id",
         value: "group-plan",
         index: "idx_tickets_group_ticket_status"
@@ -321,7 +351,8 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     ];
 
     for (const check of checks) {
-      const result = await db.prepare(check.sql).bind(check.value).all();
+      const values = check.values ?? [check.value];
+      const result = await db.prepare(check.sql).bind(...values).all();
       const details = result.results.map(row => row.detail || "").join("\\n");
       expect(details).toContain(check.index);
     }
