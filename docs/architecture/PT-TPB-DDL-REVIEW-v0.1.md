@@ -44,7 +44,7 @@ The database does **not** by itself prove that an active execution belongs to th
 ## 3. Important implementation rules
 
 1. Every accepted canonical mutation increments the relevant entity version exactly once.
-2. The command transaction writes canonical state, claim/execution/membership changes, event history, and idempotency receipt atomically.
+2. The command transaction writes canonical state, claim/execution/membership changes, event history, and idempotency receipt atomically through Worker `DB.batch()`; do not issue explicit BEGIN/COMMIT/ROLLBACK statements through D1.
 3. For multi-Ticket claim, each Ticket has an independent command/receipt outcome; a conflict on one Ticket must not roll back unrelated successful Tickets.
 4. Submit Pending and Submit Completion end execution and release the active claim in the same transaction.
 5. Verification approval sets CLOSED; rejection sets REVISION. Worker submission must never set CLOSED.
