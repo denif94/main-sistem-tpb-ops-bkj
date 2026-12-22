@@ -264,7 +264,8 @@ PIC reassignment updates the current `pic_user_id` and appends a `mobilization_e
 | `attached_at` | timestamp | Server time |
 | `ended_by` | TEXT nullable | FK → users; actor who detached or closed/cancelled the Batch |
 | `ended_at` | timestamp nullable | Null means active membership; set on detach or Batch closure/cancellation |
-| `end_type` | TEXT nullable | DETACHED / BATCH_CLOSED / BATCH_CANCELLED |\n| `end_reason_code` | TEXT nullable | Required when membership ends |
+| `end_type` | TEXT nullable | DETACHED / BATCH_CLOSED / BATCH_CANCELLED |
+| `end_reason_code` | TEXT nullable | Required when membership ends |
 | `version` | INTEGER | Optimistic concurrency |
 
 Partial unique constraint/indexes enforce:
