@@ -122,27 +122,23 @@ Do not implement these operations as read-then-write sequences without concurren
 
 ## 7. Numbering and Concurrency
 
-### Ticket Number
-Format: `{LOCATION_CODE}-{YEAR}-{SEQUENCE:4}`.
-
-Uniqueness scope: Location Code + Ticket creation year, globally across Customers. Sequence allocation must be atomic and concurrency-safe.
-
-### Ticket Group Number
-Format: `{CUSTOMER_CODE}-{LOCATION_CODE}-{SEQUENCE:4}`.
-
-Uniqueness scope: Customer + Location. Preserve historical code snapshots if Customer Code changes.
-
-Internal immutable IDs are primary keys. Visible codes are human-readable identifiers and historical snapshots.
+### Ticket and Ticket Group References
+- Internal ticket_id and ticket_group_id are immutable primary keys.
+- Human-readable Ticket Number and Ticket Group Number are opaque, stable, globally unique system-generated references.
+- References are not derived from Customer Code, Location Code, Customer identity, Location identity, or year-based sequences.
+- References may be issued while Customer/Location data is provisional; later resolution never renumbers the Ticket or Group.
+- Allocation must be atomic and concurrency-safe.
 
 ## 8. Authorization Architecture
 
 Authorization is evaluated server-side using:
 1. System role.
 2. Permission/action.
-3. User-specific override, if enabled by final permission design.
-4. Data scope (assigned location, permitted global scope).
-5. Entity state and relationship (e.g. effective PIC, current Processor, Superuser-only operation).
-6. Effective date and account status.
+3. Data scope (assigned location, permitted global scope).
+4. Entity state and relationship (e.g. effective PIC, current Processor, Superuser-only operation).
+5. Effective date and account status.
+
+MVP permission grants are configured by system role. User location/assignment scope is configured separately. Per-user permission overrides are not part of this baseline.
 
 Viewing, claiming, and managing a Ticket Queue are separate permissions. Global visibility does not imply cross-location claim permission.
 
