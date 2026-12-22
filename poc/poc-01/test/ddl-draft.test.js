@@ -849,4 +849,89 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
   });
 
 
+
+  it("simulates concurrent claims across 10 actors and preserves per-Ticket independence", async () => {
+    const now = 3000000;
+    const actors = Array.from({ length: 10 }, (_, i) => "race-u" + String(i + 1).padStart(2, "0"));
+    await db.batch(actors.map((id, i) => db.prepare(
+      "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)"
+    ).bind(id, "auth-" + id, "RACE-" + i, "Race Actor " + (i + 1), "TECHNICIAN", "ACTIVE", now, now)));
+
+    const membershipRows = [];
+    const scopeRows = [];
+    for (let i = 0; i < actors.length; i++) {
+      membershipRows.push(db.prepare(
+        "INSERT INTO team_memberships (membership_id, team_id, user_id, valid_from, valid_until, status, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)"
+      ).bind("race-tm-" + i, "team1", actors[i], now, null, "ACTIVE", "u1", now, now));
+      scopeRows.push(db.prepare(
+        "INSERT INTO user_location_scopes (scope_id, user_id, work_location_id, valid_from, valid_until, status, granted_by, reason_code, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+      ).bind("race-scope-" + i, actors[i], "loc01", now, null, "ACTIVE", "u1", "RACE_TEST", now, now));
+    }
+    await db.batch([...membershipRows, ...scopeRows]);
+
+    const ticketRows = [];
+    for (let i = 1; i <= 10; i++) {
+      const id = "race-ticket-" + String(i).padStart(2, "0");
+      ticketRows.push(db.prepare(
+        "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+      ).bind(id, null, "c1", "loc01", "type1", "NORMAL", "QUEUED", "Concurrent claim fixture " + i, "u1", now, now, null, 1, null, null, null, null));
+    }
+    await db.batch(ticketRows);
+
+    const claimSql = `
+      INSERT INTO ticket_claims
+        (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version)
+      SELECT ?, t.ticket_id, 'SELF_CLAIM', ?, ?, NULL, 'ACTIVE', ?, NULL, NULL, 1
+      FROM tickets t
+      WHERE t.ticket_id = ? AND t.status IN ('QUEUED','PENDING','REVISION')
+        AND EXISTS (SELECT 1 FROM users u WHERE u.user_id = ? AND u.role = 'TECHNICIAN' AND u.status = 'ACTIVE')
+        AND EXISTS (SELECT 1 FROM user_location_scopes s
+          WHERE s.user_id = ? AND s.work_location_id = t.work_location_id
+            AND s.status = 'ACTIVE' AND s.valid_from <= ?
+            AND (s.valid_until IS NULL OR s.valid_until > ?))
+        AND EXISTS (SELECT 1 FROM team_memberships tm
+          WHERE tm.user_id = ? AND tm.team_id = 'team1'
+            AND tm.status = 'ACTIVE' AND tm.valid_from <= ?
+            AND (tm.valid_until IS NULL OR tm.valid_until > ?))
+    `;
+    const attempt = (actor, ticket, suffix) => db.prepare(claimSql).bind(
+      "race-claim-" + suffix, actor, actor, now + 1, ticket,
+      actor, actor, now + 1, now + 1, actor, now + 1, now + 1
+    ).run();
+
+    const contested = await Promise.all(
+      actors.map((actor, i) => attempt(actor, "race-ticket-01", "contested-" + i))
+    );
+    const winners = contested.filter(result => Number(result.meta?.changes ?? 0) === 1);
+    const conflicts = contested.filter(result => Number(result.meta?.changes ?? 0) === 0);
+    expect(winners).toHaveLength(1);
+    expect(conflicts).toHaveLength(9);
+
+    const independent = await Promise.all(
+      actors.slice(0, 9).map((actor, i) =>
+        attempt(actor, "race-ticket-" + String(i + 2).padStart(2, "0"), "independent-" + i)
+      )
+    );
+    expect(independent.every(result => Number(result.meta?.changes ?? 0) === 1)).toBe(true);
+
+    const active = await db.prepare(
+      "SELECT ticket_id, COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'race-ticket-%' AND state='ACTIVE' GROUP BY ticket_id ORDER BY ticket_id"
+    ).all();
+    expect(active.results).toHaveLength(10);
+    expect(active.results.every(row => Number(row.n) === 1)).toBe(true);
+    const totals = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'race-ticket-%' AND state='ACTIVE'"
+    ).first();
+    expect(Number(totals.n)).toBe(10);
+
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; not hosted D1",
+      actors: 10,
+      contestedTicket: { attempts: contested.length, winners: winners.length, conflicts: conflicts.length },
+      independentTickets: { tickets: 9, successfulClaims: independent.filter(result => Number(result.meta?.changes ?? 0) === 1).length },
+      activeClaimsAcross10Tickets: Number(totals.n),
+      limitation: "SQL-level concurrency invariant only; production Worker authorization, command receipts, and full transaction orchestration are not exercised."
+    }));
+  });
+
 });
