@@ -397,8 +397,8 @@ Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
 
 - ticket_groups.primary_workflow_type constrains all member Tickets to one workflow type in MVP. Customer/Location references and snapshots are nullable.
 - tickets.work_type adds REPORT. Report Ticket may have null Customer, Location, Vehicle, Device, and device category.
-- report_ticket_details(ticket_id PK/FK, report_title, request_source, requestor_name, requestor_contact nullable, request_evidence_refs JSON nullable, report_type, period_start, period_end, report_description nullable, request_date, target_completion_date nullable, creator_user_id FK, pic_user_id FK, schedule_id FK nullable, schedule_version_id FK nullable, schedule_snapshot JSON nullable).
-- Request Source: WHATSAPP, VERBAL, EMAIL. Report Type: DAILY, WEEKLY, MONTHLY, CUSTOM. Requestor is a manual snapshot, not Customer PIC FK or app account.
+- report_ticket_details(ticket_id PK/FK, report_title, request_source, requestor_name, requestor_contact nullable, request_evidence_refs JSON nullable, report_type, period_start, period_end, report_description nullable, request_date, target_completion_date nullable, creator_user_id FK, schedule_id FK nullable, schedule_version_id FK nullable, schedule_snapshot JSON nullable).
+- Request Source: WHATSAPP, VERBAL, EMAIL. Report Type: DAILY, WEEKLY, MONTHLY, CUSTOM. Requestor is a manual snapshot, not Customer PIC FK or app account. PIC is not duplicated in this detail table: use the common Ticket Group main_pic_user_id and effective delegation.
 - Period: DAILY start=end; WEEKLY Monday–Sunday; MONTHLY full calendar month; CUSTOM explicit range. Use WITA; description required for CUSTOM.
 - report_progress_events(progress_event_id PK, ticket_id FK, stage_code, notes, actor_user_id FK, occurred_at, source, event_id UUID unique); stage_code only START_WORK, DOCUMENTATION, COMPLETE_WORK.
 - report_outputs(output_id PK, ticket_id FK, output_type, file_id FK nullable, external_url nullable, is_final, uploaded_by, created_at, checksum nullable). Exactly one of file_id/external_url is populated; final output required before completion.

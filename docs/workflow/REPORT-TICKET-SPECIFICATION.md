@@ -39,10 +39,10 @@ Ticket Group is a generic grouping container, not necessarily a Customer request
 | Request Date | Server-created timestamp |
 | Target Completion Date | Optional |
 | Creator | Authenticated user snapshot/reference |
-| PIC | Required internal application user with verification permission |
+| PIC | Required at Ticket Group level through the common main PIC; inherited by Ticket; effective substitute follows common delegation rules |
 | Processor | Assigned through common Ticket ownership/claim mechanism |
 
-Requestor is an external request contact, not automatically an application user. PIC is the internal verifier and is not automatically the Requestor. Creator may be Technician, Supervisor, Manager, or Superuser.
+Requestor is an external request contact, not automatically an application user. PIC is the internal verifier and is not automatically the Requestor. The common Ticket Group main PIC is mandatory and inherited by its Tickets; do not create a second independent PIC field for Report details. Creator may be Technician, Supervisor, Manager, or Superuser.
 
 ## 4. Reporting period rules
 

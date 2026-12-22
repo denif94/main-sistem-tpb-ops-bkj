@@ -353,7 +353,7 @@ Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
 - POST /tickets accepts work_type=REPORT and report_details. Permission ticket.create.report is granted to all four active roles.
 - POST /ticket-groups accepts optional Customer/Location and primary_workflow_type. MVP rejects a Ticket whose type differs from its Group's primary type.
 - Report Ticket may omit Customer, Location, Vehicle, Device; it uses common Ticket/Group references and remains online-only.
-- Required report fields: report_title, request_source, requestor_name, report_type, period_start, period_end, pic_user_id. Optional: requestor_contact, request_evidence_refs, report_description, target_completion_date.
+- Required Report detail fields: report_title, request_source, requestor_name, report_type, period_start, period_end. Optional: requestor_contact, request_evidence_refs, report_description, target_completion_date. PIC is assigned through the common Ticket Group main_pic_user_id and inherited by its Tickets.
 - request_source: WHATSAPP, VERBAL, EMAIL. report_type: DAILY, WEEKLY, MONTHLY, CUSTOM.
 - Periods: DAILY start=end; WEEKLY Monday–Sunday; MONTHLY full calendar month; CUSTOM explicit valid range. WITA is authoritative.
 - Reuse POST /tickets/{ticket_id}/stages with Report codes START_WORK, DOCUMENTATION, COMPLETE_WORK only. Documentation stores notes and evidence.
