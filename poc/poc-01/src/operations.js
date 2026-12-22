@@ -121,6 +121,9 @@ export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
       SELECT ?, 'G-' || printf('%010d', next_value), 'ACTIVE'
       FROM reference_sequences
       WHERE sequence_name = 'GROUP'
+        AND EXISTS (
+          SELECT 1 FROM reference_sequences WHERE sequence_name = 'TICKET'
+        )
     `).bind(groupId),
     db.prepare(`
       INSERT INTO tickets(ticket_id, ticket_group_id, ticket_number, status)
