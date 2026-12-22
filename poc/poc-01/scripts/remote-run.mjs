@@ -189,6 +189,22 @@ try {
   assert(ticketSequenceAfter === ticketSequenceBefore,
     "D failed Ticket allocation consumed a reference sequence");
 
+  const groupSequenceBefore = (await post("/poc/inspect/sequences", {}))
+    .data.find(x => x.sequence_name === "GROUP").next_value;
+  const orphanGroupId = uid("orphan-group");
+  const failedGroupCreate = await post("/poc/group/allocate", {
+    groupId: orphanGroupId, firstTicketId: sampleTicket.ticket_id
+  });
+  assert(failedGroupCreate.status === 409,
+    "D duplicate Ticket ID unexpectedly allowed a Group creation");
+  const orphanGroup = await post("/poc/inspect/group", { groupId: orphanGroupId });
+  const groupSequenceAfter = (await post("/poc/inspect/sequences", {}))
+    .data.find(x => x.sequence_name === "GROUP").next_value;
+  assert(orphanGroup.data.group === null,
+    "D failed Group + first Ticket operation left an orphan Group");
+  assert(groupSequenceAfter === groupSequenceBefore,
+    "D failed Group + first Ticket operation consumed a Group reference");
+
   summary.experiments.D = {
     result: "PASS",
     groupReferences: 2000,
@@ -197,6 +213,7 @@ try {
     uniqueTicketReferences: new Set(ticketNumbers).size,
     provisionalResolutionKeepsReference: true,
     failedAllocationDoesNotConsumeSequence: true,
+    failedGroupCreationLeavesNoOrphanOrConsumedReference: true,
     maxInFlightRequests: 50
   };
 
