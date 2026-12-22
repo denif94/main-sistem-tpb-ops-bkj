@@ -266,6 +266,8 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     ).first();
     expect(Number(conflictReceipt.n)).toBe(0);
 
+  });
+
   it("replays an accepted command after a simulated lost acknowledgement without duplicate writes", async () => {
     const ticketId = "idem-ticket-lost-ack";
     const commandId = "idem-cmd-lost-ack";
