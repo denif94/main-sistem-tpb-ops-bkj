@@ -43,7 +43,7 @@ Synthetic fixture: 1,000 unrelated user-skill records, plus the nine test actors
 | EXPLAIN lookup | `SCAN us` | `SEARCH us USING INDEX` |
 | Rows Written for one user-skill insert | 2 | 3 |
 
-<badge color="success">98.83% fewer Rows Read</badge>
+**98.83% fewer Rows Read**
 
 Candidate index:
 
