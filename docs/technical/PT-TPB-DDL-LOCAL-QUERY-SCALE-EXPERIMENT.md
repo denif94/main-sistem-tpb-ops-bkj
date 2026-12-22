@@ -165,3 +165,47 @@ Fixture: 100,000 Tickets, 20 Customers, 20 Work Locations, five statuses. No sea
 **Current design:** no search control or search query in the Ticket queue; one optional Customer filter; no status filter; no automatic business sorting; 10 results per page. Backend still restricts to actionable statuses and the user's authorized Work Location.
 
 **Retest status:** pending GitHub Actions execution. No Rows Read result is claimed yet. Candidate Customer index must be evaluated against insert/update write amplification before retention. Stable pagination and full authorization/eligibility remain unproven.
+
+
+## 7. Customer-only queue filter retest — Run #49
+
+**Workflow:** Run #49 — `51101028550` (success), commit `327b930fc3e7b79b10f5a81c95ee3dfe4e5eb58f`.  
+**Runtime:** Local Workers D1-compatible runtime; not hosted Cloudflare D1.  
+**Suite:** Legacy POC 17/17; DDL suite 9/9. Total 26/26 tests passed.
+
+The failed Run #48 was a test-fixture collision: the two sequential Vehicle ID tests attempted to create the same fixture table. The revised test removes Vehicle ID and all search tests from the queue suite and measures only default queue retrieval and optional Customer filtering.
+
+Fixture: 100,000 synthetic queue rows, 20 Customers, 20 Work Locations, five statuses.
+
+| Query | Returned | Rows Read | Rows Written | Query plan |
+|---|---:|---:|---:|---|
+| Default queue, Work Location + actionable statuses, LIMIT 10 | 10 | **12** | 0 | Existing location/status index |
+| Customer filter, without dedicated Customer index | 10 | **12** | 0 | Existing location/status index |
+| Customer filter, with candidate composite index | 10 | **12** | 0 | Candidate covering index |
+
+Candidate index:
+```sql
+CREATE INDEX ix_queue_fixture_location_customer_status
+ON queue_customer_fixture(work_location_id, customer_id, status, ticket_id);
+```
+
+### Interpretation
+
+1. The default unsorted 10-row queue reads 12 rows in this fixture.
+2. Applying Customer filter also reads 12 rows without a dedicated Customer index.
+3. Adding a dedicated Customer index does not reduce measured Rows Read (12 to 12). Its covering-index plan changes, but no read benefit is demonstrated.
+4. Therefore **do not retain the candidate Customer index based on this test**. It would add index maintenance cost without measured Rows Read reduction.
+5. The test is synthetic and the Customer distribution aligns with Work Location; it does not prove behavior for skewed Customer sizes or the final normalized production schema.
+6. The query test does not yet include all real authorization joins, active claim/execution exclusions, competency checks, stable keyset pagination, or full-cycle writes.
+
+### Current queue design decision
+
+- No search control or search query in the Ticket queue.
+- One optional Filter by Customer control.
+- No status filter in the UI.
+- No automatic business sorting.
+- Backend still enforces actionable statuses and authorized Work Location.
+- 10 Ticket rows per page.
+- No new Customer index adopted from this experiment.
+
+**Gate remains HOLD.** Local queue retrieval test: PASS. Customer filter: PASS. Additional Customer index benefit: NOT DEMONSTRATED. Stable pagination and full command-cycle / whole-system budget: NOT PROVEN. No hosted D1 test was run.
