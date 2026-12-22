@@ -45,7 +45,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       DROP TRIGGER IF EXISTS force_api_claim_link_miss;
     `);
     await db.exec("DELETE FROM audit_events; DELETE FROM processor_locks; DELETE FROM group_claim_tickets; DELETE FROM group_claims; DELETE FROM device_identity_registry; DELETE FROM devices; DELETE FROM tickets; DELETE FROM ticket_groups;");
-    await db.exec("UPDATE reference_sequences SET next_value = 1;");
+    await db.exec("INSERT OR IGNORE INTO reference_sequences(sequence_name, next_value) VALUES ('TICKET', 1), ('GROUP', 1); UPDATE reference_sequences SET next_value = 1;");
   });
 
   it("A: allows exactly one winner across 20 simultaneous Group Batch Claims, repeated 100 rounds", async () => {
