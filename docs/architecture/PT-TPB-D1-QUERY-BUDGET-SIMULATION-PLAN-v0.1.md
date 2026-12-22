@@ -145,3 +145,16 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 - Candidate Customer index did not reduce Rows Read; do not adopt based on this test.
 - Queue has no search control, only optional Customer filter; no UI status filter or automatic business sorting; page size 10.
 - Local first-page queue and Customer filter test PASS. Stable keyset pagination, complete authorization/eligibility, command-cycle cost, and whole-system daily budget remain NOT PROVEN. Hosted D1 remains prohibited.
+
+
+### Authorized keyset pagination — Run #55
+- Run #55 (`51102078730`) passed: POC 17/17 and DDL 10/10, total 27/27.
+- Fixture: 100,000 Tickets, 20 Customers, 20 Work Locations; every Work Location contains all 20 Customers; duplicate creation timestamps; one active authorized Work Location scope.
+- Stable cursor: `(created_at, ticket_id)`; 10 rows/page; actionable statuses only.
+- Three default pages and two Customer-filter pages passed with no duplicate IDs, stable ordering, correct Customer restriction, and scope restriction.
+- Current status-first index read 26/29 rows for default pages and 222/238 for Customer-filter pages.
+- Alternative ordered index `(work_location_id, created_at, ticket_id, status)` read 11/12 for default pages.
+- Adding Customer-leading alternative `(work_location_id, customer_id, created_at, ticket_id, status)` read 11/12 for Customer-filter pages.
+- Candidate indexes remain benchmark-only until insert/status-update and full command-cycle Rows Written costs are measured. Do not alter production DDL yet.
+- Run #54 initially failed because the fixture accidentally correlated Customer to Work Location; Run #55 corrected distribution and passed.
+- Current gate: keyset correctness PASS in local simulation; index write amplification and full command-cycle budget remain pending; hosted D1 prohibited.
