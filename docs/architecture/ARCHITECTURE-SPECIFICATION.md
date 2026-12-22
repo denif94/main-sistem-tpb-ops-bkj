@@ -4,8 +4,8 @@
 |---|---|
 | Document ID | PTTPB-ARCH-001 |
 | Version | 0.2 |
-| Status | Technical design baseline — technology not approved |
-| Depends on | `/PRD.md` v1.0 |
+| Status | Technical design baseline — Cloudflare preferred, subject to proof-of-concept gates |
+| Depends on | `/PRD.md` v1.1; `FREE-TIER-COST-CONSTRAINTS.md` v1.0 |
 | Scope | Phase 1: Master Data; Ticketing & Monitoring |
 
 ## 1. Purpose
@@ -103,8 +103,7 @@ Google Drive may be used for file storage/archive or backup if validated, but it
 
 The following operations must be atomic at the database level:
 
-- Allocate Ticket Number using Location Code + creation year sequence.
-- Allocate Ticket Group Number using Customer + Location sequence.
+- Allocate immutable internal Ticket and Ticket Group IDs; generate opaque, stable, globally unique human-readable references that are not derived from Customer or Location codes.
 - Claim a Group Batch and create corresponding ownership records.
 - Start Working and acquire one active Processor Lock for a Ticket.
 - Release/transfer Processor Lock and append ownership history.
