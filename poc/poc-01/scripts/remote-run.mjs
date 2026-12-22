@@ -65,8 +65,11 @@ try {
       })
     ));
     const winners = results.filter(x => x.status === 201);
+    const rejected = results.filter(x => x.status !== 201);
+    assert(rejected.every(x => x.status === 409 && x.data.error === "CONFLICT"),
+      "A unexpected non-conflict failure: " + JSON.stringify(rejected.slice(0, 2)));
     aWinners += winners.length;
-    aRejected += results.filter(x => x.status === 409).length;
+    aRejected += rejected.length;
     assert(winners.length === 1, "A round " + round + " expected one winner, got " + winners.length);
     const state = await inspect(fixture.groupId);
     assert(state.claims.length === 1, "A duplicate active Group claim");
@@ -104,6 +107,9 @@ try {
       })
     ));
     const winners = results.filter(x => x.status === 201);
+    const rejected = results.filter(x => x.status !== 201);
+    assert(rejected.every(x => x.status === 409 && x.data.error === "CONFLICT"),
+      "B unexpected non-conflict failure: " + JSON.stringify(rejected.slice(0, 2)));
     bWinners += winners.length;
     assert(winners.length === 1, "B round " + round + " expected one lock winner, got " + winners.length);
     const state = await inspect(fixture.groupId);
