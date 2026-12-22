@@ -38,7 +38,7 @@ def main():
                ("tm1", "team1", "u1", 1, None, "ACTIVE", "u1", 1, 1))
     db.execute("INSERT INTO user_location_scopes VALUES (?,?,?,?,?,?,?,?,?,?)",
                ("scope1", "u1", "l1", 1, None, "ACTIVE", "u1", "ASSIGNMENT",
-                1, 1, 1))
+                1, 1))
     db.execute("INSERT INTO ticket_types VALUES (?,?,?,?,?,?)",
                ("type1", "TYPE-1", "General", "ACTIVE", 1, 1))
     db.execute("INSERT INTO tickets VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
