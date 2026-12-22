@@ -7,7 +7,7 @@
 | Platform decision | Cloudflare ecosystem selected by owner |
 | Database under test | Cloudflare D1 |
 | Test environment | GitHub Actions + Cloudflare Workers Vitest/Miniflare local D1 runtime; hosted D1 not provisioned |
-| Test commit | `1637a3d02d24b30c0dfdff27ecad7e1bf87ce218` |
+| Latest code-test commit | `ea2f98ad07f415b7fb17bec4728bcd6538442304` |
 | Test date/time | 2026-12-22 15:29 WITA (local runtime) |
 | Reviewer | Not assigned |
 
