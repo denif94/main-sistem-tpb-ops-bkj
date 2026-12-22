@@ -4,7 +4,7 @@
 |---|---|
 | Scope | POC-01 isolated synthetic D1 workload |
 | Branch | `poc/poc-01-d1-efficiency-audit` |
-| Status | Initial source audit; hosted attribution pending |
+| Status | Local query-plan test passed; hosted before/after measurement pending |
 | Production impact | None; no production or KKH database accessed |
 
 ## 1. Trigger and evidence
@@ -83,7 +83,7 @@ Migration `0002_query_efficiency_indexes.sql` currently adds exactly one index:
 
 This index targets the evidenced Group Claim hotspot. It narrows group-scoped ticket checks by the leading `ticket_group_id` column and can support ordered ticket inspection. No device-identity or audit-events index is included in the current migration; those remain unimplemented and must not be described as active optimizations.
 
-Earlier local SQLite planner simulation notes about identity and audit indexes are historical and do not validate the current migration. Experiment F checks the full Group Claim eligibility INSERT, including its correlated EXISTS / NOT EXISTS predicates, as well as three targeted ticket lookup shapes. The expanded assertion is pending its CI result.
+Earlier local SQLite planner simulation notes about identity and audit indexes are historical and do not validate the current migration. Experiment F checks the full Group Claim eligibility INSERT, including its correlated EXISTS / NOT EXISTS predicates, as well as three targeted ticket lookup shapes. The expanded assertion passed in GitHub Actions Run #8 (2026-12-22): JUnit reports 9 tests, 0 failures, 0 errors, and 0 skipped. Experiment F passed with the full Group Claim eligibility INSERT and its correlated predicates. Evidence artifact: `poc-01-efficiency-local-evidence` (artifact ID `17541767646`).
 
 This is not Cloudflare hosted D1 measurement and does not establish quota savings. D1 query plans and before/after hosted metrics remain required.
 
@@ -93,7 +93,7 @@ These indexes are candidates, not proof of quota compliance. Indexes add storage
 
 1. Capture Query Insights for the same 24-hour window, sorted by rows read, rows written, executions, and duration.
 2. Record the top SQL statements and their execution counts / total rows read / average rows read.
-3. Run local D1-compatible tests against migration 0002 and verify the ticket-group query plans, including the complete Group Claim eligibility INSERT with all correlated EXISTS / NOT EXISTS predicates. The earlier simplified-plan checks passed; the full-query plan check was added in commit `fd7307ecfaab2ba4bfd0a052dc4cd12d59cba824` and is pending its CI result.
+3. Run local D1-compatible tests against migration 0002 and verify the ticket-group query plans, including the complete Group Claim eligibility INSERT with all correlated EXISTS / NOT EXISTS predicates. The full-query plan check passed in GitHub Actions Run #8 (2026-12-22), commit `fd7307ecfaab2ba4bfd0a052dc4cd12d59cba824`; JUnit evidence reports 9/9 tests passing. This is local D1-compatible evidence, not a Cloudflare-hosted D1 measurement.
 4. Add per-stage timing and query-cost instrumentation to the remote harness, without logging secrets or personal data.
 5. For any future hosted retest, use a fresh, dedicated test database or a formally reset POC database. Do not repeat the full stress suite against the currently quota-exhausted database.
 6. Stage hosted tests: schema/index validation; small representative workload; baseline 80–150 tickets/day equivalent; then higher-volume scenarios. Stop before quota risk and do not run the full 10,000-ticket stress test by default.
