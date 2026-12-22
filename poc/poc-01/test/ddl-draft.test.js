@@ -504,7 +504,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     for (let start = 1; start <= 100000; start += 100) {
       const batch = [];
       for (let i = start; i < start + 100; i++) {
-        const customer = "c" + String((((i - 1) * 7) % 20) + 1).padStart(2, "0");
+        const customer = "c" + String((Math.floor((i - 1) / 20) % 20) + 1).padStart(2, "0");
         const location = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
         const status = ["QUEUED", "PENDING", "REVISION", "CLOSED", "CANCELLED"][(i - 1) % 5];
         const createdAt = Math.floor((i - 1) / 3);
@@ -512,6 +512,11 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       }
       await db.batch(batch);
     }
+
+    const customerDistribution = await db.prepare(
+      "SELECT COUNT(DISTINCT customer_id) AS n FROM queue_pagination_fixture WHERE work_location_id = ?"
+    ).bind("loc01").first();
+    expect(customerDistribution.n).toBe(20);
 
     const baseSql = (customerFiltered, afterCursor) => `
       SELECT q.ticket_id, q.customer_id, q.status, q.created_at
