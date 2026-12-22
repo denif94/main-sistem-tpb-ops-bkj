@@ -4,7 +4,7 @@
 | Metadata | Value |
 |---|---|
 | Document ID | PTTPB-PRD-001 |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Discovery Closed — PRD Baseline |
 | Company | PT Trisatria Persada Borneo (PT TPB) |
 | Scope | Phase 1: Master Data; Ticketing & Monitoring |
@@ -854,7 +854,7 @@ The Phase 1 product is acceptable only when the following are demonstrated:
 ## 11. Constraints, Risks, and Assumptions
 
 ### 11.1 Constraints
-- Cost-conscious implementation; prefer free or low-cost services, but do not sacrifice transactional integrity or security to remain within a nominal free tier.
+- Cost-conscious implementation; mandatory Rp0 recurring service cost, but do not sacrifice transactional integrity or security to remain within a nominal free tier.
 - User is a beginner in programming; documentation, reproducible setup, and maintainable workflow are required.
 - Cross-LLM handover and repository-based documentation are important.
 - Do not start application coding before technical specifications, migration approach, and acceptance tests are reviewed.
@@ -908,3 +908,19 @@ The Phase 1 product is acceptable only when the following are demonstrated:
 ---
 
 **End of PRD — PT TPB Operational Management System, v1.0**
+
+
+## 14. Owner Decisions — Architecture Consolidation (v1.1)
+
+This section supersedes inconsistent earlier wording.
+
+1. Total recurring service cost is mandatory Rp0, including hosting, backend, database, object storage, and required services. No paid upgrade or paid overage is permitted without a new explicit owner decision. Free-tier request, read, write, CPU, and storage limits are accepted; affected functions may be restricted when limits are reached, while existing data remains protected.
+2. Cloudflare Pages, Workers, D1, and R2 are the preferred stack. Alternatives may be evaluated; retain Cloudflare unless a materially better Rp0 option satisfies transactional, security, offline, and archival requirements.
+3. Photos must be migrated to company-controlled local storage at least once every 12 months, and sooner when quota alerts indicate storage is nearing its free limit. Verify checksums, file counts, metadata/index, encryption, access control, and independent backup before deleting primary cloud copies.
+4. Ticket and Ticket Group references are opaque, globally unique, system-generated, stable, and independent of Customer/Location validation. Immutable internal IDs are authoritative. Provisional Customer/Location references remain auditable and are linked to official records after Superuser validation.
+5. One Ticket represents exactly one physical device. GPS and Dashcam work on the same vehicle require separate Tickets.
+6. Draft Ticket may be edited only by its Creator. After submission, only its effective PIC or Superuser may edit. All post-submission edits require reason, version history, and audit.
+7. A Ticket must have an acknowledged server-side Processor Lock acquired online before offline work is permitted.
+8. Primary and Backup Superuser accounts have identical permissions. Primary is the normal account; Backup is used only when Primary is unavailable or to assist Primary. No Technical Operator role/account exists. Technical persons access under direct in-person Superuser supervision; the accountable Superuser records the person's identity, purpose, time, and change reference.
+9. IMEI is the mandatory primary business identifier for GPS and Dashcam. Immutable internal device_id remains the technical database primary key. SN, GSM, and Unit ID are optional; if populated, each must be unique by identity type across active GPS and Dashcam records.
+10. Stage scope and execution rules are defined in docs/workflow/STAGE-DICTIONARY.md.
