@@ -53,7 +53,7 @@ erDiagram
     MOBILIZATION_BATCHES ||--o{ MOBILIZATION_EVENTS : trip_events
     USERS ||--o{ MOBILIZATION_EVENTS : actor
 
-    TICKETS ||--o{ ATTACHMENTS : evidence
+    TICKETS ||--o{ ATTACHMENTS : evidence\n    USER_SKILLS ||--o{ ATTACHMENTS : competency_evidence
     USERS ||--o{ ATTACHMENTS : uploaded_by
     USERS ||--o{ COMMAND_RECEIPTS : submits
     DEVICES ||--o{ COMMAND_RECEIPTS : originates
@@ -97,7 +97,7 @@ erDiagram
 | `mobilization_ticket_memberships` | Ticket-to-trip membership history | Yes while active | Append attach/detach history |
 | `ticket_events` | Ticket business/security audit events | No; history only | Append-only; legal retention TBD |
 | `mobilization_events` | Batch lifecycle milestones | No; history only | Append-only |
-| `attachments` | Metadata and R2 object reference for evidence | Metadata is authoritative | Retain metadata; object lifecycle policy TBD |
+| `attachments` | Metadata and R2 object reference for Ticket or competency evidence | Metadata is authoritative | Retain metadata; object lifecycle policy TBD |
 | `devices` | Registered client device and revocation state | Yes | Retain revocation/security history |
 | `command_receipts` | Idempotency and original command result | Yes within retry horizon | TTL/retention policy required; never expire too early |
 | `sync_cursors` | Incremental synchronization position | Yes per device/user/scope | Update in place; rebuildable by policy |
@@ -162,7 +162,7 @@ Authentication credentials remain with the selected identity provider. This tabl
 
 - `skills(skill_id PK, skill_code UNIQUE, skill_name, status)`
 - `ticket_skill_requirements(requirement_id PK, ticket_type_id FK, skill_id FK, minimum_level, required_flag, valid_from, valid_until)`
-- `user_skills(user_skill_id PK, user_id FK, skill_id FK, level, evidence_attachment_id nullable, valid_from, valid_until, verification_status, verified_by nullable)`
+- `user_skills(user_skill_id PK, user_id FK, skill_id FK, level, valid_from, valid_until, verification_status, verified_by nullable)`. Evidence files are separate `attachments` rows owned by exactly one Ticket or User Skill.
 - `ticket_types(ticket_type_id PK, type_code UNIQUE, type_name, status)`
 
 The exact competency matrix and certification rules are not yet supplied. These tables define a place for the policy; they do not authorize the system to invent required skills. Until the matrix is approved, skill filtering must be disabled or use only explicitly configured requirements.
