@@ -36,9 +36,7 @@
 
 **Risk:** `String(null)` and `String(undefined)` produce non-empty strings, so the prior check did not reject missing identity values.
 
-**Change:** require a string before trimming and uppercasing.
-
-**Change:** validation failures carry an `INVALID_INPUT` code and map to HTTP 400. Database constraint failures, including the deliberate NOT NULL guard failures, map to HTTP 409.
+**Change:** require valid non-empty IDs, an allowed device category and identity type, and a string identity value before trimming and uppercasing. Validation failures carry an `INVALID_INPUT` code and map to HTTP 400.
 
 **Regression tests:** I rejects null, missing, and whitespace-only identity values and asserts no Device or identity row was written. K verifies the HTTP 400 response.
 
@@ -56,11 +54,19 @@
 
 **Change:** added `RETURNING` to both INSERT statements and reuse their result rows. This removes two SQL read round trips per successful Group creation. Must still be verified against the Cloudflare D1 runtime.
 
+### BH-07 — Prevent allocation into an existing Group when Group sequence is missing
+
+**Risk:** if the Group sequence row is missing but the caller reuses an existing `groupId`, the Group INSERT can affect zero rows while the Ticket INSERT could still find that existing Group and add a Ticket to it.
+
+**Change:** the first-Ticket INSERT now also requires the Group sequence row to exist. If Group creation cannot run, the Ticket INSERT cannot target a pre-existing Group.
+
+**Regression test:** M removes the Group sequence row, attempts allocation with an existing Group ID, and asserts that no additional Ticket is created.
+
 ## 2. Verification evidence
 
 - The actual POC-01 migration schema was inspected. `tickets.ticket_group_id`, `group_claim_tickets.ticket_id`, and `processor_locks.ticket_id` are NOT NULL.
 - Isolated SQLite transaction reproductions were executed for BH-01, BH-02, and BH-03 using the same schema constraints and equivalent SQL sequence. Each produced the expected constraint failure and rolled back all preceding writes and trigger side effects.
-- Regression tests G–L have been added to `poc/poc-01/test/atomicity.test.js`.
+- Regression tests G–M have been added to `poc/poc-01/test/atomicity.test.js`.
 - The full Vitest suite has **not** been executed for this branch. No GitHub Actions run was returned for the latest commit, and a local clone attempt could not reach GitHub due to unavailable DNS/network.
 - Therefore, the code changes are **not yet marked test-passing**. SQLite reproductions are narrower than Cloudflare D1/Vitest verification.
 
