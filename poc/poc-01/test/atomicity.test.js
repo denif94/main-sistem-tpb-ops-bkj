@@ -234,6 +234,9 @@ describe("POC-01 D1 atomicity and concurrency", () => {
 
   it("C2: closes every active identity when a device becomes Nonactive", async () => {
     const deviceId = id("device");
+    await db.prepare(
+      "INSERT INTO devices(device_id, device_category, status) VALUES (?, 'GPS', 'ACTIVE')"
+    ).bind(deviceId).run();
     const identities = ["IMEI", "SN", "GSM"].map(identityType => ({
       identityId: id("identity"), identityType
     }));
@@ -242,9 +245,6 @@ describe("POC-01 D1 atomicity and concurrency", () => {
         "INSERT INTO device_identity_registry(identity_id, device_id, identity_type, normalized_identity_value) VALUES (?, ?, ?, ?)"
       ).bind(item.identityId, deviceId, item.identityType, item.identityType + "-MULTI-" + deviceId).run();
     }
-    await db.prepare(
-      "INSERT INTO devices(device_id, device_category, status) VALUES (?, 'GPS', 'ACTIVE')"
-    ).bind(deviceId).run();
 
     await closeIdentityAndDeactivate(db, { deviceId });
 
