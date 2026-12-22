@@ -9,7 +9,7 @@ export default defineConfig({
   ],
   test: {
     setupFiles: ["./test/ddl-setup.js"],
-    include: ["./test/ddl-draft.test.js"],
+    include: ["./test/ddl-draft.test.js", "./test/command-receipt.test.js"],
     testTimeout: 300000,
     hookTimeout: 300000,
     fileParallelism: false,
