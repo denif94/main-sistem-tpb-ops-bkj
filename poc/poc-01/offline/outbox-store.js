@@ -1,0 +1,172 @@
+// Browser-local offline outbox prototype. Not yet wired to a production PWA or Worker API.
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function transactionDone(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error("IndexedDB transaction aborted"));
+    transaction.onerror = () => reject(transaction.error || new Error("IndexedDB transaction failed"));
+  });
+}
+
+export function openOfflineStore(name, indexedDBFactory = globalThis.indexedDB) {
+  if (!indexedDBFactory) throw new Error("IndexedDB is unavailable");
+  return new Promise((resolve, reject) => {
+    const request = indexedDBFactory.open(name, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const commands = db.createObjectStore("commands", { keyPath: "commandId" });
+      commands.createIndex("bySyncState", "syncState", { unique: false });
+      commands.createIndex("byTicketId", "ticketId", { unique: false });
+      const evidence = db.createObjectStore("evidence", { keyPath: "localId" });
+      evidence.createIndex("byCommandId", "commandId", { unique: false });
+      evidence.createIndex("byUploadState", "uploadState", { unique: false });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open connection"));
+  });
+}
+
+export async function enqueueCommand(db, packet) {
+  if (!packet?.commandId || !packet?.ticketId || !packet?.payloadSha256) {
+    throw new Error("commandId, ticketId, and payloadSha256 are required");
+  }
+  const evidence = packet.evidence || [];
+  const tx = db.transaction(["commands", "evidence"], "readwrite");
+  const commands = tx.objectStore("commands");
+  const evidenceStore = tx.objectStore("evidence");
+  commands.add({
+    commandId: packet.commandId,
+    ticketId: packet.ticketId,
+    commandType: packet.commandType,
+    expectedVersion: packet.expectedVersion,
+    payloadSha256: packet.payloadSha256,
+    payload: packet.payload,
+    evidenceIds: evidence.map(item => item.localId),
+    createdAt: packet.createdAt,
+    syncState: "READY",
+    conflictResponse: null
+  });
+  for (const item of evidence) {
+    if (!item.localId || !item.blob || !item.sha256) {
+      tx.abort();
+      throw new Error("Each evidence item requires localId, blob, and sha256");
+    }
+    evidenceStore.add({
+      ...item,
+      commandId: packet.commandId,
+      uploadState: "LOCAL_ONLY",
+      commandAcked: false,
+      objectKey: null,
+      serverSha256: null
+    });
+  }
+  await transactionDone(tx);
+}
+
+export async function getCommand(db, commandId) {
+  return requestResult(db.transaction("commands").objectStore("commands").get(commandId));
+}
+
+export async function getEvidence(db, localId) {
+  return requestResult(db.transaction("evidence").objectStore("evidence").get(localId));
+}
+
+export async function listReadyCommands(db) {
+  const rows = await requestResult(
+    db.transaction("commands").objectStore("commands").index("bySyncState").getAll("READY")
+  );
+  return rows.sort((a, b) => a.createdAt - b.createdAt || a.commandId.localeCompare(b.commandId));
+}
+
+export async function markCommandConflict(db, commandId, conflictResponse) {
+  const tx = db.transaction("commands", "readwrite");
+  const store = tx.objectStore("commands");
+  const current = await requestResult(store.get(commandId));
+  if (!current) {
+    tx.abort();
+    throw new Error("COMMAND_NOT_FOUND");
+  }
+  if (current.syncState === "CONFLICT") {
+    if (JSON.stringify(current.conflictResponse) !== JSON.stringify(conflictResponse)) {
+      tx.abort();
+      throw new Error("CONFLICT_ALREADY_FINAL");
+    }
+    await transactionDone(tx);
+    return;
+  }
+  if (current.syncState !== "READY") {
+    tx.abort();
+    throw new Error("COMMAND_NOT_READY");
+  }
+  store.put({ ...current, syncState: "CONFLICT", conflictResponse });
+  await transactionDone(tx);
+}
+
+export async function acknowledgeAcceptedCommand(db, commandId, serverResponse) {
+  const tx = db.transaction(["commands", "evidence"], "readwrite");
+  const commands = tx.objectStore("commands");
+  const evidenceStore = tx.objectStore("evidence");
+  const current = await requestResult(commands.get(commandId));
+  if (!current) {
+    tx.abort();
+    throw new Error("COMMAND_NOT_FOUND");
+  }
+  if (current.syncState !== "READY") {
+    tx.abort();
+    throw new Error("COMMAND_NOT_READY");
+  }
+  commands.delete(commandId);
+  const evidenceRows = await requestResult(evidenceStore.index("byCommandId").getAll(commandId));
+  for (const item of evidenceRows) {
+    evidenceStore.put({ ...item, commandAcked: true, commandResponse: serverResponse });
+  }
+  await transactionDone(tx);
+}
+
+export async function markEvidenceVerified(db, localId, { objectKey, serverSha256 }) {
+  const tx = db.transaction("evidence", "readwrite");
+  const store = tx.objectStore("evidence");
+  const current = await requestResult(store.get(localId));
+  if (!current) {
+    tx.abort();
+    throw new Error("EVIDENCE_NOT_FOUND");
+  }
+  if (!current.commandAcked) {
+    tx.abort();
+    throw new Error("COMMAND_NOT_ACKNOWLEDGED");
+  }
+  if (!objectKey || serverSha256 !== current.sha256) {
+    tx.abort();
+    throw new Error("EVIDENCE_INTEGRITY_MISMATCH");
+  }
+  store.put({ ...current, uploadState: "VERIFIED", objectKey, serverSha256 });
+  await transactionDone(tx);
+}
+
+export async function purgeVerifiedEvidence(db, localId) {
+  const tx = db.transaction("evidence", "readwrite");
+  const store = tx.objectStore("evidence");
+  const current = await requestResult(store.get(localId));
+  if (!current) {
+    tx.abort();
+    return false;
+  }
+  if (current.uploadState !== "VERIFIED" || current.serverSha256 !== current.sha256) {
+    tx.abort();
+    throw new Error("EVIDENCE_NOT_VERIFIED");
+  }
+  store.delete(localId);
+  await transactionDone(tx);
+  return true;
+}
+
+export function closeOfflineStore(db) {
+  db.close();
+}
