@@ -67,8 +67,12 @@ export async function claimGroup(db, { groupId, claimId, actorId }) {
       `).bind(claimId, claimId, groupId)
     ]);
   } catch (error) {
-    if (/UNIQUE constraint failed: group_claims\.ticket_group_id/i.test(error.message || "")) {
+    const message = error.message || "";
+    if (/UNIQUE constraint failed: group_claims\.ticket_group_id/i.test(message)) {
       throw conflict("GROUP_ALREADY_CLAIMED");
+    }
+    if (/NOT NULL constraint failed: group_claim_tickets\.ticket_id/i.test(message)) {
+      throw conflict("GROUP_NOT_CLAIMABLE");
     }
     throw error;
   }
@@ -129,8 +133,12 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
       `).bind(lockId, actorId, lockId, ticketId, actorId)
     ]);
   } catch (error) {
-    if (/UNIQUE constraint failed: processor_locks\./i.test(error.message || "")) {
+    const message = error.message || "";
+    if (/UNIQUE constraint failed: processor_locks\./i.test(message)) {
       throw conflict("TICKET_ALREADY_LOCKED");
+    }
+    if (/NOT NULL constraint failed: processor_locks\.ticket_id/i.test(message)) {
+      throw conflict("TICKET_LOCK_NOT_ACQUIRED");
     }
     throw error;
   }
