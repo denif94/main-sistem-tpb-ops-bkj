@@ -71,8 +71,23 @@ try {
     const state = await inspect(fixture.groupId);
     assert(state.claims.length === 1, "A duplicate active Group claim");
     assert(state.tickets.length === 4, "A ticket count changed unexpectedly");
+    assert(state.claimTicketCount === 4, "A partial Group claim was recorded");
   }
-  summary.experiments.A = { result: "PASS", rounds: 100, attempts: 2000, winners: aWinners, conflicts: aRejected };
+  const blockedFixture = await seed(3);
+  await post("/poc/seed/status", {
+    ticketId: blockedFixture.tickets[1].ticket_id, status: "IN_PROGRESS"
+  });
+  const blockedClaim = await post("/poc/group/claim", {
+    groupId: blockedFixture.groupId, claimId: uid("claim"), actorId: "blocked-claimant"
+  });
+  const blockedState = await inspect(blockedFixture.groupId);
+  assert(blockedClaim.status === 409, "A ineligible Group was claimed");
+  assert(blockedState.claims.length === 0 && blockedState.claimTicketCount === 0,
+    "A ineligible Group left a partial claim");
+  summary.experiments.A = {
+    result: "PASS", rounds: 100, attempts: 2000, winners: aWinners,
+    conflicts: aRejected, ineligibleGroupRejectedWithoutPartialClaim: true
+  };
 
   // B — 20 simultaneous Start Work attempts × 100 rounds.
   let bWinners = 0;
@@ -180,7 +195,7 @@ try {
   };
 
   summary.finishedAt = new Date().toISOString();
-  summary.overall = "PASS_WITH_C_PARTIAL";
+  summary.overall = "PASS";
   console.log(JSON.stringify(summary, null, 2));
 } catch (error) {
   summary.finishedAt = new Date().toISOString();
