@@ -585,10 +585,20 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       plan: page1.plan
     };
 
+    const writeSql = "INSERT INTO queue_pagination_fixture(ticket_id, customer_id, work_location_id, status, created_at) VALUES (?, ?, ?, 'QUEUED', ?)";
+    const baselineInsert = await db.prepare(writeSql).bind("write-base", "c07", "loc01", 1000001).run();
+    const baselineUpdate = await db.prepare(
+      "UPDATE queue_pagination_fixture SET status='PENDING' WHERE ticket_id=? AND status='QUEUED'"
+    ).bind("write-base").run();
+
     await db.prepare(`
       CREATE INDEX ix_queue_pagination_location_created
       ON queue_pagination_fixture(work_location_id, created_at, ticket_id, status)
     `).run();
+    const orderedIndexInsert = await db.prepare(writeSql).bind("write-ordered", "c07", "loc01", 1000002).run();
+    const orderedIndexUpdate = await db.prepare(
+      "UPDATE queue_pagination_fixture SET status='PENDING' WHERE ticket_id=? AND status='QUEUED'"
+    ).bind("write-ordered").run();
     const orderedIndexPage1 = await execute(null, null);
     const orderedIndexPage2 = await execute(null, page1.rows.at(-1));
     const orderedIndexCustomer = await execute("c07", null);
@@ -597,6 +607,10 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       CREATE INDEX ix_queue_pagination_location_customer_created
       ON queue_pagination_fixture(work_location_id, customer_id, created_at, ticket_id, status)
     `).run();
+    const customerIndexInsert = await db.prepare(writeSql).bind("write-customer", "c07", "loc01", 1000003).run();
+    const customerIndexUpdate = await db.prepare(
+      "UPDATE queue_pagination_fixture SET status='PENDING' WHERE ticket_id=? AND status='QUEUED'"
+    ).bind("write-customer").run();
     const customerIndexPage1 = await execute("c07", null);
     const customerIndexPage2 = await execute("c07", customerFirst.rows.at(-1));
 
@@ -623,6 +637,20 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         customerPage1RowsRead: customerIndexPage1.rowsRead,
         customerPage2RowsRead: customerIndexPage2.rowsRead,
         plan: customerIndexPage1.plan
+      },
+      writeAmplification: {
+        currentIndex: {
+          insertRowsWritten: Number(baselineInsert.meta?.rows_written ?? NaN),
+          statusUpdateRowsWritten: Number(baselineUpdate.meta?.rows_written ?? NaN)
+        },
+        plusOrderedIndex: {
+          insertRowsWritten: Number(orderedIndexInsert.meta?.rows_written ?? NaN),
+          statusUpdateRowsWritten: Number(orderedIndexUpdate.meta?.rows_written ?? NaN)
+        },
+        plusCustomerIndex: {
+          insertRowsWritten: Number(customerIndexInsert.meta?.rows_written ?? NaN),
+          statusUpdateRowsWritten: Number(customerIndexUpdate.meta?.rows_written ?? NaN)
+        }
       },
       invariants: ["authorized Work Location only", "actionable statuses only", "stable created_at + ticket_id cursor", "no duplicate Ticket across first three pages", "Customer filter preserved across pages"],
       note: "Index alternatives are benchmark-only. Do not add them to production DDL unless read savings justify write amplification across the complete command cycle."
