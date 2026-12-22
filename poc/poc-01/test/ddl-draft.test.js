@@ -1165,7 +1165,8 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const now = 6000000;
     const actors = [
       "skill-missing", "skill-pending", "skill-expired", "skill-low",
-      "skill-rejected", "skill-valid", "skill-expired-policy", "skill-optional"
+      "skill-rejected", "skill-valid", "skill-expired-policy", "skill-optional",
+      "skill-inactive-policy"
     ];
 
     await db.batch([
@@ -1173,14 +1174,17 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind("type2", "TYPE-2", "Expired Requirement Type", "ACTIVE", now, now),
       db.prepare("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)")
         .bind("type3", "TYPE-3", "Optional Requirement Type", "ACTIVE", now, now),
+      db.prepare("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)")
+        .bind("type4", "TYPE-4", "Inactive Skill Requirement Type", "ACTIVE", now, now),
       ...[
-        ["skill-gps", "GPS Installation"],
-        ["skill-electrical", "Electrical Safety"],
-        ["skill-expired-policy", "Expired Policy Skill"],
-        ["skill-optional", "Optional Skill"]
-      ].map(([id, name]) => db.prepare(
+        ["skill-gps", "GPS Installation", "ACTIVE"],
+        ["skill-electrical", "Electrical Safety", "ACTIVE"],
+        ["skill-expired-policy", "Expired Policy Skill", "ACTIVE"],
+        ["skill-optional", "Optional Skill", "ACTIVE"],
+        ["skill-inactive", "Retired Skill", "INACTIVE"]
+      ].map(([id, name, status]) => db.prepare(
         "INSERT INTO skills (skill_id, skill_code, skill_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)"
-      ).bind(id, id.toUpperCase(), name, "ACTIVE", now, now))
+      ).bind(id, id.toUpperCase(), name, status, now, now))
     ]);
 
     await db.batch([
@@ -1191,7 +1195,9 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind("req-expired-policy", "type2", "skill-expired-policy", 1, 1, now - 10, now, "u1", now),
       db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind("req-optional", "type3", "skill-optional", 1, 0, now - 10, null, "u1", now)
+        .bind("req-optional", "type3", "skill-optional", 1, 0, now - 10, null, "u1", now),
+      db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind("req-inactive-skill", "type4", "skill-inactive", 1, 1, now - 10, null, "u1", now)
     ]);
 
     const users = actors.map((id, i) => db.prepare(
@@ -1215,7 +1221,8 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       ["us-rejected-gps", "skill-rejected", "skill-gps", 2, "REJECTED", now - 10, null, "u1"],
       ["us-rejected-elec", "skill-rejected", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"],
       ["us-valid-gps", "skill-valid", "skill-gps", 2, "VERIFIED", now - 10, null, "u1"],
-      ["us-valid-elec", "skill-valid", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"]
+      ["us-valid-elec", "skill-valid", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"],
+      ["us-inactive-policy", "skill-inactive-policy", "skill-inactive", 1, "VERIFIED", now - 10, null, "u1"]
     ];
     await db.batch(skillRows.map(row => db.prepare(
       "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
@@ -1246,7 +1253,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
     ).bind("us-probe-before", "skill-filler-0000", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1", now, now).run();
 
-    const ticketTypes = ["type1", "type1", "type1", "type1", "type1", "type1", "type2", "type3"];
+    const ticketTypes = ["type1", "type1", "type1", "type1", "type1", "type1", "type2", "type3", "type4"];
     await db.batch(actors.map((actor, i) => db.prepare(
       "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
     ).bind("skill-ticket-" + i, null, "c1", "loc01", ticketTypes[i], "NORMAL", "QUEUED", "Competency fixture " + actor, "u1", now, now, null, 1, null, null, null, null)));
@@ -1270,6 +1277,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
             AND r.valid_from<=? AND (r.valid_until IS NULL OR r.valid_until>?)
             AND NOT EXISTS (
               SELECT 1 FROM user_skills us
+              JOIN skills sk ON sk.skill_id=us.skill_id AND sk.status='ACTIVE'
               WHERE us.user_id=? AND us.skill_id=r.skill_id AND us.level>=r.minimum_level
                 AND us.verification_status='VERIFIED'
                 AND us.valid_from<=? AND (us.valid_until IS NULL OR us.valid_until>?)
@@ -1288,7 +1296,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     ).bind("skill-valid", "skill-gps", now + 1, now + 1).all();
     const beforeResults = await runClaims();
     const beforeRowsRead = beforeResults.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
-    expect(beforeResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1]);
+    expect(beforeResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 0]);
 
     await run("DELETE FROM ticket_claims WHERE ticket_id LIKE 'skill-ticket-%'");
     await run("CREATE INDEX ix_user_skills_claim_eligibility ON user_skills(user_id, skill_id, verification_status)");
@@ -1300,7 +1308,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     ).bind("skill-valid", "skill-gps", now + 1, now + 1).all();
     const afterResults = await runClaims();
     const afterRowsRead = afterResults.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
-    expect(afterResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1]);
+    expect(afterResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 0]);
 
     expect(afterRowsRead).toBeLessThan(beforeRowsRead);
     const measuredReadReductionPercent = beforeRowsRead > 0
@@ -1319,7 +1327,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       simulation: "local Workers D1-compatible competency claim predicate; synthetic data only; not hosted D1",
       cases: actors.map((actor, i) => ({
         actor,
-        expected: i >= 5 ? "ALLOW" : "DENY",
+        expected: i >= 5 && i <= 7 ? "ALLOW" : "DENY",
         actual: Number(afterResults[i].meta?.changes ?? 0) === 1 ? "ALLOW" : "DENY"
       })),
       fillerUserSkills: 1000,
@@ -1334,7 +1342,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         plan: afterPlan.results.map(row => row.detail)
       },
       rowsReadReductionPercent: measuredReadReductionPercent,
-      decision: "The measured candidate is retained in draft DDL: >90% Rows Read reduction in this synthetic lookup and one additional row write per user_skills insert. Reassess against the complete production workload before deployment."
+      decision: "The measured candidate is retained in draft DDL: >90% Rows Read reduction in this synthetic lookup and one additional row write per user_skills insert. Only VERIFIED, unexpired credentials attached to an ACTIVE skill master satisfy an active required competency. Reassess against the complete production workload before deployment."
     }));
   });
 
