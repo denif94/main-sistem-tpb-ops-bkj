@@ -6,7 +6,7 @@
 | Version | 1.0 |
 | Status | Mandatory pre-implementation validation |
 | Related | Implementation Plan v1.0; Architecture v0.2; API Specification v1.0; Test Strategy v1.0 |
-| Preferred platform | Cloudflare Workers, D1, R2, Pages |
+| Preferred platform | Cloudflare Workers, D1, R2, Pages — ecosystem selected by owner |
 | Cost constraint | Rp0; no paid tier, overage, auto-upgrade or paid fallback |
 
 ## 1. Purpose and Decision Rule
@@ -47,6 +47,8 @@ Any Critical failure blocks production architecture approval.
 
 ## 4. POC-01 — D1 Atomicity and Concurrency
 
+**Owner decision (22 Dec 2026):** The Cloudflare ecosystem is selected as the platform family for PT TPB, consistent with the existing KKH implementation experience. POC-01 does not reopen the platform-family decision. It validates whether the selected D1 transaction patterns and constraints are adequate. If a D1 pattern fails, evaluate a corrected D1-native pattern first; any alternative must remain within the Cloudflare ecosystem, satisfy Rp0, and preserve all data-integrity rules unless the owner explicitly changes the decision.
+
 ### Objective
 
 Prove that D1 can enforce unique ownership, identity, and reference allocation under concurrent requests.
@@ -62,7 +64,12 @@ Create synthetic tables/records for:
 
 Use unique test-run IDs so experiments can be repeated without collision.
 
-### Experiments
+### D1 implementation semantics to validate
+
+- D1 does not accept interactive transaction-control statements through Worker bindings. Multi-statement atomic work must use `DB.batch([...])`, which executes statements in order in one SQLite transaction.
+- Conditional state changes must not use an unprotected read-then-write sequence. Use guarded writes such as `INSERT ... SELECT ... WHERE ...` or `UPDATE ... WHERE ... RETURNING`, backed by unique indexes/constraints.
+- Each D1 database processes queries one at a time. Concurrent requests are queued; the test therefore measures contention, queue/error behavior, and serialized outcomes. It must not describe D1 as executing parallel SQL transactions.
+- The test harness must preserve raw errors and distinguish conflicts from overload/availability failures.
 
 **A. Simultaneous Group Batch Claim**
 1. Create one Group with multiple eligible Tickets.
