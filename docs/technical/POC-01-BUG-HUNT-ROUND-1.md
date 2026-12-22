@@ -67,8 +67,11 @@
 - The actual POC-01 migration schema was inspected. `tickets.ticket_group_id`, `group_claim_tickets.ticket_id`, and `processor_locks.ticket_id` are NOT NULL.
 - Isolated SQLite transaction reproductions were executed for BH-01, BH-02, and BH-03 using the same schema constraints and equivalent SQL sequence. Each produced the expected constraint failure and rolled back all preceding writes and trigger side effects.
 - Regression tests G–M have been added to `poc/poc-01/test/atomicity.test.js`.
-- The full Vitest suite has **not** been executed for this branch. No GitHub Actions run was returned for the latest commit, and a local clone attempt could not reach GitHub due to unavailable DNS/network.
-- Therefore, the code changes are **not yet marked test-passing**. SQLite reproductions are narrower than Cloudflare D1/Vitest verification.
+- GitHub Actions Run #22 (run ID `51063501084`, commit `37f247620773fc2544a9c04888875c90e9557a1d`) passed **15/15** local D1 compatibility tests, including the new transaction fault-injection and HTTP status cases.
+- GitHub Actions Run #24 (run ID `51063624583`, commit `42e27486e43e4b3e51836ab472273a1d48ed5999`) passed **16/16** local D1 compatibility tests, including the missing Group sequence case.
+- Run #25 includes a further test-fixture reset improvement and is pending at the time of this report update.
+- These are local Cloudflare Workers/D1 compatibility tests under Miniflare, not requests to the hosted Cloudflare D1 database. The hosted D1 before/after query-cost test remains blocked and was not run.
+- An additional local clone attempt was unnecessary for verification; the GitHub Actions runner executed the suite successfully.
 
 ## 3. Remaining findings for the next round
 
