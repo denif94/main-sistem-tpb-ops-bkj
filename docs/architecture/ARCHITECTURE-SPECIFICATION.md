@@ -3,7 +3,7 @@
 | Metadata | Value |
 |---|---|
 | Document ID | PTTPB-ARCH-001 |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Technical design baseline — technology not approved |
 | Depends on | `/PRD.md` v1.0 |
 | Scope | Phase 1: Master Data; Ticketing & Monitoring |
@@ -207,7 +207,7 @@ Required baseline:
 - Restore test every 3 months.
 - Backup includes database, configuration, audit, photos, and archives.
 
-Recovery flow: Superuser requests and approves; technical operator executes; system records requester, approver, operator, source backup, target, start/end, validation, and outcome. Backup job success is not proof of recoverability.
+Recovery flow: Superuser requests and approves; Superuser executes or directly supervises a technical person. System records requester, approver, accountable Superuser, assisting person's identity (if any), source backup, target, start/end, validation, and outcome. Backup job success is not proof of recoverability.
 
 ## 12. Technology Selection Gate (Not Yet Approved)
 
@@ -235,7 +235,7 @@ Google Sheets/Drive + Apps Script is not acceptable as the primary transactional
 - Structured application logs with correlation IDs.
 - Audit events separate from diagnostic logs.
 - Metrics for API errors, sync backlog, conflict count, lock age, storage use, backup status, and archive failures.
-- Alerts to Superuser/technical operator for backup failure, archive failure, storage threshold, and unresolved sync conflicts.
+- Alerts to both Superusers for backup failure, archive failure, storage threshold, and unresolved sync conflicts.
 - No sensitive credentials or full personal data in diagnostic logs.
 - Document deployment, rollback, migration, backup, restore, and incident procedures.
 
