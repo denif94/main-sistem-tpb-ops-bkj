@@ -44,35 +44,41 @@ Remote testing is intentionally separated from local CI. The hosted test Worker 
 
 ### One-time owner setup
 
-The Cloudflare account owner must complete the initial infrastructure authorization because this session has no direct Cloudflare account connection:
+The safest arrangement is a **separate Cloudflare account used only for POC-01**, not the account that hosts KKH or company production resources. This keeps the test token and test Worker outside the production account.
 
-1. In Cloudflare, create a new D1 database named `pttpb-poc01-test`. Do not reuse an existing database.
-2. Deploy this POC Worker to the test environment using the test-only Wrangler configuration. Replace the placeholder database ID locally; never commit the real ID. Apply only the POC migration to the newly created test database.
-3. Set the Worker secret `POC_SECRET` to a long random value. Do not send it in chat or commit it.
-4. Confirm the deployed Worker is dedicated to POC-01 and uses only the test D1 database.
-5. In GitHub repository Settings → Secrets and variables → Actions → New repository secret, add:
-   - `POC_BASE_URL`: the exact HTTPS `workers.dev` URL of the dedicated POC Worker.
-   - `POC_SECRET`: the same secret configured on that Worker.
-6. In GitHub repository Settings → Secrets and variables → Actions → Variables, add repository variable `POC01_REMOTE_ENABLED` with value `true`. This is the explicit owner-controlled switch that permits hosted test runs.
-7. Do not add Cloudflare tokens to this test workflow. The remote test workflow only calls the already deployed Worker; it does not provision or deploy Cloudflare resources.
+The account owner must complete these one-time actions because this session has no direct Cloudflare account connection:
 
-### Run the hosted test
+1. Create or designate a separate Cloudflare account for POC-01. Keep it on the Free plan.
+2. In that account, create a D1 database named exactly `pttpb-poc01-test`. Do not use an existing database. Copy its database ID.
+3. Create an account API token for CI/CD, scoped only to this dedicated POC account. Grant the minimum permissions needed by this workflow: Workers Admin (the workflow creates the POC Worker) and D1 Edit (the workflow applies the POC migration). Do not use the Global API Key. Cloudflare recommends scoped API tokens for CI/CD. See [Cloudflare authorization guidance](https://developers.cloudflare.com/workers/authorization/) and [GitHub Actions deployment guidance](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/).
+4. In GitHub repository Settings → Secrets and variables → Actions → New repository secret, add these four secrets:
+   - `CLOUDFLARE_API_TOKEN`: the dedicated account API token.
+   - `CLOUDFLARE_ACCOUNT_ID`: the dedicated POC Cloudflare Account ID.
+   - `POC_D1_DATABASE_ID`: the database ID copied in step 2.
+   - `POC_SECRET`: a long, random secret generated for the POC Worker. Do not send it in chat or commit it.
+5. In GitHub repository Settings → Secrets and variables → Actions → Variables, add repository variable `POC01_REMOTE_ENABLED` with value `true`. This is the explicit owner-controlled switch that permits hosted test runs.
 
-The hosted workflow is push-triggered on the POC branch and runs only when `POC01_REMOTE_ENABLED=true`. After the owner has completed the Cloudflare setup, added both repository secrets, and enabled the variable, a subsequent commit to the POC branch will trigger the remote suite. The workflow validates the endpoint and secret before running. It uploads `test-results/remote-summary.json` as evidence.
+### What happens automatically
 
-The workflow does not run merely because the variable is enabled; a subsequent qualifying push is required. No manual test commands are required from the owner.
+After the one-time setup, a subsequent commit to the POC branch triggers the hosted workflow. It will:
 
-The workflow validates that both repository secrets exist and that the base URL is HTTPS on `workers.dev`. It then runs `npm run test:remote` and uploads `test-results/remote-summary.json` as evidence. The workflow cannot start unless the explicit confirmation input is enabled.
+1. Create a temporary Wrangler config using the D1 database ID from GitHub Secrets (the ID is not committed).
+2. Apply the POC migration to the dedicated remote D1 database.
+3. Deploy the POC Worker to the dedicated Cloudflare account.
+4. Set the Worker-only `POC_SECRET`.
+5. Run all hosted experiments A–E against that D1 database.
+6. Upload `test-results/remote-summary.json` as GitHub Actions evidence.
+
+The workflow does not run merely because the variable is enabled; a subsequent qualifying push is required. No manual test commands or independent testing are required from the owner.
 
 ### Safety and limits
 
-- Never point `POC_BASE_URL` to a production Worker.
-- Never use the KKH database or real PT TPB records.
-- Keep the test database disposable and isolated.
-- Confirm the Cloudflare account remains on the Free plan; no paid fallback or automatic upgrade is allowed.
-- The test creates synthetic records and currently does not clean them up automatically. Use a dedicated database that can be reset after evidence has been reviewed.
-- The remote runner uses the Worker secret for every POST request. Do not expose the secret in logs, issue comments, or source files.
-- If the owner has not completed the one-time Cloudflare setup and GitHub secret entry, hosted execution remains blocked. No user-run test commands are required after setup.
+- Do not use the Cloudflare account that hosts KKH or production systems.
+- Never point this workflow at production D1 or use real PT TPB records.
+- The remote runner creates synthetic records and currently does not clean them up automatically. Use a dedicated database that can be reset after evidence has been reviewed.
+- The workflow deploys only the named POC Worker from this folder. The API token is stored only as a GitHub Secret and is never written to source files.
+- Keep the Cloudflare account on Free; no paid fallback or automatic upgrade is allowed.
+- If the dedicated account, database, token, or GitHub Secrets are not configured, hosted testing remains BLOCKED. No Cloudflare credentials should be shared in this conversation.
 
 ## Important D1 design constraints being tested
 
