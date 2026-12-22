@@ -225,6 +225,7 @@ CREATE TABLE tickets (
   created_by         TEXT NOT NULL,
   created_at         INTEGER NOT NULL,
   updated_at         INTEGER NOT NULL,
+  due_at             INTEGER,
   version            INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   pending_reason_code  TEXT,
   revision_reason_code TEXT,
@@ -240,6 +241,7 @@ CREATE TABLE tickets (
   FOREIGN KEY (created_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   CHECK (length(trim(summary)) > 0),
+  CHECK (due_at IS NULL OR due_at >= created_at),
   CHECK (
     (status = 'PENDING' AND pending_reason_code IS NOT NULL
       AND length(trim(pending_reason_code)) > 0)
