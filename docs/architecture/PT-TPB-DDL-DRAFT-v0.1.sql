@@ -184,7 +184,6 @@ CREATE TABLE user_skills (
   level               INTEGER NOT NULL CHECK (level >= 0),
   verification_status TEXT NOT NULL
                       CHECK (verification_status IN ('PENDING', 'VERIFIED', 'REJECTED', 'EXPIRED')),
-  evidence_attachment_id TEXT,
   valid_from          INTEGER NOT NULL,
   valid_until         INTEGER,
   verified_by         TEXT,
@@ -462,7 +461,8 @@ CREATE UNIQUE INDEX ux_batch_single_close_event
 
 CREATE TABLE attachments (
   attachment_id    TEXT PRIMARY KEY,
-  ticket_id        TEXT NOT NULL,
+  ticket_id        TEXT,
+  user_skill_id    TEXT,
   uploaded_by      TEXT NOT NULL,
   category         TEXT NOT NULL,
   object_key       TEXT UNIQUE,
@@ -475,8 +475,15 @@ CREATE TABLE attachments (
   verified_at      INTEGER,
   FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (user_skill_id) REFERENCES user_skills(user_skill_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (uploaded_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CHECK (
+    (ticket_id IS NOT NULL AND user_skill_id IS NULL)
+    OR
+    (ticket_id IS NULL AND user_skill_id IS NOT NULL)
+  ),
   CHECK (length(trim(category)) > 0),
   CHECK (length(trim(content_sha256)) = 64),
   CHECK (length(trim(media_type)) > 0),
@@ -573,6 +580,9 @@ CREATE INDEX ix_mobilization_events_batch_time
 
 CREATE INDEX ix_attachments_ticket_state
   ON attachments(ticket_id, upload_state, created_at);
+
+CREATE INDEX ix_attachments_user_skill_state
+  ON attachments(user_skill_id, upload_state, created_at);
 
 CREATE INDEX ix_command_receipts_created
   ON command_receipts(created_at);
