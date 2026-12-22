@@ -1,7 +1,10 @@
 // Browser-local offline outbox prototype. Not yet wired to a production PWA or Worker API.
 function requestResult(request) {
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => {\n      request.result.onversionchange = () => request.result.close();\n      resolve(request.result);\n    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
   });
 }
