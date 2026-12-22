@@ -262,4 +262,58 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     }));
   });
 
+
+  it("measures recommendation-index benefit against additional Ticket write amplification", async () => {
+    const ticketSql = "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+    const insertTicket = async (id, createdAt) => {
+      const result = await db.prepare(ticketSql).bind(
+        id, null, "c1", "loc01", "type1", "NORMAL", "QUEUED",
+        "Index write experiment " + id, "u1", createdAt, createdAt, null, 1,
+        null, null, null, null
+      ).run();
+      return Number(result.meta?.rows_written ?? NaN);
+    };
+
+    const baselineInsertRowsWritten = await insertTicket("index-base", 20001);
+    await db.prepare(`
+      CREATE INDEX ix_experiment_ticket_recommendation
+      ON tickets(work_location_id, status, priority, due_at, created_at, ticket_id)
+    `).run();
+
+    const indexedInsertRowsWritten = await insertTicket("index-candidate", 20002);
+    const now = 12000;
+    const recommendationSql = `
+      SELECT ticket_id, status, priority, due_at, created_at
+      FROM tickets
+      WHERE work_location_id = ?
+        AND status IN ('REVISION', 'QUEUED', 'PENDING')
+      ORDER BY
+        CASE WHEN status = 'REVISION' THEN 0 ELSE 1 END,
+        CASE WHEN priority = 'URGENT' OR (due_at IS NOT NULL AND due_at < ?) THEN 0 ELSE 1 END,
+        created_at,
+        ticket_id
+      LIMIT 20
+    `;
+    const plan = await db.prepare("EXPLAIN QUERY PLAN " + recommendationSql).bind("loc01", now).all();
+    const result = await db.prepare(recommendationSql).bind("loc01", now).all();
+    const planText = plan.results.map((row) => row.detail ?? "").join(" | ");
+    const rowsRead = Number(result.meta?.rows_read ?? NaN);
+    const rowsWritten = Number(result.meta?.rows_written ?? NaN);
+
+    await db.prepare("DROP INDEX ix_experiment_ticket_recommendation").run();
+
+    expect(Number.isFinite(baselineInsertRowsWritten)).toBe(true);
+    expect(Number.isFinite(indexedInsertRowsWritten)).toBe(true);
+    expect(Number.isFinite(rowsRead)).toBe(true);
+    expect(result.results).toHaveLength(20);
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; not hosted Cloudflare D1",
+      experiment: "composite recommendation index",
+      baselineInsertRowsWritten,
+      indexedInsertRowsWritten,
+      recommendationQuery: { rowsRead, rowsWritten, plan: planText },
+      decision: "Candidate index is experimental only; retain only if the query-cost reduction justifies its extra write cost."
+    }));
+  });
+
 });
