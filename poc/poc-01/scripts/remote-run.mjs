@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 
 const baseUrl = process.env.POC_BASE_URL?.replace(/\/$/, "");
 const secret = process.env.POC_SECRET;
@@ -247,11 +248,15 @@ try {
 
   summary.finishedAt = new Date().toISOString();
   summary.overall = "PASS";
+  await mkdir("test-results", { recursive: true });
+  await writeFile("test-results/remote-summary.json", JSON.stringify(summary, null, 2) + "\\n");
   console.log(JSON.stringify(summary, null, 2));
 } catch (error) {
   summary.finishedAt = new Date().toISOString();
   summary.overall = "FAIL";
   summary.failure = error.message;
+  await mkdir("test-results", { recursive: true });
+  await writeFile("test-results/remote-summary.json", JSON.stringify(summary, null, 2) + "\\n");
   console.error(JSON.stringify(summary, null, 2));
   process.exitCode = 1;
 }
