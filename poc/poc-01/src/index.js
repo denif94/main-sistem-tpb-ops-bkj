@@ -32,6 +32,20 @@ export default {
       }
       if (path === "/poc/group/allocate") return json(await allocateGroup(env.DB, body), 201);
       if (path === "/poc/ticket/allocate") return json(await allocateTicket(env.DB, body), 201);
+      if (path === "/poc/ticket/resolve-provisional") {
+        const result = await env.DB.prepare(`
+          UPDATE tickets
+          SET provisional_customer_input = ?, resolved_customer_id = ?, resolved_location_id = ?
+          WHERE ticket_id = ?
+        `).bind(body.provisionalInput, body.customerId, body.locationId, body.ticketId).run();
+        return json({ changes: result.meta?.changes ?? 0 });
+      }
+      if (path === "/poc/inspect/ticket") {
+        const result = await env.DB.prepare(
+          "SELECT ticket_id, ticket_number, provisional_customer_input, resolved_customer_id, resolved_location_id FROM tickets WHERE ticket_id = ?"
+        ).bind(body.ticketId).first();
+        return json(result);
+      }
       if (path === "/poc/device/register") return json(await registerIdentity(env.DB, body), 201);
       if (path === "/poc/device/close") {
         await closeIdentityAndDeactivate(env.DB, body);
