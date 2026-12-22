@@ -77,14 +77,14 @@ The 100,000-Ticket fixture is a query-plan stress dataset, not an approved produ
 Keep the internal whole-system ceilings at 3.5 million Rows Read/day and 70 thousand Rows Written/day, including index maintenance and all modules. Do not run hosted D1 tests until the local full-cycle simulation meets those ceilings with reserve.
 
 
-## 5. Unsorted queue and search row-read experiment — Run #42
+## 5. Unsorted queue and Customer-filter row-read experiment — Run #42
 
 **Workflow:** Run #42 — `51097173500` (success), commit `e27f44d80fc9375a5cf4195d5cab9b6b34a4c1f5`.  
 **Runtime:** Local Workers D1-compatible runtime; not hosted Cloudflare D1.  
 **Fixture:** 100,000 synthetic Tickets, 20 Work Locations, one synthetic Customer.  
 **Suite:** Legacy POC 17/17; DDL suite 9/9.
 
-The experiment removed all automatic ORDER BY clauses and measured the proposed 10-row first page, Customer filtering, and search:
+The experiment removed all automatic ORDER BY clauses and measured the proposed 10-row first page, Customer filtering, and search as a separate diagnostic. The current queue design subsequently removes search entirely:
 
 | Query shape | Returned | Rows Read | Rows Written | Plan |
 |---|---:|---:|---:|---|
@@ -148,3 +148,20 @@ Additional observations:
 For the search field, accept digits only and use exact equality, never `LIKE '%term%'`. Keep Vehicle ID stored as TEXT to preserve formatting/leading zeros. Include the authorized Work Location (or authorized scope predicate) in the lookup. The composite index is a strong candidate for a real Vehicle master / Ticket-to-Vehicle relationship, but must be tested against the final normalized schema and complete write lifecycle before adoption.
 
 **Gate remains HOLD:** the local fixture demonstrates a large read reduction for exact numeric lookup, but it is not a test of a production Vehicle schema, real data distribution, multiple vehicle associations, stable queue pagination, full-text needs, or complete authorization/command cycles. No hosted D1 request was made.
+
+
+## 6. Queue search removal and Customer-only filter retest — Run #48
+
+**Workflow:** Run #48 — `51100066469` (failure), commit `45acb7b493102415e939c89b4763c4bb4bbb050e`.  
+**Failure cause:** the newly added formatted Vehicle ID test attempted to create `vehicle_search_fixture`, which already existed from the preceding numeric Vehicle ID test in the same isolated D1 test database. This was a fixture/table-name collision, not a query assertion failure. The legacy POC suite passed 17/17; the DDL suite had 10 passes and 1 fixture setup failure.
+
+The user then removed the search option from the Ticket queue. The numeric and formatted Vehicle ID queue-search experiments were removed from the active test suite. The replacement test isolates the queue and measures only:
+- default queue: mandatory Work Location + actionable statuses, no sorting, LIMIT 10;
+- optional Customer filter: same Work Location + Customer + actionable statuses, LIMIT 10;
+- Customer filter with a candidate composite index, including query plan and Rows Read.
+
+Fixture: 100,000 Tickets, 20 Customers, 20 Work Locations, five statuses. No search predicate is included.
+
+**Current design:** no search control or search query in the Ticket queue; one optional Customer filter; no status filter; no automatic business sorting; 10 results per page. Backend still restricts to actionable statuses and the user's authorized Work Location.
+
+**Retest status:** pending GitHub Actions execution. No Rows Read result is claimed yet. Candidate Customer index must be evaluated against insert/update write amplification before retention. Stable pagination and full authorization/eligibility remain unproven.
