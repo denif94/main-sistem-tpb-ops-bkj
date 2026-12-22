@@ -578,6 +578,12 @@ CREATE INDEX ix_team_memberships_user_current
 CREATE INDEX ix_location_scopes_user_current
   ON user_location_scopes(user_id, status, valid_until, work_location_id);
 
+-- Competency gate lookup: locally benchmarked against 1,000 unrelated user-skill rows.
+-- Keep only while the measured Rows Read reduction justifies one extra index write
+-- per user_skills insert/update/delete.
+CREATE INDEX ix_user_skills_claim_eligibility
+  ON user_skills(user_id, skill_id, verification_status);
+
 CREATE INDEX ix_ticket_events_ticket_time
   ON ticket_events(ticket_id, occurred_at DESC);
 
