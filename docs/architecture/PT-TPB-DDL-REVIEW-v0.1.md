@@ -17,7 +17,7 @@ Included:
 - Ticket and Batch business-event history.
 - Attachment metadata, registered devices, and idempotency receipts.
 - Partial unique indexes for active claim, execution and Batch membership.
-- A small candidate set of access-path indexes.
+- A small access-path index set, including the measured competency lookup index `ix_user_skills_claim_eligibility`.
 
 Excluded because policy or workload evidence is not ready:
 - Ticket work-packet/checklist/finding/parts schema.
@@ -60,15 +60,22 @@ Event version fields are descriptive, not unique keys: multiple legitimate audit
 
 ## 4. Index policy
 
-The SQL file includes candidate indexes for known query paths, not blanket approval to deploy them. Before acceptance, compare each index against the same representative full-cycle workload with the index absent/present and record:
-- EXPLAIN QUERY PLAN;
-- Rows Read per command and per daily scenario;
-- Rows Written including index maintenance;
-- storage footprint and write latency where measurable.
+The SQL file includes a deliberately small set of access-path indexes. Each non-unique performance index must be justified by EXPLAIN QUERY PLAN, Rows Read reduction, and its incremental Rows Written cost.
 
-A candidate index must be removed if its incremental write cost does not produce a net system-level benefit. Partial unique indexes that enforce business invariants are not optional performance indexes; their write cost is part of the integrity budget and must be included in simulation.
+### Competency lookup index
 
-No queue counters, summary tables, global sequence rows, or global sync-sequence rows are introduced in this draft.
+`ix_user_skills_claim_eligibility(user_id, skill_id, verification_status)` is retained in this review draft after a local synthetic benchmark with 1,000 unrelated user-skill rows:
+
+- Eight claim attempts before index: 5,129 Rows Read; query plan `SCAN us`.
+- Same attempts with index: 45 Rows Read; query plan `SEARCH us USING INDEX`.
+- Measured Rows Read reduction: 99.12%.
+- One user-skill insert increased from 2 to 3 Rows Written in the local D1-compatible runtime.
+
+The index is a measured candidate, not proof of hosted D1 cost. It is included in the draft because the read reduction is substantial and the measured incremental cost is one extra row write per user-skill mutation. Reassess using actual credential-change volume and the complete operational workload before deployment.
+
+No dedicated `ticket_skill_requirements` index is added yet; its lookup path has not demonstrated a net benefit at realistic policy volume.
+
+Partial unique indexes that enforce business invariants are not optional performance indexes; their write cost is part of the integrity budget and must be included in simulation. No queue counters, summary tables, global sequence rows, or global sync-sequence rows are introduced in this draft.
 
 ## 5. Open items carried forward
 
@@ -85,12 +92,18 @@ No queue counters, summary tables, global sequence rows, or global sync-sequence
 
 ## 6. Current validation status
 
-- GitHub Actions run #13 (run ID `51085648215`) successfully executed the DDL script through SQLite schema creation, then stopped at the first fixture insert because the test supplied 11 values to the 10-column `user_location_scopes` table.
-- The fixture was corrected in a later commit. A successful rerun has not yet been observed, so constraint smoke tests are **not yet counted as passing**.
-- The DDL has since been revised for Batch membership end-state, competency evidence attachment ownership, explicit fixture column lists, and nullable server-assigned `due_at`; the current revision still requires a fresh smoke run.
-- An isolated Workers D1-compatible DDL test harness and CI invocation have been prepared; no successful workflow run has been observed yet.
-- No Rows Read/Rows Written full-cycle workload simulation has been completed for this DDL revision.
-- The latest DDL structural audit and query-budget test plan are documented in the linked reports above.
+Latest full local validation: GitHub Actions Run #118 (run ID `51201884761`) — **54 automated tests passed and 4 real-Chromium browser checks passed**.
+
+- Existing POC-01 local Workers D1-compatible suite: 17/17.
+- PT TPB DDL and command-receipt suites: 28/28 (16 DDL tests + 12 receipt/idempotency tests).
+- IndexedDB outbox suite: 9/9, including schema v1-to-v2 migration, bounded keyset paging, conflict reconciliation, and multi-connection duplicate-enqueue behavior.
+- Real Chromium: 4/4 offline storage checks passed.
+- Ten independent Ticket lifecycles were executed concurrently by ten synthetic Technician actors. The local simulation recorded 665 Rows Read and 970 Rows Written across 70 commands and 300 SQL statements.
+- Authorization SQL tests reject expired/future Work Location scopes, expired Team membership, inactive users, wrong roles, wrong Teams, and missing scope.
+- Competency SQL tests reject missing, pending, rejected, expired, insufficient-level, and inactive-skill credentials. Expired and optional competency policies do not block claims.
+- The competency index benchmark reduced Rows Read from 5,129 to 45 (99.12%) in the synthetic fixture, with one extra Rows Written per user-skill insert.
+
+All these measurements are local Workers D1-compatible or real-browser test results. They do **not** establish hosted Cloudflare D1 quota use, production Worker handler correctness, or full-system daily capacity. The latest DDL structural audit and query-budget plan remain the governing design records.
 
 ## 7. Validation gates
 
