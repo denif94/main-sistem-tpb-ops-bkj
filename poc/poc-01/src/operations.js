@@ -161,18 +161,6 @@ export async function allocateTicket(db, { ticketId, groupId }) {
   return result;
 }
 
-export async function allocateGroup(db, { groupId }) {
-  const result = await db.prepare(`
-    INSERT INTO ticket_groups(ticket_group_id, ticket_group_number, lifecycle_state)
-    SELECT ?, 'G-' || printf('%010d', next_value), 'ACTIVE'
-    FROM reference_sequences
-    WHERE sequence_name = 'GROUP'
-    RETURNING ticket_group_id, ticket_group_number
-  `).bind(groupId).first();
-  if (!result) throw new Error("GROUP_REFERENCE_ALLOCATION_FAILED");
-  return result;
-}
-
 export async function cancelGroup(db, { groupId }) {
   return db.batch([
     db.prepare(`
