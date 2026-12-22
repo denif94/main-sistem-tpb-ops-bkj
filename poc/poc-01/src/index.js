@@ -76,7 +76,10 @@ export default {
         const locks = await env.DB.prepare(
           "SELECT pl.ticket_id, pl.actor_id FROM processor_locks pl JOIN tickets t ON t.ticket_id = pl.ticket_id WHERE t.ticket_group_id = ? AND pl.released_at IS NULL"
         ).bind(body.groupId).all();
-        return json({ group, tickets: tickets.results, claims: claims.results, locks: locks.results });
+        const claimTicketCount = await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM group_claim_tickets gct JOIN tickets t ON t.ticket_id = gct.ticket_id WHERE t.ticket_group_id = ? AND gct.released_at IS NULL"
+        ).bind(body.groupId).first();
+        return json({ group, tickets: tickets.results, claims: claims.results, locks: locks.results, claimTicketCount: claimTicketCount.n });
       }
       if (path === "/poc/inspect/sequences") {
         const result = await env.DB.prepare(
@@ -86,7 +89,12 @@ export default {
       }
       return json({ error: "NOT_FOUND" }, 404);
     } catch (error) {
-      return json({ error: error.code || "POC_OPERATION_FAILED", message: error.message }, 409);
+      const message = String(error.message || "");
+      const overloaded = /overload|too many|temporarily unavailable|timeout/i.test(message);
+      return json(
+        { error: error.code || "POC_OPERATION_FAILED", message },
+        overloaded ? 503 : 409
+      );
     }
   }
 };
