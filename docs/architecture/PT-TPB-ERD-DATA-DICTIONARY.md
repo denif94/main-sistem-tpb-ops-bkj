@@ -281,7 +281,7 @@ Attach is permitted only when Batch is OPEN or IN_PROGRESS and Customer, Work Lo
 |---|---|---|
 | `mobilization_event_id` | TEXT | PK |
 | `batch_id` | TEXT | FK → mobilization_batches |
-| `event_type` | TEXT | STARTED / RETURN_STARTED / CLOSED / CANCELLED / PIC_CHANGED / EXCEPTION |
+| `event_type` | TEXT | BATCH_CREATED / STARTED / RETURN_STARTED / CLOSED / CANCELLED / PIC_CHANGED / EXCEPTION |
 | `actor_user_id` | TEXT | FK → users |
 | `occurred_at` | timestamp | Server time |
 | `batch_version` | INTEGER | Version after accepted transition |
