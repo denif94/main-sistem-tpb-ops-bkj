@@ -1,3 +1,4 @@
+// Local protocol model only; not an implemented production Worker handler.
 import { beforeAll, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 
