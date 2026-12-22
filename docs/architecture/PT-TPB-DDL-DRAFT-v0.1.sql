@@ -372,9 +372,10 @@ CREATE TABLE mobilization_ticket_memberships (
   ticket_id         TEXT NOT NULL,
   attached_by       TEXT NOT NULL,
   attached_at       INTEGER NOT NULL,
-  detached_by       TEXT,
-  detached_at       INTEGER,
-  detach_reason_code TEXT,
+  ended_by          TEXT,
+  ended_at          INTEGER,
+  end_type          TEXT CHECK (end_type IN ('DETACHED', 'BATCH_CLOSED', 'BATCH_CANCELLED')),
+  end_reason_code   TEXT,
   version           INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   FOREIGN KEY (batch_id) REFERENCES mobilization_batches(batch_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -382,20 +383,19 @@ CREATE TABLE mobilization_ticket_memberships (
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (attached_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (detached_by) REFERENCES users(user_id)
+  FOREIGN KEY (ended_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   CHECK (
-    (detached_at IS NULL AND detached_by IS NULL AND detach_reason_code IS NULL)
+    (ended_at IS NULL AND ended_by IS NULL AND end_type IS NULL AND end_reason_code IS NULL)
     OR
-    (detached_at IS NOT NULL AND detached_by IS NOT NULL
-      AND detach_reason_code IS NOT NULL
-      AND length(trim(detach_reason_code)) > 0)
+    (ended_at IS NOT NULL AND ended_by IS NOT NULL AND end_type IS NOT NULL
+      AND end_reason_code IS NOT NULL AND length(trim(end_reason_code)) > 0)
   )
 );
 
 CREATE UNIQUE INDEX ux_membership_one_active_per_ticket
   ON mobilization_ticket_memberships(ticket_id)
-  WHERE detached_at IS NULL;
+  WHERE ended_at IS NULL;
 
 CREATE UNIQUE INDEX ux_membership_no_active_duplicate_pair
   ON mobilization_ticket_memberships(batch_id, ticket_id)
@@ -561,7 +561,7 @@ CREATE INDEX ix_ticket_executions_technician_active
   ON ticket_executions(technician_id, ended_at, started_at);
 
 CREATE INDEX ix_memberships_batch_active
-  ON mobilization_ticket_memberships(batch_id, detached_at, attached_at);
+  ON mobilization_ticket_memberships(batch_id, ended_at, attached_at);
 
 CREATE INDEX ix_team_memberships_user_current
   ON team_memberships(user_id, status, valid_until, team_id);
@@ -620,5 +620,8 @@ END;
 --   are specified.
 -- * Competency enforcement rules: catalogue exists, but no requirements are
 --   invented. Runtime enforcement is only for approved configured policies.
--- * Batch cancellation disposition detail: command payload/transaction contract
---   must be specified before adding persistent disposition rows.
+-- -- * Batch cancellation per-Ticket disposition detail: command payload/transaction
+--   contract must be specified before adding persistent disposition rows.
+--   On Batch CLOSED/CANCELLED, the same transaction MUST end every active
+--   membership with end_type BATCH_CLOSED/BATCH_CANCELLED and the closing actor.
+--   This frees the Ticket for a later physical trip without changing Ticket status.
