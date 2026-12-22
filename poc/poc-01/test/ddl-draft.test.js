@@ -1085,6 +1085,82 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     }));
   });
 
+  it("rejects self-claims when role, user status, Team membership, or Work Location scope is invalid", async () => {
+    const now = 5000000;
+    await run(
+      "INSERT INTO teams (team_id, team_code, team_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+      ["team2", "TEAM-2", "Other Team", "ACTIVE", now, now]
+    );
+
+    const cases = [
+      { id: "auth-expired-scope", role: "TECHNICIAN", userStatus: "ACTIVE", team: "team1", teamUntil: null, scope: true, scopeFrom: now - 10, scopeUntil: now },
+      { id: "auth-expired-team", role: "TECHNICIAN", userStatus: "ACTIVE", team: "team1", teamUntil: now, scope: true, scopeFrom: now - 10, scopeUntil: null },
+      { id: "auth-inactive-user", role: "TECHNICIAN", userStatus: "INACTIVE", team: "team1", teamUntil: null, scope: true, scopeFrom: now - 10, scopeUntil: null },
+      { id: "auth-wrong-role", role: "SUPERVISOR", userStatus: "ACTIVE", team: "team1", teamUntil: null, scope: true, scopeFrom: now - 10, scopeUntil: null },
+      { id: "auth-wrong-team", role: "TECHNICIAN", userStatus: "ACTIVE", team: "team2", teamUntil: null, scope: true, scopeFrom: now - 10, scopeUntil: null },
+      { id: "auth-missing-scope", role: "TECHNICIAN", userStatus: "ACTIVE", team: "team1", teamUntil: null, scope: false },
+      { id: "auth-future-scope", role: "TECHNICIAN", userStatus: "ACTIVE", team: "team1", teamUntil: null, scope: true, scopeFrom: now + 10, scopeUntil: null },
+      { id: "auth-valid", role: "TECHNICIAN", userStatus: "ACTIVE", team: "team1", teamUntil: null, scope: true, scopeFrom: now - 10, scopeUntil: null }
+    ];
+
+    const userRows = cases.map(item => db.prepare(
+      "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)"
+    ).bind(item.id, "auth-subject-" + item.id, item.id, item.id, item.role, item.userStatus, now, now));
+    await db.batch(userRows);
+
+    const teamRows = cases.map(item => db.prepare(
+      "INSERT INTO team_memberships (membership_id, team_id, user_id, valid_from, valid_until, status, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)"
+    ).bind("tm-" + item.id, item.team, item.id, now - 10, item.teamUntil, "ACTIVE", "u1", now, now));
+    const scopeRows = cases.filter(item => item.scope).map(item => db.prepare(
+      "INSERT INTO user_location_scopes (scope_id, user_id, work_location_id, valid_from, valid_until, status, granted_by, reason_code, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+    ).bind("scope-" + item.id, item.id, "loc01", item.scopeFrom, item.scopeUntil, "ACTIVE", "u1", "AUTH_MATRIX_TEST", now, now));
+    await db.batch([...teamRows, ...scopeRows]);
+
+    const ticketRows = cases.map((item, i) => db.prepare(
+      "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind("auth-ticket-" + i, null, "c1", "loc01", "type1", "NORMAL", "QUEUED", "Authorization matrix " + item.id, "u1", now, now, null, 1, null, null, null, null));
+    await db.batch(ticketRows);
+
+    const claimSql = `
+      INSERT INTO ticket_claims
+        (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version)
+      SELECT ?, t.ticket_id, 'SELF_CLAIM', ?, ?, NULL, 'ACTIVE', ?, NULL, NULL, 1
+      FROM tickets t
+      WHERE t.ticket_id=? AND t.status IN ('QUEUED','PENDING','REVISION')
+        AND EXISTS (SELECT 1 FROM users u WHERE u.user_id=? AND u.role='TECHNICIAN' AND u.status='ACTIVE')
+        AND EXISTS (SELECT 1 FROM user_location_scopes s
+          WHERE s.user_id=? AND s.work_location_id=t.work_location_id AND s.status='ACTIVE'
+            AND s.valid_from<=? AND (s.valid_until IS NULL OR s.valid_until>?))
+        AND EXISTS (SELECT 1 FROM team_memberships tm
+          WHERE tm.user_id=? AND tm.team_id='team1' AND tm.status='ACTIVE'
+            AND tm.valid_from<=? AND (tm.valid_until IS NULL OR tm.valid_until>?))
+    `;
+    const results = await Promise.all(cases.map((item, i) => db.prepare(claimSql).bind(
+      "auth-claim-" + i, item.id, item.id, now + 1, "auth-ticket-" + i,
+      item.id, item.id, now + 1, now + 1, item.id, now + 1, now + 1
+    ).run()));
+
+    const outcomes = results.map(result => Number(result.meta?.changes ?? 0));
+    expect(outcomes).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
+
+    const claims = await db.prepare(
+      "SELECT ticket_id, COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'auth-ticket-%' GROUP BY ticket_id"
+    ).all();
+    expect(claims.results).toEqual([{ ticket_id: "auth-ticket-7", n: 1 }]);
+    const activeClaims = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'auth-ticket-%' AND state='ACTIVE'"
+    ).first();
+    expect(Number(activeClaims.n)).toBe(1);
+
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible authorization predicate test; not production middleware",
+      cases: cases.map((item, i) => ({ actor: item.id, expected: i === 7 ? "ALLOW" : "DENY", actual: outcomes[i] === 1 ? "ALLOW" : "DENY" })),
+      successfulClaims: Number(activeClaims.n),
+      deniedClaims: outcomes.filter(value => value === 0).length,
+      limitation: "tests SQL role/status/effective-date/team/location predicates only; not session authentication, supervisor dispatch, competency, or full Worker handlers"
+    }));
+  });
+
   it("simulates concurrent claims across 10 actors and preserves per-Ticket independence", async () => {
     const now = 3000000;
     const actors = Array.from({ length: 10 }, (_, i) => "race-u" + String(i + 1).padStart(2, "0"));
