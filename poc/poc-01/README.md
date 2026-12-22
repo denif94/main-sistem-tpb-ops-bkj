@@ -49,8 +49,8 @@ Remote execution is a separate step and must not be enabled until a dedicated te
 5. Set the Worker secret with `npx wrangler secret put POC_SECRET --env test`.
 6. In PowerShell, set `$env:POC_BASE_URL="https://<test-worker>.workers.dev"` and `$env:POC_SECRET="<secret>"`.
 7. Run `npm run test:remote` from this directory.
-8. Record request logs and database snapshots. The script prints a JSON summary; preserve it as the POC evidence.
-6. Confirm the account remains on the free plan and no paid fallback is enabled.
+8. Confirm the account remains on the free plan and no paid fallback is enabled.
+9. Record request logs and database snapshots. The script prints a JSON summary; preserve it as the POC evidence.
 
 The Vitest suite is local; `scripts/remote-run.mjs` exercises the deployed test Worker and hosted D1. Local success is not hosted evidence. The remote script's result must be preserved and reviewed before POC-01 can pass.
 
