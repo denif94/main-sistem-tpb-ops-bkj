@@ -180,7 +180,7 @@ export async function closeIdentityAndDeactivate(db, { deviceId }) {
 }
 
 export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
-  await db.batch([
+  const results = await db.batch([
     db.prepare(`
       INSERT INTO ticket_groups(ticket_group_id, ticket_group_number, lifecycle_state)
       SELECT ?, 'G-' || printf('%010d', next_value), 'ACTIVE'
@@ -189,6 +189,7 @@ export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
         AND EXISTS (
           SELECT 1 FROM reference_sequences WHERE sequence_name = 'TICKET'
         )
+      RETURNING ticket_group_id, ticket_group_number
     `).bind(groupId),
     db.prepare(`
       INSERT INTO tickets(ticket_id, ticket_group_id, ticket_number, status)
@@ -199,6 +200,7 @@ export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
           SELECT 1 FROM ticket_groups
           WHERE ticket_group_id = ?
         )
+      RETURNING ticket_id, ticket_number
     `).bind(ticketId, groupId, groupId),
     // Prevent a committed orphan Group if the first Ticket INSERT affects zero rows.
     db.prepare(`
@@ -207,12 +209,9 @@ export async function createGroupWithFirstTicket(db, { groupId, ticketId }) {
       WHERE NOT EXISTS (SELECT 1 FROM tickets WHERE ticket_id = ?)
     `).bind(ticketId, ticketId)
   ]);
-  const group = await db.prepare(
-    "SELECT ticket_group_id, ticket_group_number FROM ticket_groups WHERE ticket_group_id = ?"
-  ).bind(groupId).first();
-  const ticket = await db.prepare(
-    "SELECT ticket_id, ticket_number FROM tickets WHERE ticket_id = ?"
-  ).bind(ticketId).first();
+  // Reuse INSERT ... RETURNING rows; avoid two extra SELECT round trips.
+  const group = results[0]?.results?.[0] ?? null;
+  const ticket = results[1]?.results?.[0] ?? null;
   if (!group || !ticket) {
     throw new Error("GROUP_AND_FIRST_TICKET_ALLOCATION_FAILED");
   }
