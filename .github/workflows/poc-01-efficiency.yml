@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - poc/poc-01-d1-efficiency-audit
+      - poc/poc-01-bug-hunt-hardening
     paths:
       - "poc/poc-01/**"
       - ".github/workflows/poc-01-efficiency.yml"
