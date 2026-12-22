@@ -85,7 +85,7 @@ For each hot query:
 
 Specific paths still requiring evidence:
 - Ticket queue retrieval without business sorting, including stable keyset pagination and user Work Location scope.
-- Search by exact Ticket identifier/reference and numeric Vehicle ID (digits-only, exact equality, Work Location scoped); broad full-text search is not the default and requires separate evidence.
+- Ticket queue has no search control or search predicate. It has only an optional Customer filter, mandatory authorized Work Location scope, actionable-status restriction, no automatic business sorting, and a 10-row page limit.
 - Competency eligibility by Ticket Type and Technician/Skill.
 - Current Team Membership and Work Location Scope.
 - Active Batch discovery for PIC/team.
@@ -118,11 +118,20 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 - Expanded query tests passed in run #35: DDL 6/6, including a 10,000-Ticket recommendation query.
 - Candidate index experiment passed in run #36: DDL 7/7. The candidate composite index was rejected because it did not reduce Rows Read or remove the temporary sort and increased one measured Ticket insert from 5 to 6 Rows Written.
 - 100,000-Ticket sorted recommendation query in run #37 returned 20 rows but read 9,996 rows and used a temporary B-tree for ordering.
-- Run #42 passed: POC 17/17 and DDL 9/9. With sorting removed, an indexed Work Location + actionable-status query returned 10 rows at 11 Rows Read. Customer + Work Location returned 10 rows at 11 Rows Read. A leading-wildcard summary search returned one row at 5,001 Rows Read; exact Ticket ID lookup returned one row at 1 Rows Read.
-- Run #43 passed: POC 17/17 and DDL 10/10. A separate 100,000-row local Vehicle lookup fixture returned 10 matches at 10 Rows Read using exact digits-only Vehicle ID + Work Location with a composite index, versus 45,001 Rows Read without the index. Vehicle ID is not yet modeled in the DDL; this was a local-only fixture.
+- Run #42 passed: POC 17/17 and DDL 9/9. With sorting removed, an indexed Work Location + actionable-status query returned 10 rows at 11 Rows Read. Customer + Work Location returned 10 rows at 11 Rows Read. Search was separately diagnosed as expensive and has since been removed from the Ticket queue design.
+- The earlier numeric Vehicle ID search fixture was exploratory only and is no longer relevant to the Ticket queue because the search option has been removed. Vehicle ID remains outside the current DDL model.
 - Detailed measurements and interpretation: `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
 - Schema/constraint smoke tests now pass locally. The first-page queue query looks efficient in this fixture, but stable pagination, broad text search, full eligibility predicates, and complete command-cycle Rows Read/Rows Written replay are not yet proven.
 - Failure injection across every command boundary, command receipt replay/payload mismatch, stale version/device revocation, competency eligibility, and all-module daily workload remain untested.
 - Hosted D1: prohibited at this stage.
 
-**Decision: HOLD.** Adopt unsorted first-page retrieval as the leading candidate, not as a production-approved query. Next prove stable indexed keyset pagination, model Vehicle and Ticket-to-Vehicle relationships, then validate exact numeric Vehicle ID search on that normalized schema and add Work Location scope, competency, active claim/execution exclusions, and full command-cycle read/write accounting. Do not prepare a production migration or run hosted D1 yet.
+**Decision: HOLD.** Adopt unsorted first-page retrieval as the leading candidate, not as a production-approved query. Next prove stable indexed keyset pagination and Customer-filter query efficiency with the revised 100,000-row fixture, then add full Work Location authorization, competency, active claim/execution exclusions, and full command-cycle read/write accounting. Do not prepare a production migration or run hosted D1 yet.
+
+
+### Queue UI revision (Dec 22, 2026)
+- Search has been removed from the Ticket queue; no Vehicle ID or free-text search query is executed from this screen.
+- The only optional queue filter is Customer.
+- No automatic business sorting and no status filter in the UI.
+- Backend continues to enforce actionable Ticket statuses and authorized Work Location.
+- Page size is 10.
+- Customer-only filter retest is pending; see `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
