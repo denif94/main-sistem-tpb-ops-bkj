@@ -46,6 +46,48 @@ function packet(commandId, ticketId, evidenceId, createdAt = 1) {
   };
 }
 
+
+function createLegacyV1Database(name) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const commands = db.createObjectStore("commands", { keyPath: "commandId" });
+      commands.createIndex("bySyncState", "syncState", { unique: false });
+      commands.createIndex("byTicketId", "ticketId", { unique: false });
+      const evidence = db.createObjectStore("evidence", { keyPath: "localId" });
+      evidence.createIndex("byCommandId", "commandId", { unique: false });
+      evidence.createIndex("byUploadState", "uploadState", { unique: false });
+      commands.add({
+        commandId: "legacy-command",
+        ticketId: "legacy-ticket",
+        commandType: "SUBMIT_WORK",
+        expectedVersion: 1,
+        payloadSha256: "a".repeat(64),
+        payload: { result: "queued before upgrade" },
+        evidenceIds: ["legacy-photo"],
+        createdAt: 5,
+        syncState: "READY",
+        conflictResponse: null
+      });
+      evidence.add({
+        localId: "legacy-photo",
+        ticketId: "legacy-ticket",
+        commandId: "legacy-command",
+        sha256: "b".repeat(64),
+        blob: new Blob(["legacy-evidence"]),
+        uploadState: "LOCAL_ONLY",
+        commandAcked: false
+      });
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
 beforeEach(async () => {
   dbName = `pttpb-offline-test-${++serial}`;
   db = await openOfflineStore(dbName);
@@ -57,6 +99,25 @@ afterEach(async () => {
 });
 
 describe("PT TPB browser-local IndexedDB outbox prototype", () => {
+  it("migrates a version-1 offline database to version 2 without losing queued commands or evidence", async () => {
+    closeOfflineStore(db);
+    await deleteDatabase(dbName);
+    await createLegacyV1Database(dbName);
+
+    db = await openOfflineStore(dbName);
+    expect(db.version).toBe(2);
+
+    const command = await getCommand(db, "legacy-command");
+    const evidence = await getEvidence(db, "legacy-photo");
+    expect(command.syncState).toBe("READY");
+    expect(command.payload.result).toBe("queued before upgrade");
+    expect(await evidence.blob.text()).toBe("legacy-evidence");
+
+    const page = await listReadyCommands(db, { limit: 10 });
+    expect(page.items.map(item => item.commandId)).toEqual(["legacy-command"]);
+    expect(page.hasMore).toBe(false);
+  });
+
   it("persists command payload and evidence bytes after closing and reopening the database", async () => {
     await enqueueCommand(db, packet("cmd-persist", "ticket-persist", "photo-persist", 10));
     closeOfflineStore(db);
