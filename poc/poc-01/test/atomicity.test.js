@@ -412,4 +412,55 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     expect(ticket.status).toBe("QUEUED");
   });
 
+
+
+  it("I: rejects null, missing, and whitespace-only device identities", async () => {
+    const base = {
+      identityId: id("identity"),
+      deviceId: id("device"),
+      category: "GPS",
+      identityType: "IMEI"
+    };
+    await expect(registerIdentity(db, { ...base, value: null }))
+      .rejects.toThrow("IDENTITY_VALUE_REQUIRED");
+    await expect(registerIdentity(db, { ...base, value: undefined }))
+      .rejects.toThrow("IDENTITY_VALUE_REQUIRED");
+    await expect(registerIdentity(db, { ...base, value: "   " }))
+      .rejects.toThrow("IDENTITY_VALUE_REQUIRED");
+    expect(await count("SELECT COUNT(*) AS n FROM devices")).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM device_identity_registry")).toBe(0);
+  });
+
+  it("J: rolls back Group creation if the first Ticket insert affects zero rows", async () => {
+    const groupId = id("group");
+    const ticketId = id("ticket");
+    const before = await db.prepare(
+      "SELECT next_value FROM reference_sequences WHERE sequence_name = 'GROUP'"
+    ).first();
+
+    await db.exec(`
+      CREATE TRIGGER force_first_ticket_insert_miss
+      AFTER INSERT ON ticket_groups
+      BEGIN
+        DELETE FROM reference_sequences WHERE sequence_name = 'TICKET';
+      END;
+    `);
+
+    await expect(createGroupWithFirstTicket(db, { groupId, ticketId }))
+      .rejects.toBeTruthy();
+
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM ticket_groups WHERE ticket_group_id = ?",
+      groupId
+    )).toBe(0);
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM tickets WHERE ticket_id = ?",
+      ticketId
+    )).toBe(0);
+    const after = await db.prepare(
+      "SELECT next_value FROM reference_sequences WHERE sequence_name = 'GROUP'"
+    ).first();
+    expect(after.next_value).toBe(before.next_value);
+  });
+
 });
