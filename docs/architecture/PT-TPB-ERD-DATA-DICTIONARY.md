@@ -271,7 +271,7 @@ Partial unique constraint/indexes enforce:
 - at most one active membership per Ticket;
 - no duplicate active membership for the same Ticket/Batch pair.
 
-Attach is permitted only when Batch is OPEN or IN_PROGRESS and Customer, Work Location, team, scope, competency, and trip compatibility checks pass. Detach after execution starts is prohibited by default. Membership history is retained; closing a Batch does not change Ticket status.
+Attach is permitted only when Batch is OPEN or IN_PROGRESS and Customer, Work Location, team, scope, competency, and trip compatibility checks pass. Detach after execution starts is prohibited by default. When a Batch is CLOSED or CANCELLED, its transaction must end all remaining active memberships using end_type BATCH_CLOSED or BATCH_CANCELLED and record the closing actor/time. This releases the Ticket for a later physical trip; it does not change Ticket status. Membership history is retained.
 
 #### `mobilization_events`
 
