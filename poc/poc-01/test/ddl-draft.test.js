@@ -205,4 +205,61 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       fixtureWriteRowsIncludingIndexes: fixtureMetrics.totalRowsWritten
     }));
   });
+
+  it("benchmarks recommendation ordering at 10,000 Tickets without speculative indexes", async () => {
+    const ticketSql = "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+    let insertedRowsWritten = 0;
+    for (let start = 1001; start <= 10000; start += 50) {
+      const batch = [];
+      for (let i = start; i < Math.min(start + 50, 10001); i++) {
+        const n = String(i).padStart(5, "0");
+        const location = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
+        const status = i % 17 === 0 ? "REVISION" : i % 11 === 0 ? "PENDING" : "QUEUED";
+        const priority = i % 29 === 0 ? "URGENT" : i % 13 === 0 ? "HIGH" : "NORMAL";
+        const dueAt = i % 10 === 0 ? 1500 + i : null;
+        batch.push(db.prepare(ticketSql).bind(
+          "t" + n, null, "c1", location, "type1", priority, status,
+          "Scale ticket " + n, "u1", 1000 + i, 1000 + i, dueAt, 1,
+          status === "PENDING" ? "WAITING_PART" : null,
+          status === "REVISION" ? "NEED_MORE_EVIDENCE" : null,
+          null, null
+        ));
+      }
+      const results = await db.batch(batch);
+      insertedRowsWritten += results.reduce((sum, result) => sum + Number(result.meta?.rows_written ?? 0), 0);
+    }
+
+    const now = 12000;
+    const recommendationSql = `
+      SELECT ticket_id, status, priority, due_at, created_at
+      FROM tickets
+      WHERE work_location_id = ?
+        AND status IN ('REVISION', 'QUEUED', 'PENDING')
+      ORDER BY
+        CASE WHEN status = 'REVISION' THEN 0 ELSE 1 END,
+        CASE WHEN priority = 'URGENT' OR (due_at IS NOT NULL AND due_at < ?) THEN 0 ELSE 1 END,
+        created_at,
+        ticket_id
+      LIMIT 20
+    `;
+    const plan = await db.prepare("EXPLAIN QUERY PLAN " + recommendationSql).bind("loc01", now).all();
+    const result = await db.prepare(recommendationSql).bind("loc01", now).all();
+    const planText = plan.results.map((row) => row.detail ?? "").join(" | ");
+    const rowsRead = Number(result.meta?.rows_read ?? NaN);
+    const rowsWritten = Number(result.meta?.rows_written ?? NaN);
+
+    expect(result.results).toHaveLength(20);
+    expect(result.results.every((row) => row.status === "REVISION")).toBe(true);
+    expect(planText).toContain("ix_tickets_queue_location_status_created");
+    expect(Number.isFinite(rowsRead)).toBe(true);
+    expect(Number.isFinite(rowsWritten)).toBe(true);
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; not hosted Cloudflare D1",
+      fixture: { tickets: 10000, workLocations: 20 },
+      recommendationQuery: { rowsRead, rowsWritten, plan: planText },
+      additionalFixtureRowsWrittenIncludingIndexes: insertedRowsWritten,
+      note: "Candidate ordering benchmark only; authorization, skill eligibility, active-claim filtering, and command writes are not yet included."
+    }));
+  });
+
 });
