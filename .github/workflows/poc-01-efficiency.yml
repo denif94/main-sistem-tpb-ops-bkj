@@ -1,0 +1,46 @@
+name: POC-01 D1 Efficiency Local Tests
+
+on:
+  push:
+    branches:
+      - poc/poc-01-d1-efficiency-audit
+    paths:
+      - "poc/poc-01/**"
+      - ".github/workflows/poc-01-efficiency.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-d1-efficiency-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: poc/poc-01
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+          cache: npm
+          cache-dependency-path: poc/poc-01/package.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Run local D1 compatibility tests
+        run: npm test
+
+      - name: Upload local test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poc-01-efficiency-local-evidence
+          path: poc/poc-01/test-results/**
+          if-no-files-found: warn
+          retention-days: 30
