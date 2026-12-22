@@ -657,6 +657,7 @@ No hosted D1 test until local simulation passes all correctness gates and the mo
 - The PIC coordinates the trip and batch membership; PIC status alone does not make that person the executor of every Ticket.
 - Team members may join the same batch only if they are active members of its assigned team, have valid location scope and required competency/authorization, and are added/authorized by the PIC or Supervisor.
 - A Technician cannot execute another Technician's claimed Ticket merely because both belong to the same batch. Reassignment must be explicit, atomic, and audited.
+- **Competency gate for configured requirements:** every active required skill requirement effective at server time must be satisfied by the actor's current `VERIFIED` user-skill record at or above the configured minimum level, within its validity window, and linked to an `ACTIVE` skill master. A required requirement pointing to an inactive skill fails closed and blocks the claim until the policy/master data is corrected. Optional requirements do not block. No competency requirement is invented for a Ticket Type with no approved configuration.
 
 ## 3. Recommendation and multi-ticket claim
 
