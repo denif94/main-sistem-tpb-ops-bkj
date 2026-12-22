@@ -423,7 +423,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
          AND status IN ('REVISION', 'QUEUED', 'PENDING')
          AND summary LIKE '%' || ? || '%'
        LIMIT 10`,
-      ["loc01", "099990"]
+      ["loc01", "099981"]
     );
 
     const primaryKeySearch = await measure(
@@ -431,7 +431,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       `SELECT ticket_id, status, customer_id, created_at
        FROM tickets
        WHERE ticket_id = ?`,
-      ["t099990"]
+      ["t099981"]
     );
 
     expect(unsortedQueue.returned).toBe(10);
