@@ -1,6 +1,6 @@
 # POC-01 — Cloudflare D1 Atomicity & Concurrency
 
-**Status: Harness prepared; not yet executed. No PASS claim is made.**
+**Status: Local D1-compatible tests passed; hosted Cloudflare D1 remains pending isolated account setup and remote execution.**
 
 This isolated experiment tests Cloudflare D1 transaction and concurrency behavior for the PT TPB operational system. It uses synthetic records only.
 
@@ -40,28 +40,41 @@ The tests run against a local D1-compatible runtime through Cloudflare's Workers
 
 ## Remote hosted-D1 execution
 
-Remote execution is a separate step and must not be enabled until a dedicated test database exists.
+Remote testing is intentionally separated from local CI. The hosted test Worker must bind only to a newly created, dedicated POC-01 D1 database. Never bind it to KKH or production data.
 
-1. Create a new D1 database specifically for POC-01. Do not reuse the KKH or production database.
-2. Copy `wrangler.jsonc` to `wrangler.local.jsonc` using `Copy-Item wrangler.jsonc wrangler.local.jsonc`, then replace the test environment database ID in that local copy only. The local file is ignored by Git; do not commit the real ID.
-3. Apply the migration to that test database only.
-4. Deploy the POC Worker to the test environment only.
-5. Set the Worker secret with `npx wrangler secret put POC_SECRET --env test --config wrangler.local.jsonc`.
-6. In PowerShell, set `$env:POC_BASE_URL="https://<test-worker>.workers.dev"` and `$env:POC_SECRET="<secret>"`.
-7. Run `npm run test:remote` from this directory.
-8. Confirm the account remains on the free plan and no paid fallback is enabled.
-9. Record request logs and database snapshots. The script prints a JSON summary; preserve it as the POC evidence.
+### One-time owner setup
 
-The Vitest suite is local; `scripts/remote-run.mjs` exercises the deployed test Worker and hosted D1. Local success is not hosted evidence. The remote script's result must be preserved and reviewed before POC-01 can pass.
+The Cloudflare account owner must complete the initial infrastructure authorization because this session has no direct Cloudflare account connection:
 
-## Expected commands after creating the isolated D1 database
+1. In Cloudflare, create a new D1 database named `pttpb-poc01-test`. Do not reuse an existing database.
+2. Deploy this POC Worker to the test environment using the test-only Wrangler configuration. Replace the placeholder database ID locally; never commit the real ID. Apply only the POC migration to the newly created test database.
+3. Set the Worker secret `POC_SECRET` to a long random value. Do not send it in chat or commit it.
+4. Confirm the deployed Worker is dedicated to POC-01 and uses only the test D1 database.
+5. In GitHub repository Settings → Secrets and variables → Actions → New repository secret, add:
+   - `POC_BASE_URL`: the exact HTTPS `workers.dev` URL of the dedicated POC Worker.
+   - `POC_SECRET`: the same secret configured on that Worker.
+6. Do not add Cloudflare tokens to this test workflow. The remote test workflow only calls the already deployed Worker; it does not provision or deploy Cloudflare resources.
 
-```powershell
-npx wrangler d1 migrations apply pttpb-poc01-test --remote --env test --config wrangler.local.jsonc
-npx wrangler deploy --env test --config wrangler.local.jsonc
-```
+### Run the hosted test
 
-Verify the selected database name and ID in the Wrangler output before confirming any remote operation. Stop if it identifies any database other than the dedicated POC database.
+After the one-time setup, the remote suite is run from GitHub Actions:
+
+1. Open Actions → **POC-01 Hosted Cloudflare D1 Test**.
+2. Select branch `poc/poc-01-d1-atomicity`.
+3. Enable the confirmation input stating the target is the dedicated POC-01 test Worker and D1 database.
+4. Run the workflow.
+
+The workflow validates that both repository secrets exist and that the base URL is HTTPS on `workers.dev`. It then runs `npm run test:remote` and uploads `test-results/remote-summary.json` as evidence. The workflow cannot start unless the explicit confirmation input is enabled.
+
+### Safety and limits
+
+- Never point `POC_BASE_URL` to a production Worker.
+- Never use the KKH database or real PT TPB records.
+- Keep the test database disposable and isolated.
+- Confirm the Cloudflare account remains on the Free plan; no paid fallback or automatic upgrade is allowed.
+- The test creates synthetic records and currently does not clean them up automatically. Use a dedicated database that can be reset after evidence has been reviewed.
+- The remote runner uses the Worker secret for every POST request. Do not expose the secret in logs, issue comments, or source files.
+- If the owner has not completed the one-time Cloudflare setup and GitHub secret entry, hosted execution remains blocked. No user-run test commands are required after setup.
 
 ## Important D1 design constraints being tested
 
