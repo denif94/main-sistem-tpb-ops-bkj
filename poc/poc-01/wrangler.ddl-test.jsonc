@@ -9,5 +9,11 @@
       "database_name": "pttpb-ddl-draft-local",
       "database_id": "00000000-0000-0000-0000-000000000000"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ATTACHMENTS_BUCKET",
+      "bucket_name": "pttpb-attachments-local"
+    }
   ]
 }
