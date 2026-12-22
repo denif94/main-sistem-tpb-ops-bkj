@@ -209,6 +209,56 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     )).toBe(0);
   });
 
+
+  it("B2: refuses Start Work after the Group claim has been released", async () => {
+    const { groupId, ticketIds } = await seedGroup(1);
+    const claimId = id("claim");
+    await claimGroup(db, { groupId, claimId, actorId: "batch-claimer" });
+    await db.prepare(
+      "UPDATE group_claims SET released_at = CURRENT_TIMESTAMP WHERE claim_id = ?"
+    ).bind(claimId).run();
+
+    await expect(startWork(db, {
+      ticketId: ticketIds[0], lockId: id("lock"), actorId: "processor"
+    })).rejects.toMatchObject({ code: "CONFLICT" });
+
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM processor_locks WHERE ticket_id = ? AND released_at IS NULL",
+      ticketIds[0]
+    )).toBe(0);
+    const ticket = await db.prepare(
+      "SELECT status FROM tickets WHERE ticket_id = ?"
+    ).bind(ticketIds[0]).first();
+    expect(ticket.status).toBe("QUEUED");
+  });
+
+  it("C2: closes every active identity when a device becomes Nonactive", async () => {
+    const deviceId = id("device");
+    const identities = ["IMEI", "SN", "GSM"].map(identityType => ({
+      identityId: id("identity"), identityType
+    }));
+    for (const item of identities) {
+      await db.prepare(
+        "INSERT INTO device_identity_registry(identity_id, device_id, identity_type, normalized_identity_value) VALUES (?, ?, ?, ?)"
+      ).bind(item.identityId, deviceId, item.identityType, item.identityType + "-MULTI-" + deviceId).run();
+    }
+    await db.prepare(
+      "INSERT INTO devices(device_id, device_category, status) VALUES (?, 'GPS', 'ACTIVE')"
+    ).bind(deviceId).run();
+
+    await closeIdentityAndDeactivate(db, { deviceId });
+
+    const device = await db.prepare(
+      "SELECT status FROM devices WHERE device_id = ?"
+    ).bind(deviceId).first();
+    const activeIdentities = await count(
+      "SELECT COUNT(*) AS n FROM device_identity_registry WHERE device_id = ? AND valid_to IS NULL",
+      deviceId
+    );
+    expect(device.status).toBe("NONACTIVE");
+    expect(activeIdentities).toBe(0);
+  });
+
   it("E: Group cancellation is atomic and preserves Closed Tickets", async () => {
     const { groupId, ticketIds } = await seedGroup(3);
     await db.prepare("UPDATE tickets SET status = 'CLOSED' WHERE ticket_id = ?")
