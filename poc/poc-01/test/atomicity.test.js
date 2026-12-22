@@ -371,7 +371,10 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       AFTER INSERT ON group_claims
       BEGIN
         UPDATE tickets SET status = 'IN_PROGRESS'
-        WHERE ticket_group_id = NEW.ticket_group_id;
+        WHERE ticket_id = (
+          SELECT MIN(ticket_id) FROM tickets
+          WHERE ticket_group_id = NEW.ticket_group_id
+        );
       END;
     `);
 
@@ -387,6 +390,10 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       "SELECT COUNT(*) AS n FROM group_claim_tickets WHERE ticket_id IN (?, ?)",
       ...ticketIds
     )).toBe(0);
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM tickets WHERE ticket_group_id = ? AND status = 'QUEUED'",
+      groupId
+    )).toBe(2);
   });
 
   it("H: rolls back a Processor Lock if the Ticket cannot transition to IN_PROGRESS", async () => {
