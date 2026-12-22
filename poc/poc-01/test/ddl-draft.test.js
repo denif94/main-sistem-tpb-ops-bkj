@@ -371,8 +371,36 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
   });
 
 
-  it("compares unsorted queue, Customer filter, and free-text search at 100,000 Tickets", async () => {
-    const measure = async (label, sql, values = []) => {
+  it("benchmarks the unsorted Ticket queue with optional Customer filter at 100,000 rows", async () => {
+    await db.prepare(`
+      CREATE TABLE queue_customer_fixture (
+        ticket_id TEXT PRIMARY KEY,
+        customer_id TEXT NOT NULL,
+        work_location_id TEXT NOT NULL,
+        status TEXT NOT NULL
+      )
+    `).run();
+
+    await db.prepare(`
+      CREATE INDEX ix_queue_fixture_location_status
+      ON queue_customer_fixture(work_location_id, status, ticket_id)
+    `).run();
+
+    const insert = db.prepare(
+      "INSERT INTO queue_customer_fixture(ticket_id, customer_id, work_location_id, status) VALUES (?, ?, ?, ?)"
+    );
+    for (let start = 1; start <= 100000; start += 100) {
+      const batch = [];
+      for (let i = start; i < start + 100; i++) {
+        const customer = "c" + String(((i - 1) % 20) + 1).padStart(2, "0");
+        const location = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
+        const status = ["QUEUED", "PENDING", "REVISION", "CLOSED", "CANCELLED"][(i - 1) % 5];
+        batch.push(insert.bind("q" + String(i).padStart(6, "0"), customer, location, status));
+      }
+      await db.batch(batch);
+    }
+
+    const measure = async (label, sql, values) => {
       const plan = await db.prepare("EXPLAIN QUERY PLAN " + sql).bind(...values).all();
       const result = await db.prepare(sql).bind(...values).all();
       return {
@@ -384,233 +412,59 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       };
     };
 
-    const unsortedQueue = await measure(
-      "unsorted_queue_10",
-      `SELECT ticket_id, status, customer_id, created_at
-       FROM tickets
+    const defaultQueue = await measure(
+      "default_queue_10",
+      `SELECT ticket_id, customer_id, status
+       FROM queue_customer_fixture
        WHERE work_location_id = ?
          AND status IN ('REVISION', 'QUEUED', 'PENDING')
        LIMIT 10`,
       ["loc01"]
     );
 
-    const customerQueue = await measure(
-      "customer_filter_unsorted_queue_10",
-      `SELECT ticket_id, status, customer_id, created_at
-       FROM tickets
-       WHERE customer_id = ?
-         AND status IN ('REVISION', 'QUEUED', 'PENDING')
-       LIMIT 10`,
-      ["c1"]
-    );
-
-    const customerAndLocationQueue = await measure(
-      "customer_and_location_unsorted_queue_10",
-      `SELECT ticket_id, status, customer_id, created_at
-       FROM tickets
-       WHERE customer_id = ?
-         AND work_location_id = ?
-         AND status IN ('REVISION', 'QUEUED', 'PENDING')
-       LIMIT 10`,
-      ["c1", "loc01"]
-    );
-
-    const freeTextSearch = await measure(
-      "summary_contains_search",
-      `SELECT ticket_id, status, customer_id, created_at
-       FROM tickets
+    const customerFilter = await measure(
+      "customer_filter_queue_10",
+      `SELECT ticket_id, customer_id, status
+       FROM queue_customer_fixture
        WHERE work_location_id = ?
+         AND customer_id = ?
          AND status IN ('REVISION', 'QUEUED', 'PENDING')
-         AND summary LIKE '%' || ? || '%'
        LIMIT 10`,
-      ["loc01", "099981"]
+      ["loc01", "c01"]
     );
 
-    const primaryKeySearch = await measure(
-      "ticket_id_exact_search",
-      `SELECT ticket_id, status, customer_id, created_at
-       FROM tickets
-       WHERE ticket_id = ?`,
-      ["t099981"]
+    await db.prepare(`
+      CREATE INDEX ix_queue_fixture_location_customer_status
+      ON queue_customer_fixture(work_location_id, customer_id, status, ticket_id)
+    `).run();
+
+    const customerFilterIndexed = await measure(
+      "customer_filter_queue_10_with_index",
+      `SELECT ticket_id, customer_id, status
+       FROM queue_customer_fixture
+       WHERE work_location_id = ?
+         AND customer_id = ?
+         AND status IN ('REVISION', 'QUEUED', 'PENDING')
+       LIMIT 10`,
+      ["loc01", "c01"]
     );
 
-    expect(unsortedQueue.returned).toBe(10);
-    expect(customerQueue.returned).toBe(10);
-    expect(customerAndLocationQueue.returned).toBe(10);
-    expect(freeTextSearch.returned).toBe(1);
-    expect(primaryKeySearch.returned).toBe(1);
-    for (const item of [unsortedQueue, customerQueue, customerAndLocationQueue, freeTextSearch, primaryKeySearch]) {
+    expect(defaultQueue.returned).toBe(10);
+    expect(customerFilter.returned).toBe(10);
+    expect(customerFilterIndexed.returned).toBe(10);
+    for (const item of [defaultQueue, customerFilter, customerFilterIndexed]) {
       expect(Number.isFinite(item.rowsRead)).toBe(true);
       expect(Number.isFinite(item.rowsWritten)).toBe(true);
     }
+    expect(customerFilterIndexed.rowsRead).toBeLessThanOrEqual(customerFilter.rowsRead);
 
     console.log(JSON.stringify({
-      simulation: "local Workers D1-compatible runtime; not hosted Cloudflare D1",
-      fixture: { tickets: 100000, workLocations: 20, customers: 1 },
-      comparisons: [unsortedQueue, customerQueue, customerAndLocationQueue, freeTextSearch, primaryKeySearch],
-      note: "Unsorted LIMIT tests first-page scan cost only. It does not establish stable pagination. Free-text contains search is intentionally measured separately because leading-wildcard LIKE cannot use an ordinary B-tree prefix lookup."
-    }));
-  });
-
-
-  it("benchmarks numeric Vehicle ID exact search with and without a scoped index at 100,000 rows", async () => {
-    await db.prepare(`
-      CREATE TABLE vehicle_search_fixture (
-        ticket_id TEXT PRIMARY KEY,
-        work_location_id TEXT NOT NULL,
-        vehicle_id TEXT NOT NULL
-          CHECK (length(vehicle_id) > 0 AND vehicle_id NOT GLOB '*[^0-9]*')
-      )
-    `).run();
-
-    const insert = db.prepare(
-      "INSERT INTO vehicle_search_fixture(ticket_id, work_location_id, vehicle_id) VALUES (?, ?, ?)"
-    );
-    for (let start = 1; start <= 100000; start += 500) {
-      const batch = [];
-      for (let i = start; i < Math.min(start + 500, 100001); i++) {
-        const n = String(i).padStart(6, "0");
-        const location = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
-        // Same numeric ID may exist at different Work Locations; scope is part of lookup.
-        const vehicleId = String(((i - 1) % 5000) + 1).padStart(5, "0");
-        batch.push(insert.bind("vt" + n, location, vehicleId));
-      }
-      await db.batch(batch);
-    }
-
-    const query = `
-      SELECT ticket_id, work_location_id, vehicle_id
-      FROM vehicle_search_fixture
-      WHERE work_location_id = ? AND vehicle_id = ?
-      LIMIT 10
-    `;
-    const planBefore = await db.prepare("EXPLAIN QUERY PLAN " + query).bind("loc01", "00001").all();
-    const before = await db.prepare(query).bind("loc01", "00001").all();
-
-    await db.prepare(`
-      CREATE INDEX ix_vehicle_search_location_id
-      ON vehicle_search_fixture(work_location_id, vehicle_id)
-    `).run();
-
-    const planAfter = await db.prepare("EXPLAIN QUERY PLAN " + query).bind("loc01", "00001").all();
-    const after = await db.prepare(query).bind("loc01", "00001").all();
-
-    const baselineInsert = await db.prepare(
-      "INSERT INTO vehicle_search_fixture(ticket_id, work_location_id, vehicle_id) VALUES (?, ?, ?)"
-    ).bind("vt-write-base", "loc01", "90001").run();
-    const indexedInsert = await db.prepare(
-      "INSERT INTO vehicle_search_fixture(ticket_id, work_location_id, vehicle_id) VALUES (?, ?, ?)"
-    ).bind("vt-write-indexed", "loc01", "90002").run();
-
-    const invalidInput = await db.prepare(
-      "SELECT COUNT(*) AS n FROM vehicle_search_fixture WHERE vehicle_id = ?"
-    ).bind("12A34").all();
-
-    const result = {
-      simulation: "local Workers D1-compatible runtime; not hosted Cloudflare D1",
-      fixture: { rows: 100000, workLocations: 20, distinctVehicleIds: 5000 },
-      search: { predicate: "work_location_id = ? AND vehicle_id = ?", input: "00001" },
-      withoutIndex: {
-        returned: before.results.length,
-        rowsRead: Number(before.meta?.rows_read ?? NaN),
-        rowsWritten: Number(before.meta?.rows_written ?? NaN),
-        plan: planBefore.results.map((row) => row.detail ?? "").join(" | ")
-      },
-      withIndex: {
-        returned: after.results.length,
-        rowsRead: Number(after.meta?.rows_read ?? NaN),
-        rowsWritten: Number(after.meta?.rows_written ?? NaN),
-        plan: planAfter.results.map((row) => row.detail ?? "").join(" | ")
-      },
-      writeAmplification: {
-        baselineInsertRowsWritten: Number(baselineInsert.meta?.rows_written ?? NaN),
-        indexedInsertRowsWritten: Number(indexedInsert.meta?.rows_written ?? NaN)
-      },
-      invalidNumericInputMatches: Number(invalidInput.results[0]?.n ?? NaN),
-      leadingZeroPreserved: after.results.every((row) => row.vehicle_id === "00001")
-    };
-
-    expect(after.results.length).toBeGreaterThan(0);
-    expect(Number.isFinite(result.withoutIndex.rowsRead)).toBe(true);
-    expect(Number.isFinite(result.withIndex.rowsRead)).toBe(true);
-    expect(result.withIndex.rowsRead).toBeLessThan(result.withoutIndex.rowsRead);
-    expect(result.invalidNumericInputMatches).toBe(0);
-    expect(result.leadingZeroPreserved).toBe(true);
-    expect(result.withIndex.plan).toContain("ix_vehicle_search_location_id");
-
-    console.log(JSON.stringify(result));
-  });
-
-
-  it("benchmarks exact formatted Vehicle ID search with optional Customer filter at 100,000 rows", async () => {
-    await db.prepare(`
-      CREATE TABLE vehicle_search_fixture (
-        ticket_id TEXT PRIMARY KEY,
-        customer_id TEXT NOT NULL,
-        work_location_id TEXT NOT NULL,
-        vehicle_id TEXT NOT NULL
-          CHECK (length(vehicle_id) = 9 AND substr(vehicle_id, 5, 1) = '-')
-      )
-    `).run();
-
-    const insertSql = "INSERT INTO vehicle_search_fixture (ticket_id, customer_id, work_location_id, vehicle_id) VALUES (?,?,?,?)";
-    const customers = Array.from({ length: 20 }, (_, i) => "cust" + String(i + 1).padStart(2, "0"));
-    let insertedRowsWritten = 0;
-    for (let start = 1; start <= 100000; start += 100) {
-      const batch = [];
-      for (let i = start; i < start + 100; i++) {
-        const vehicleNo = Math.floor((i - 1) / 20) + 1;
-        const vehicleId = "VHCL-" + String(vehicleNo).padStart(4, "0");
-        const customerId = customers[(i - 1) % customers.length];
-        const locationId = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
-        batch.push(db.prepare(insertSql).bind("vs" + String(i).padStart(6, "0"), customerId, locationId, vehicleId));
-      }
-      const results = await db.batch(batch);
-      insertedRowsWritten += results.reduce((sum, result) => sum + Number(result.meta?.rows_written ?? 0), 0);
-    }
-
-    const targetVehicle = "VHCL-0123";
-    const exactUnindexed = await db.prepare(
-      "SELECT ticket_id, customer_id, work_location_id, vehicle_id FROM vehicle_search_fixture WHERE vehicle_id = ? LIMIT 10"
-    ).bind(targetVehicle).all();
-    const unindexedRead = Number(exactUnindexed.meta?.rows_read ?? NaN);
-
-    await db.prepare("CREATE INDEX ix_vehicle_search_id ON vehicle_search_fixture(vehicle_id)").run();
-    const exactIndexed = await db.prepare(
-      "SELECT ticket_id, customer_id, work_location_id, vehicle_id FROM vehicle_search_fixture WHERE vehicle_id = ? LIMIT 10"
-    ).bind(targetVehicle).all();
-    const indexedRead = Number(exactIndexed.meta?.rows_read ?? NaN);
-
-    await db.prepare("CREATE INDEX ix_vehicle_search_customer_id ON vehicle_search_fixture(customer_id, vehicle_id)").run();
-    const customerFiltered = await db.prepare(
-      "SELECT ticket_id, customer_id, work_location_id, vehicle_id FROM vehicle_search_fixture WHERE customer_id = ? AND vehicle_id = ? LIMIT 10"
-    ).bind("cust04", targetVehicle).all();
-    const customerRead = Number(customerFiltered.meta?.rows_read ?? NaN);
-
-    const invalidFormat = "VHCL1234";
-    const invalidInputRejected = !/^[A-Z0-9]{4}-[0-9]{4}$/.test(invalidFormat);
-    const validInputAccepted = /^[A-Z0-9]{4}-[0-9]{4}$/.test(targetVehicle);
-
-    expect(exactIndexed.results.length).toBeLessThanOrEqual(10);
-    expect(exactIndexed.results.every((row) => row.vehicle_id === targetVehicle)).toBe(true);
-    expect(customerFiltered.results.every((row) => row.customer_id === "cust04")).toBe(true);
-    expect(validInputAccepted).toBe(true);
-    expect(invalidInputRejected).toBe(true);
-    expect([unindexedRead, indexedRead, customerRead].every(Number.isFinite)).toBe(true);
-
-    console.log(JSON.stringify({
-      simulation: "local Workers D1-compatible runtime; isolated synthetic fixture; not hosted D1",
-      fixture: { rows: 100000, distinctVehicleIds: 5000, customers: 20, ticketsPerVehicle: 20 },
-      vehicleIdFormat: "AAAA-0000; stored as TEXT; exact equality",
-      exactVehicleSearch: {
-        rowsReturned: exactIndexed.results.length,
-        rowsReadWithoutIndex: unindexedRead,
-        rowsReadWithVehicleIndex: indexedRead,
-        rowsReadWithCustomerFilter: customerRead
-      },
-      indexes: ["vehicle_id", "(customer_id, vehicle_id)"],
-      fixtureInsertRowsWritten: insertedRowsWritten,
-      note: "This isolates lookup cost; final production query must also enforce authorized Work Location and active queue status."
+      simulation: "local Workers D1-compatible runtime; isolated synthetic queue fixture; not hosted D1",
+      fixture: { tickets: 100000, customers: 20, workLocations: 20, statuses: 5 },
+      queue: defaultQueue,
+      customerFilterWithoutDedicatedIndex: customerFilter,
+      customerFilterWithDedicatedIndex: customerFilterIndexed,
+      note: "No search field or Vehicle ID lookup is part of the queue. Work Location authorization is represented by the mandatory location predicate. Index write cost must be evaluated across the full command cycle."
     }));
   });
 
