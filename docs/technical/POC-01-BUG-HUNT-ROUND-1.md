@@ -38,9 +38,19 @@
 
 **Change:** require a string before trimming and uppercasing.
 
-**Regression test:** I rejects null, missing, and whitespace-only identity values and asserts no Device or identity row was written.
+**Change:** validation failures carry an `INVALID_INPUT` code and map to HTTP 400. Database constraint failures, including the deliberate NOT NULL guard failures, map to HTTP 409.
 
-### BH-05 — Redundant allocation reads
+**Regression tests:** I rejects null, missing, and whitespace-only identity values and asserts no Device or identity row was written. K verifies the HTTP 400 response.
+
+### BH-05 — Consistent HTTP status for invariant and input errors
+
+**Risk:** the deliberate NOT NULL guard failure was not included in the Worker constraint-conflict classifier and would have surfaced as HTTP 500. Invalid identity values also defaulted to HTTP 500.
+
+**Change:** map NOT NULL constraint failures to HTTP 409 and explicit `INVALID_INPUT` errors to HTTP 400.
+
+**Regression test:** L verifies an injected partial Group Claim returns HTTP 409 and leaves no claim row.
+
+### BH-06 — Redundant allocation reads
 
 **Risk:** `createGroupWithFirstTicket()` performed two additional SELECTs after its INSERT batch to retrieve the newly created Group and Ticket.
 
@@ -50,7 +60,7 @@
 
 - The actual POC-01 migration schema was inspected. `tickets.ticket_group_id`, `group_claim_tickets.ticket_id`, and `processor_locks.ticket_id` are NOT NULL.
 - Isolated SQLite transaction reproductions were executed for BH-01, BH-02, and BH-03 using the same schema constraints and equivalent SQL sequence. Each produced the expected constraint failure and rolled back all preceding writes and trigger side effects.
-- Regression tests G–J have been added to `poc/poc-01/test/atomicity.test.js`.
+- Regression tests G–L have been added to `poc/poc-01/test/atomicity.test.js`.
 - The full Vitest suite has **not** been executed for this branch. No GitHub Actions run was returned for the latest commit, and a local clone attempt could not reach GitHub due to unavailable DNS/network.
 - Therefore, the code changes are **not yet marked test-passing**. SQLite reproductions are narrower than Cloudflare D1/Vitest verification.
 
