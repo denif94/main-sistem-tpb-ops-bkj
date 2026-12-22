@@ -67,7 +67,7 @@ jobs:
           set -o pipefail
           deploy_output="$(npx wrangler deploy --env test --config wrangler.local.jsonc 2>&1)"
           printf '%s\n' "$deploy_output"
-          worker_url="$(printf '%s\n' "$deploy_output" | grep -Eo 'https://[A-Za-z0-9.-]+.workers\\.dev' | tail -n 1)"
+          worker_url="$(printf '%s\n' "$deploy_output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n 1)"
           test -n "$worker_url" || { echo "::error::Could not identify deployed workers.dev URL"; exit 1; }
           printf '%s' "$POC_SECRET" | npx wrangler secret put POC_SECRET --env test --config wrangler.local.jsonc
           echo "worker_url=$worker_url" >> "$GITHUB_OUTPUT"
