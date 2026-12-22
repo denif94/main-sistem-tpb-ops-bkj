@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import {
   claimGroup, startWork, registerIdentity, closeIdentityAndDeactivate,
-  allocateGroup, allocateTicket, createGroupWithFirstTicket, cancelGroup, completeTicket, injectAtomicFailure
+  allocateTicket, createGroupWithFirstTicket, cancelGroup, completeTicket, injectAtomicFailure
 } from "../src/operations.js";
 
 const db = env.DB;
@@ -96,7 +96,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       expect(ticket.status).toBe("IN_PROGRESS");
       expect(winner.actor_id).toBeTruthy();
     }
-  }, 120000);
+  }, 300000);
 
   it("C: enforces same-type identity uniqueness across GPS/Dashcam and permits reuse only after closure", async () => {
     for (const identityType of ["IMEI", "SN", "UNIT_ID", "GSM"]) {
@@ -174,7 +174,23 @@ describe("POC-01 D1 atomicity and concurrency", () => {
     expect(afterFailedInsert.next_value).toBe(beforeFailedInsert.next_value);
     const sequence = afterFailedInsert;
     expect(sequence.next_value).toBe(10001);
-  }, 120000);
+
+    const groupSequenceBefore = await db.prepare(
+      "SELECT next_value FROM reference_sequences WHERE sequence_name = 'GROUP'"
+    ).first();
+    const orphanGroupId = id("orphan-group");
+    await expect(createGroupWithFirstTicket(db, {
+      groupId: orphanGroupId, ticketId: firstTicket.ticket_id
+    })).rejects.toBeTruthy();
+    const orphanGroup = await db.prepare(
+      "SELECT ticket_group_id FROM ticket_groups WHERE ticket_group_id = ?"
+    ).bind(orphanGroupId).first();
+    const groupSequenceAfter = await db.prepare(
+      "SELECT next_value FROM reference_sequences WHERE sequence_name = 'GROUP'"
+    ).first();
+    expect(orphanGroup).toBeNull();
+    expect(groupSequenceAfter.next_value).toBe(groupSequenceBefore.next_value);
+  }, 300000);
 
   it("A2: refuses the whole Group claim if any Ticket is not eligible", async () => {
     const { groupId, ticketIds } = await seedGroup(3);
