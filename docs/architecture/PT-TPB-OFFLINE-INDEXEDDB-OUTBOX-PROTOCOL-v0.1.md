@@ -10,7 +10,7 @@ Model browser-local persistence for Ticket work performed offline. The local sto
 
 ### `commands`
 
-One record per client-generated command ID:
+One record per client-generated command ID. Ready commands are read using bounded keyset pages (default 20, hard maximum 100), ordered by `createdAt` then `commandId` so equal timestamps do not create duplicate or skipped pages:
 
 - `commandId`: stable idempotency key; never regenerate for a retry of the same command.
 - `ticketId`, `commandType`, `expectedVersion`.
@@ -50,19 +50,21 @@ The two stores are separate so a Ticket command can be acknowledged without prem
 
 ## 5. Prototype implementation and CI evidence
 
+IndexedDB schema version 2 adds the compound `bySyncOrder` index. Upgrade from schema version 1 is tested with an existing READY command and evidence Blob; both survive migration. The upgrade adds missing indexes without recreating or clearing either object store. Database connections close on `versionchange` events.
+
 Prototype files:
 
 - `poc/poc-01/offline/outbox-store.js`
 - `poc/poc-01/test/offline-indexeddb.test.js`
 - `poc/poc-01/test/command-receipt.test.js`
 
-Run #92: 49 tests passed in total:
+Run #102: 53 tests passed in total:
 
 - Existing POC-01 local Workers D1-compatible suite: 17/17.
 - PT TPB DDL and SQL protocol suite: 25/25.
-- IndexedDB outbox/evidence lifecycle suite: 7/7, including conflict reconciliation with a new command ID reusing the same evidence Blob and duplicate enqueue contention across two database connections.
+- IndexedDB outbox/evidence lifecycle suite: 9/9, including v1-to-v2 migration without losing queued work, bounded keyset paging, conflict reconciliation with a new command ID reusing the same evidence Blob, and duplicate enqueue contention across two database connections.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51199730463
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51200608175
 
 ## 6. Explicit limitations
 
