@@ -1302,11 +1302,11 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const afterRowsRead = afterResults.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
     expect(afterResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1]);
 
-    const readReduction = beforeRowsRead > 0
+    expect(afterRowsRead).toBeLessThan(beforeRowsRead);
+    const measuredReadReductionPercent = beforeRowsRead > 0
       ? Number(((beforeRowsRead - afterRowsRead) / beforeRowsRead * 100).toFixed(2))
       : 0;
-    expect(afterRowsRead).toBeLessThan(beforeRowsRead);
-    expect(readReduction).toBeGreaterThan(90);
+    expect(measuredReadReductionPercent).toBeGreaterThan(90);
     expect(Number(afterProbe.meta?.rows_written ?? 0)).toBeGreaterThan(Number(baselineProbe.meta?.rows_written ?? 0));
     expect(afterPlan.results.some(row => String(row.detail).includes("ix_user_skills_claim_eligibility"))).toBe(true);
 
@@ -1333,7 +1333,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         probeInsertRowsWritten: Number(afterProbe.meta?.rows_written ?? 0),
         plan: afterPlan.results.map(row => row.detail)
       },
-      rowsReadReductionPercent: readReduction,
+      rowsReadReductionPercent: measuredReadReductionPercent,
       decision: "The measured candidate is retained in draft DDL: >90% Rows Read reduction in this synthetic lookup and one additional row write per user_skills insert. Reassess against the complete production workload before deployment."
     }));
   });
