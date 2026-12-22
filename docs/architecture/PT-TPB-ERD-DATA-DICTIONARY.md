@@ -210,7 +210,7 @@ Ticket state is canonical. Work checklist answers and detailed findings should b
 | `end_reason_code` | TEXT nullable | Controlled reason |
 | `version` | INTEGER | Optimistic concurrency |
 
-A partial unique constraint/index must enforce at most one ACTIVE claim per Ticket. Self-claim sets requested_by = assigned_to and assigned_by = null (or actor semantics documented consistently). Supervisor dispatch records the Supervisor as requested_by/assigned_by and the Technician as assigned_to. Never impersonate the assignee.
+A partial unique constraint/index must enforce at most one ACTIVE claim per Ticket. Submit Pending and Submit Completion release the active claim when execution ends; a later resume or revision requires a new claim. Manual release closes the claim; reassignment marks the old claim SUPERSEDED and creates the new active claim atomically. Self-claim sets requested_by = assigned_to and assigned_by = null (or actor semantics documented consistently). Supervisor dispatch records the Supervisor as requested_by/assigned_by and the Technician as assigned_to. Never impersonate the assignee.
 
 #### `ticket_executions`
 
@@ -329,7 +329,7 @@ These are logical requirements to encode in DDL where possible and otherwise enf
 3. Ticket and Batch must match Customer + Work Location before active membership.
 4. At most one ACTIVE claim per Ticket.
 5. At most one active execution per Ticket.
-6. Active execution Technician equals active claim assignee.
+6. Active execution Technician equals active claim assignee; if attached to a Batch, that Technician must be an active member of the Batch's assigned Team and pass Work Location scope and required competency checks.
 7. At most one active Batch membership per Ticket.
 8. Batch can accept membership only in OPEN/IN_PROGRESS.
 9. RETURNING/CLOSED/CANCELLED Batch cannot accept a Ticket.
