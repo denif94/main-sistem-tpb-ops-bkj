@@ -429,7 +429,8 @@ CREATE TABLE ticket_events (
     'QUEUED', 'IN_PROGRESS', 'PENDING', 'AWAITING_VERIFICATION',
     'REVISION', 'CLOSED', 'CANCELLED'
   )),
-  UNIQUE (ticket_id, ticket_version)
+  -- Multiple meaningful events may share an entity version (e.g. claim and
+  -- execution sub-events); command receipts provide retry idempotency.
 );
 
 CREATE TABLE mobilization_events (
@@ -449,7 +450,7 @@ CREATE TABLE mobilization_events (
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
-  UNIQUE (batch_id, batch_version)
+  -- Multiple lifecycle/audit events may share a Batch version.
 );
 
 CREATE UNIQUE INDEX ux_batch_single_start_event
