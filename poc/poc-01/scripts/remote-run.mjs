@@ -144,15 +144,13 @@ try {
   // D — 2,000 Group refs and 10,000 Ticket refs, up to 50 in-flight requests.
   const groupIds = Array.from({ length: 2000 }, () => uid("group"));
   const groups = await mapLimit(groupIds, 50, groupId =>
-    post("/poc/group/allocate", { groupId })
+    post("/poc/group/allocate", { groupId, firstTicketId: uid("ticket") })
   );
   assert(groups.every(x => x.status === 201), "D one or more Group reference allocations failed");
-  const groupNumbers = groups.map(x => x.data.ticket_group_number);
+  const groupNumbers = groups.map(x => x.data.group.ticket_group_number);
   assert(new Set(groupNumbers).size === 2000, "D duplicate Group reference detected");
 
-  const firstTickets = await mapLimit(groupIds, 50, groupId =>
-    post("/poc/ticket/allocate", { ticketId: uid("ticket"), groupId })
-  );
+  const firstTickets = groups.map(x => ({ status: 201, data: x.data.ticket }));
   const extraTicketIds = Array.from({ length: 8000 }, () => uid("ticket"));
   const extraTickets = await mapLimit(extraTicketIds, 50, ticketId =>
     post("/poc/ticket/allocate", { ticketId, groupId: groupIds[0] })
