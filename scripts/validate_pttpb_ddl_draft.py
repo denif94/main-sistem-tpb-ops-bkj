@@ -71,6 +71,19 @@ def main():
         "INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?,?)",
         ("m2", "b1", "t1", "u1", 2, None, None, None, None, 1)))
 
+    # Closing the old Batch ends membership without changing Ticket status,
+    # allowing the same Ticket to be attached to a later physical trip.
+    db.execute(
+        "UPDATE mobilization_ticket_memberships "
+        "SET ended_by=?, ended_at=?, end_type=?, end_reason_code=? "
+        "WHERE membership_id=?",
+        ("u1", 3, "BATCH_CLOSED", "BATCH_CLOSED", "m1"))
+    db.execute("INSERT INTO mobilization_batches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+               ("b2", None, "c1", "l1", "team1", "u1", "OPEN",
+                "BASE", "BASE", "u1", 4, 4, 1, None, None))
+    db.execute("INSERT INTO mobilization_ticket_memberships VALUES (?,?,?,?,?,?,?,?,?,?)",
+               ("m3", "b2", "t1", "u1", 4, None, None, None, None, 1))
+
     # Event history must reject UPDATE and DELETE.
     db.execute("INSERT INTO ticket_events VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                ("te1", "t1", "TICKET_CREATED", "u1", 1, None, "QUEUED",
