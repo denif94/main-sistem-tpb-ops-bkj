@@ -108,7 +108,8 @@ Competency lookup, active Batch discovery, and exact recommendation ordering sti
 - Schema/constraint smoke test: **not yet verified for the latest revision**.
 - The previous Actions attempt reached schema creation but stopped at a fixture-arity error. Fixtures were changed to use explicit column lists afterward.
 - No successful Actions run has been observed for the latest validator revision.
-- Workers D1-compatible simulation: **not run**.
+- A dedicated Workers D1-compatible DDL test harness is now prepared under `poc/poc-01/test/ddl-draft.test.js`, using a separate local D1 binding/config so it does not collide with the legacy POC schema. CI is configured to invoke it, but no successful workflow run is available yet.
+- Workers D1-compatible simulation: **prepared, not executed/verified**.
 - Rows Read/Rows Written simulation: **not run**.
 - Hosted Cloudflare D1: **not run**.
 
