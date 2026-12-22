@@ -1,0 +1,19 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [
+    cloudflareTest(async () => ({
+      wrangler: { configPath: "./wrangler.ddl-test.jsonc" }
+    }))
+  ],
+  test: {
+    setupFiles: ["./test/ddl-setup.js"],
+    include: ["./test/ddl-draft.test.js"],
+    testTimeout: 300000,
+    hookTimeout: 300000,
+    fileParallelism: false,
+    reporters: ["default", "junit"],
+    outputFile: "./test-results/ddl-draft-junit.xml"
+  }
+});
