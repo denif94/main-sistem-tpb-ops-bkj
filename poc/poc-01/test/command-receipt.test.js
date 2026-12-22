@@ -198,8 +198,6 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     const events = await db.prepare("SELECT COUNT(*) AS n FROM ticket_events WHERE command_id=?").bind(commandId).first();
     expect(Number(events.n)).toBe(1);
   });
-});
-
 
   it("syncs independent Ticket commands separately and preserves a stale offline work packet", async () => {
     const acceptedTicketId = "idem-ticket-sync-accepted";
