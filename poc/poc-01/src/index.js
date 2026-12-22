@@ -60,8 +60,14 @@ export default {
         return json({ changes: result.meta?.changes ?? 0 });
       }
       if (path === "/poc/group/fail-atomic") {
-        await injectAtomicFailure(env.DB, body.groupId);
-        return json({ unexpected: "failure injection did not fail" }, 500);
+        try {
+          await injectAtomicFailure(env.DB, body.groupId);
+        } catch {
+          // The intentional SQL failure is expected; HTTP 409 lets the remote
+          // runner distinguish a verified rollback path from an unexpected error.
+          return json({ error: "INJECTED_BATCH_FAILURE" }, 409);
+        }
+        return json({ error: "FAILURE_INJECTION_DID_NOT_FAIL" }, 500);
       }
       if (path === "/poc/seed/group") {
         const ticketCount = Math.max(1, Math.min(10, Number(body.ticketCount) || 1));
