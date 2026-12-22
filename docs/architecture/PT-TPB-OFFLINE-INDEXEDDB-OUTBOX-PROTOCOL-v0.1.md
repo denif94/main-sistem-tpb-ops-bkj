@@ -60,19 +60,19 @@ Prototype files:
 - `poc/poc-01/scripts/offline-browser-smoke.mjs`
 - `poc/poc-01/offline-browser-test.html`
 
-Run #118: 54 automated tests passed, plus 4 real-Chromium browser checks:
+Run #122: 54 automated tests passed, plus 6 real-Chromium browser checks:
 
 - Existing POC-01 local Workers D1-compatible suite: 17/17.
 - PT TPB DDL and SQL protocol suite: 25/25.
 - IndexedDB outbox/evidence lifecycle suite: 9/9, including v1-to-v2 migration without losing queued work, bounded keyset paging, conflict reconciliation with a new command ID reusing the same evidence Blob, and duplicate enqueue contention across two database connections.
-- Real Chromium with browser network emulation: 4/4 checks passed — schema migration, IndexedDB command/Blob persistence while offline, bounded ordered pagination, and terminal conflict evidence retention.
+- Real Chromium with browser network emulation: 6/6 checks passed — schema migration, IndexedDB command/Blob persistence while offline, atomic rollback on evidence failure, bounded ordered pagination, terminal conflict evidence retention, and command/Blob persistence after a full page reload.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51201884761
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51202642615
 
 ## 6. Explicit limitations
 
 - `fake-indexeddb` tests the IndexedDB API contract in Node; a separate real Chromium run adds browser-level storage and offline-network checks.
-- No actual production PWA, Service Worker, browser page-reload recovery, background sync, real multi-tab contention, browser quota exhaustion, device power-loss, or storage eviction test has been run.
+- Page reload persistence is tested in Chromium, but there is no actual production PWA/Service Worker or background sync implementation. Real multi-tab contention, browser quota exhaustion, device power-loss, and storage eviction remain untested.
 - The outbox prototype is not wired to production Worker command handlers or Cloudflare D1.
 - R2 upload, resumable upload, orphan cleanup, and server-side object/hash verification are not implemented or tested.
 - Browser-local data is not encrypted by this prototype. Device/session revocation, local logout cleanup, and protection against another person using the same device remain production security requirements.
