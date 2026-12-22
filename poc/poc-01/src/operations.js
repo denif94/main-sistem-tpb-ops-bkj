@@ -150,7 +150,11 @@ export async function cancelGroup(db, { groupId }) {
       SET status = 'CANCELLED'
       WHERE ticket_group_id = ?
         AND status NOT IN ('CLOSED','CANCELLED')
-    `).bind(groupId)
+        AND EXISTS (
+          SELECT 1 FROM ticket_groups
+          WHERE ticket_group_id = ? AND lifecycle_state = 'CANCELLED'
+        )
+    `).bind(groupId, groupId)
   ]);
 }
 
