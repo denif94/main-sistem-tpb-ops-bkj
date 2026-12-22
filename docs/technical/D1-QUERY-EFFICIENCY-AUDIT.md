@@ -78,19 +78,14 @@ Missing group-scoped indexes are a credible source of repeated table scans as hi
 
 ## 4. Additive index candidate
 
-Migration `0002_query_efficiency_indexes.sql` adds:
-- `idx_tickets_group_ticket_status(ticket_group_id, ticket_id, status)`;
-- `idx_device_identity_device_valid_to(device_id, valid_to)`;
-- `idx_audit_events_entity_event(entity_id, event_type)`.
+Migration `0002_query_efficiency_indexes.sql` currently adds exactly one index:
+- `idx_tickets_group_ticket_status(ticket_group_id, ticket_id, status)`.
 
-The first index supports group-scoped ticket access and preserves ticket_id ordering for inspection while including status. The second supports identity lookup during device closure. The third supports entity-scoped audit history.
+This index targets the evidenced Group Claim hotspot. It narrows group-scoped ticket checks by the leading `ticket_group_id` column and can support ordered ticket inspection. No device-identity or audit-events index is included in the current migration; those remain unimplemented and must not be described as active optimizations.
 
-A local SQLite query-plan simulation with 10,000 synthetic Tickets, 3,000 identity rows, and 10,000 audit rows showed:
-- Before: group ticket, eligibility, device identity, and audit queries used table scans or the ticket primary-key index.
-- After: the group ticket query used the new group index; eligibility used a covering index; device closure and audit lookup used covering indexes.
-- The first simulation index ordering caused a temporary sort for the group inspection query. The candidate index was revised to put ticket_id before status so the inspection order can be preserved.
+Earlier local SQLite planner simulation notes about identity and audit indexes are historical and do not validate the current migration. The current automated Experiment F asserts use of the ticket-group index for three ticket lookup shapes only. That assertion still requires a successful run on this branch.
 
-This is supplemental SQLite planner evidence only. It is not Cloudflare D1/SQLite engine evidence and does not measure D1 row-read quotas. D1 query plans and before/after hosted metrics remain required.
+This is not Cloudflare hosted D1 measurement and does not establish quota savings. D1 query plans and before/after hosted metrics remain required.
 
 These indexes are candidates, not proof of quota compliance. Indexes add storage and write-maintenance overhead; retain only indexes that demonstrate a net benefit.
 
@@ -98,7 +93,7 @@ These indexes are candidates, not proof of quota compliance. Indexes add storage
 
 1. Capture Query Insights for the same 24-hour window, sorted by rows read, rows written, executions, and duration.
 2. Record the top SQL statements and their execution counts / total rows read / average rows read.
-3. Run local D1-compatible tests against migration 0002 and verify query plans use the new indexes where expected.
+3. Run local D1-compatible tests against migration 0002 and verify the ticket-group query plans. The current branch has no verified CI pass yet.
 4. Add per-stage timing and query-cost instrumentation to the remote harness, without logging secrets or personal data.
 5. For any future hosted retest, use a fresh, dedicated test database or a formally reset POC database. Do not repeat the full stress suite against the currently quota-exhausted database.
 6. Stage hosted tests: schema/index validation; small representative workload; baseline 80–150 tickets/day equivalent; then higher-volume scenarios. Stop before quota risk and do not run the full 10,000-ticket stress test by default.
@@ -116,6 +111,6 @@ These indexes are candidates, not proof of quota compliance. Indexes add storage
 
 - Query Insights top contributors documented.
 - Candidate indexes justified by query plans and measured before/after row reads.
-- Local tests pass after migration 0002.
+- Local tests pass after migration 0002, with a recorded workflow run and test artifact.
 - Hosted staged retest plan has a hard stop below quota exhaustion.
 - Projected combined-module usage fits within Rp0 limits with operational headroom.
