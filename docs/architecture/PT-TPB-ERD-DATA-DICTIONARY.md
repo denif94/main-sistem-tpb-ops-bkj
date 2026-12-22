@@ -262,9 +262,9 @@ PIC reassignment updates the current `pic_user_id` and appends a `mobilization_e
 | `ticket_id` | TEXT | FK → tickets |
 | `attached_by` | TEXT | FK → users |
 | `attached_at` | timestamp | Server time |
-| `detached_by` | TEXT nullable | FK → users |
-| `detached_at` | timestamp nullable | Null means active membership |
-| `detach_reason_code` | TEXT nullable | Required on detach |
+| `ended_by` | TEXT nullable | FK → users; actor who detached or closed/cancelled the Batch |
+| `ended_at` | timestamp nullable | Null means active membership; set on detach or Batch closure/cancellation |
+| `end_type` | TEXT nullable | DETACHED / BATCH_CLOSED / BATCH_CANCELLED |\n| `end_reason_code` | TEXT nullable | Required when membership ends |
 | `version` | INTEGER | Optimistic concurrency |
 
 Partial unique constraint/indexes enforce:
@@ -352,7 +352,7 @@ Index design must follow actual endpoint SQL and local `EXPLAIN QUERY PLAN` plus
 | Claim one Ticket | `tickets(status, priority, created_at, ticket_id)` or scope-specific alternative | Queue retrieval | Compare selective queue query and authorization join; avoid low-selectivity leading columns |
 | Active claim by Ticket | Partial unique `ticket_claims(ticket_id) WHERE state='ACTIVE'` | Integrity + point lookup | Verify partial-index support and insert/update write cost |
 | Active execution by Ticket | Partial unique `ticket_executions(ticket_id) WHERE ended_at IS NULL` | Integrity + point lookup | Verify execution transition cost |
-| Active batch membership by Ticket | Partial unique `mobilization_ticket_memberships(ticket_id) WHERE detached_at IS NULL` | Integrity + point lookup | Verify membership transition cost |
+| Active batch membership by Ticket | Partial unique `mobilization_ticket_memberships(ticket_id) WHERE ended_at IS NULL` | Integrity + point lookup | Verify membership transition cost |
 | Batch contents | `mobilization_ticket_memberships(batch_id, attached_at, membership_id)` | Bounded batch detail | Measure expected batch sizes and pagination |
 | Recommendations | `tickets(customer_id, work_location_id, status, priority, created_at, ticket_id)` | Same Customer/Site eligible candidates | Prove rows scanned for max-20 keyset page; consider claim/skill authorization joins |
 | User's active claims | `ticket_claims(assigned_to, state, created_at)` | Technician work queue | Only if this is a frequent measured endpoint |
