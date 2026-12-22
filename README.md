@@ -35,3 +35,9 @@ Repository dokumentasi, spesifikasi, dan pengembangan sistem operasional PT Tris
 ## Development Rule
 
 Implementation must follow the approved PRD and technical baseline. The mandatory recurring service-cost constraint is Rp0. Do not begin full feature implementation before the mandatory technical proof-of-concept gates pass. Keep the existing KKH application independent and operational during Phase 1.
+
+---
+
+## Report Ticket Discovery
+
+Report Ticket is a fifth Ticket Type, separate from standard operational data exports. The canonical discovery, fields, workflow, scheduler, and acceptance baseline is [Report Ticket Specification](docs/workflow/REPORT-TICKET-SPECIFICATION.md).

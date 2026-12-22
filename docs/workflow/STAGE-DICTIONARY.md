@@ -78,3 +78,16 @@
 - Acceptance tests must cover all stage prerequisites, evidence requirements, Group/Ticket separation, offline lock requirements, Pending/Revision blocking, Superuser exception, and sync conflict handling.
 
 **End of Stage Dictionary**
+
+---
+
+## Report Ticket Progress Stages
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+The three Report stages are a separate Report work-progress definition and do not replace, renumber, or modify the existing eight operational work stages in this dictionary:
+1. START_WORK — begin the report task under the common Processor Lock.
+2. DOCUMENTATION — analysis notes, interim work, source references, and supporting evidence.
+3. COMPLETE_WORK — submit final output for automatic validation and PIC verification.
+
+Report stages are Ticket-level and are not Group-level mobilization stages. They do not create new Ticket Status values. A final file or external link is required at COMPLETE_WORK. Existing eight-stage rules remain applicable only to their existing operational Ticket Types.

@@ -339,3 +339,16 @@ A production migration may proceed only if:
 - [ ] Primary Superuser (or Backup under the approved protocol) authorizes execution.
 
 **End of Data Migration Plan**
+
+---
+
+## Report Ticket Data and Scheduler Migration Addendum
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- Add REPORT to Ticket Type mapping; do not map Report work requests into standard export records.
+- Existing Ticket Groups must receive primary workflow type where determinable. Customer/Location foreign keys and snapshots must support NULL for internal Report Groups.
+- Add Report detail and output records linked to common Ticket IDs. Requestor values are snapshots; do not auto-link them to Customer PIC records.
+- Add schedule, immutable schedule-version, and schedule-run tables with unique schedule-period generation key. Do not retroactively generate Tickets for historical periods.
+- Preserve Ticket/Group references and history. Migration is additive, reversible or forward-repairable, and tested on synthetic data before production import.
+- This addendum does not authorize migration of KKH or production records.

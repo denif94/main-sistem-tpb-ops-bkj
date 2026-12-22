@@ -288,3 +288,16 @@ Published free limits observed during this update: Workers 100,000 requests/day 
 3. At hard quota exhaustion, stop affected new uploads/writes safely; never automatically delete existing evidence.
 4. Preserve queued work and local offline evidence; show Pending Upload/Storage Capacity status.
 5. Resume only after capacity is safely available and integrity checks pass.
+
+---
+
+## 13. Report Ticket and Scheduler Architecture
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- Extend Ticketing with REPORT as a fifth Ticket Type. Keep Report details and outputs in a Report subdomain linked to common Ticket IDs.
+- Ticket Group is a generic homogeneous workflow grouping container; Customer and Location are nullable. Do not create a parallel Report Group or reference allocator.
+- Report progress events are START_WORK, DOCUMENTATION, COMPLETE_WORK. Common Ticket state machine, Processor Lock, PIC verification, audit, and idempotency remain authoritative.
+- A scheduler evaluates WITA calendar periods and creates queued Report Tickets from immutable schedule versions. A unique schedule-period key prevents duplicates across retries and catch-up.
+- Scheduler failure/quota exhaustion must be visible to Superusers; no paid scheduler, email, WhatsApp, or automatic billing fallback.
+- Report content generation is outside MVP; the application stores documentation and final file/link references only.

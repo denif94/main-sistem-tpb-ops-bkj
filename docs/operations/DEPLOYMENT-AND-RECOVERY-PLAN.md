@@ -258,3 +258,16 @@ Every incident record includes incident ID, detection time, affected services/da
 - Operational runbook, escalation path and Superuser accountability are documented.
 
 **End of Deployment and Recovery Plan**
+
+---
+
+## Report Scheduler Operations Addendum
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- Scheduler uses Asia/Makassar (WITA) calendar boundaries and records run ID, schedule/version, period, generation key, attempt count, result, and timestamps.
+- Superuser can inspect generation history/failures, pause/deactivate a schedule, and retry only through idempotent scheduler control.
+- Catch-up is bounded per run; no unlimited retry loop.
+- Alert Superusers on generation failure, quota pressure, and repeated retries. Never auto-upgrade, enable paid services, or use paid messaging.
+- Pausing/deactivating stops future Tickets only. Already generated Tickets remain ordinary operational records.
+- Recovery preserves schedule versions, generation keys, and generated Ticket links to prevent duplicates after restore.
