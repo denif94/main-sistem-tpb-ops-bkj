@@ -113,12 +113,13 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 
 ## 7. Current status
 
-- DDL structural audit: completed; findings recorded separately.
-- SQLite smoke harness: updated to use explicit column lists; latest passing execution has not been observed.
-- Dedicated Workers D1-compatible test harness has been added under `poc/poc-01/test/ddl-draft.test.js`, with its own local D1 binding and Vitest config.
-- CI workflow has been extended to target the architecture branch and run `npm run test:ddl` after the legacy POC tests.
-- No workflow run has been returned for the latest commits, so the harness is prepared but not yet executed/verified.
-- Rows Read/Rows Written workload replay: not run.
+- Dedicated local Workers D1-compatible DDL harness executed successfully in GitHub Actions run #34: POC 17/17 and DDL 5/5 tests passed.
+- Expanded query tests passed in run #35: DDL 6/6, including a 10,000-Ticket recommendation query.
+- Candidate index experiment passed in run #36: DDL 7/7. The candidate composite index was rejected because it did not reduce Rows Read or remove the temporary sort and increased one measured Ticket insert from 5 to 6 Rows Written.
+- 100,000-Ticket query scale test passed in run #37: DDL 8/8. Recommendation query returned 20 rows but read 9,996 rows and used a temporary B-tree for ordering.
+- Detailed measurements and interpretation: `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
+- Schema/constraint smoke tests now pass locally. However, the query efficiency requirement is not met, and no complete command-cycle Rows Read/Rows Written replay has been performed.
+- Failure injection across every command boundary, command receipt replay/payload mismatch, stale version/device revocation, competency eligibility, and all-module daily workload remain untested.
 - Hosted D1: prohibited at this stage.
 
-**Decision: HOLD.** Next gate is a passing run of the isolated local Workers D1-compatible suite, followed by broader full-cycle Rows Read/Rows Written simulation. Do not prepare a production migration yet.
+**Decision: HOLD.** Next step is redesign and compare recommendation query shapes using bounded, deterministic candidate retrieval without losing REVISION-first and urgent/overdue ordering. Then implement/test command contracts and full-cycle read/write accounting. Do not prepare a production migration or run hosted D1 yet.
