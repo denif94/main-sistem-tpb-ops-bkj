@@ -93,7 +93,7 @@ These indexes are candidates, not proof of quota compliance. Indexes add storage
 
 1. Capture Query Insights for the same 24-hour window, sorted by rows read, rows written, executions, and duration.
 2. Record the top SQL statements and their execution counts / total rows read / average rows read.
-3. Run local D1-compatible tests against migration 0002 and verify the ticket-group query plans. The current branch has no verified CI pass yet.
+3. Run local D1-compatible tests against migration 0002 and verify the ticket-group query plans, including the complete Group Claim eligibility INSERT with all correlated EXISTS / NOT EXISTS predicates. The earlier simplified-plan checks passed; the full-query plan check was added in commit `fd7307ecfaab2ba4bfd0a052dc4cd12d59cba824` and is pending its CI result.
 4. Add per-stage timing and query-cost instrumentation to the remote harness, without logging secrets or personal data.
 5. For any future hosted retest, use a fresh, dedicated test database or a formally reset POC database. Do not repeat the full stress suite against the currently quota-exhausted database.
 6. Stage hosted tests: schema/index validation; small representative workload; baseline 80–150 tickets/day equivalent; then higher-volume scenarios. Stop before quota risk and do not run the full 10,000-ticket stress test by default.
