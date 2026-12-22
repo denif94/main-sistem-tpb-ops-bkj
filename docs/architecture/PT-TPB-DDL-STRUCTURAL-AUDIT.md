@@ -24,17 +24,19 @@ The recommendation contract orders overdue work ahead of ordinary work, but the 
 - The queue query must treat NULL as “no configured deadline”, not as overdue.
 - The current queue index does not prove that the complete priority/deadline ordering is index-supported. Validate with EXPLAIN and Rows Read before changing it.
 
-### DDL-A02 — Competency lookup paths are not indexed yet
+### DDL-A02 — Competency lookup path measured; one selective index retained in draft
 
-**Severity:** Medium; measurement required.
+**Severity:** Medium; production integration still required.
 
-The DDL includes `ticket_skill_requirements` and `user_skills`, but no dedicated indexes for the expected eligibility check by Ticket Type, Technician, Skill, verification state, and validity interval.
+The local competency claim test now checks that every active required skill has a current `VERIFIED` user-skill record at or above the configured minimum level. It rejects missing, pending, rejected, expired, and insufficient-level credentials; expired requirements and optional requirements do not block a claim.
 
-Candidate indexes to benchmark (not yet added):
-- `ticket_skill_requirements(ticket_type_id, required_flag, skill_id)`
-- `user_skills(user_id, skill_id, verification_status)`
+Synthetic benchmark with 1,000 unrelated user-skill rows and eight claim attempts:
+- Without the candidate index: 5,129 Rows Read; EXPLAIN reports `SCAN us`.
+- With `user_skills(user_id, skill_id, verification_status)`: 45 Rows Read; EXPLAIN reports an indexed SEARCH.
+- Rows Read reduction: 99.12%.
+- A user-skill insert increased from 2 to 3 Rows Written in the local D1-compatible runtime (one extra index write).
 
-Do not add both automatically. Build representative data, capture EXPLAIN QUERY PLAN and Rows Read, then include index-maintenance Rows Written in the comparison. If the competency matrix remains unconfigured, the skill gate stays disabled as already specified.
+Decision: retain `ix_user_skills_claim_eligibility` in the review DDL draft because the measured read reduction is large relative to one extra write per user-skill mutation. Reassess using the full operational workload before deployment. No index is added yet for `ticket_skill_requirements`; its small lookup path has not demonstrated a net benefit. If the competency matrix is not configured for a Ticket Type, no skill requirement is invented.
 
 ### DDL-A03 — Effective-date validity is a server-side invariant
 
