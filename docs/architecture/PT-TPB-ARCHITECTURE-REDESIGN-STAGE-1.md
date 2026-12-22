@@ -429,3 +429,202 @@ Stage 1 is complete only when these are accepted:
 - A team may potentially contain multiple executing technicians; this is not yet confirmed. Do not interpret whole-Group ownership as proof that only one human may perform all child Tickets.
 
 **Still unresolved:** whether Group responsibility is assigned to one named individual, a team entity with a designated PIC, or either depending on the case; whether team members may execute different child Tickets; and the authorization needed for Supervisor dispatch. These are distinct from the now-resolved rule that different owners cannot independently claim Tickets within the same Group.
+
+
+---
+
+# Architecture Decision Addendum — Ticket-centric + Dynamic Mobilization Batch (2026-12-22)
+
+**Document status:** Draft v0.2 — this addendum is the current design direction and supersedes conflicting Group-based proposals above.  
+**Approval scope:** Business workflow direction accepted by the user; implementation, DDL, and performance remain unapproved/unproven.
+
+## A. Superseded concepts
+
+The following earlier proposals are withdrawn as the target design:
+- `ticket_groups` as the primary operational work container.
+- `group_claims` and `group_claim_tickets` as the ownership/claim mechanism.
+- Whole-Group claim eligibility and Group summary counters.
+- Group-level claim/release/cancellation semantics as the normal ticket workflow.
+
+The POC's old Group Claim implementation remains historical evidence only. It must not be carried into the redesigned production model by default.
+
+## B. Accepted business workflow
+
+### B1. Independent Ticket
+
+Each Ticket is an independent work item with its own:
+- canonical status and version;
+- claim/assignment and execution responsibility;
+- work checklist, findings, photos, Pending reason, and completion submission;
+- supervisor verification and audit history.
+
+A Ticket is not owned merely because it shares a Customer with another Ticket.
+
+### B2. Dynamic Mobilization Batch
+
+A `mobilization_batch` represents a shared physical trip/mobilization, not a work-order group and not a replacement Ticket container.
+
+A batch has:
+- one accountable batch PIC/coordinator;
+- one assigned team/crew (where applicable);
+- one Customer and compatible physical Work Location/Site;
+- lifecycle state and version;
+- one mobilization-start event and one mobilization-end event per trip cycle;
+- multiple independently progressing Tickets.
+
+Multiple technicians from the assigned team may execute different Tickets in the same batch. Each Ticket still has its own individual execution owner. Team membership does not permit an unrelated user or another team to take over a Ticket.
+
+A batch may accept additional Tickets while it remains open for additions, including after mobilization has started, provided the new Ticket is compatible with the same Customer, physical Work Location/Site, team, and operational trip. Adding a Ticket does not create another mobilization-start event for that batch.
+
+### B3. Claim and recommendation experience
+
+1. A Technician claims one eligible Ticket. The server atomically assigns that Ticket to the actor (or authorized dispatch target).
+2. After successful claim, the system offers a bounded recommendation of other eligible queued Tickets for the same Customer and compatible Work Location/Site.
+3. The user may select none, some, or all of the suggested Tickets.
+4. The server revalidates and atomically claims only the selected Tickets that remain eligible. A race on one Ticket must not create a partial/ambiguous claim; the command must return per-ticket accepted/conflict outcomes or use a clearly defined all-or-nothing selection policy. Preferred behavior: independent per-ticket outcomes so one conflict does not block other selected Tickets.
+5. The user may attach the claimed Tickets to an existing compatible active Mobilization Batch or create a new batch.
+6. An active batch can receive additional claimed Tickets while additions remain allowed.
+7. Each Ticket progresses independently. Batch mobilization events are recorded once per batch trip, not copied into every Ticket.
+8. The batch is closed only when the PIC explicitly closes it and all required batch-level conditions are satisfied. Ticket completion/verification remains independent.
+
+**Important separation:** claiming a Ticket and attaching it to a Mobilization Batch are separate domain actions. They may be presented together in one user interaction, but must have distinct server-side validations and audit records. This prevents Customer-based batching from becoming an implicit ownership claim over every queued Ticket.
+
+## C. Logical data model — replacement candidate
+
+| Entity | Purpose | Key rules |
+|---|---|---|
+| `tickets` | Independent work items | Customer, work location, status, version, priority, type |
+| `ticket_claims` | Claim history/current assignment | One active claim per Ticket; unique/guarded acquisition |
+| `ticket_execution` | Actual active worker | At most one active executor per Ticket; subordinate to authorized assignment/team |
+| `mobilization_batches` | Shared trip | PIC, team, Customer, Work Location/Site, state, version |
+| `mobilization_tickets` | Ticket-to-trip membership | Unique active batch membership per Ticket; auditable attach/detach |
+| `mobilization_events` | Trip milestones | Start, arrival, end, and exceptional events; append-only |
+| `ticket_events` | Ticket business/security audit | Append-only, idempotent event identity |
+| `command_receipts` | Retry protection | Unique actor/device/command idempotency key |
+| `customer_site_queue_summary` | Optional bounded queue summary | Counts by Customer + physical Work Location + eligible state; transactionally maintained |
+| `reporting_daily` | Reporting read model | Incremental aggregates; not transaction authority |
+
+The `customer_site_queue_summary` is only a compact count/indicator. It does not replace the candidate-ticket query and must not become a second source of truth. Candidate retrieval uses a selective composite index and a strict page limit.
+
+### C1. Candidate indexes to test, not final DDL
+
+- `tickets(customer_id, work_location_id, status, created_at, ticket_id)` for bounded eligible queue retrieval.
+- `ticket_claims(ticket_id, released_at)` or a unique partial active-claim constraint if supported by the chosen D1/SQLite version.
+- `mobilization_batches(customer_id, work_location_id, team_id, lifecycle_state, created_at)` for finding compatible active batches.
+- `mobilization_tickets(ticket_id)` with a uniqueness rule preventing multiple active batch memberships.
+- `mobilization_tickets(batch_id, ticket_id)` for bounded batch contents.
+- `ticket_execution(ticket_id, released_at)` for active executor lookup.
+
+Indexes must be justified by EXPLAIN and measured Rows Read/Written. Every additional index adds write amplification; do not add speculative indexes.
+
+## D. Mobilization Batch lifecycle
+
+Candidate states:
+- `OPEN`: may accept compatible Tickets; mobilization has not started.
+- `IN_PROGRESS`: mobilization has started; may still accept compatible Tickets if PIC permits and trip is still operationally active.
+- `RETURNING`: end/return journey started; no new Tickets may be added.
+- `CLOSED`: trip cycle closed; immutable except audited correction.
+- `CANCELLED`: cancelled with reason; no new members.
+
+Candidate transitions:
+- OPEN → IN_PROGRESS: record one start event.
+- IN_PROGRESS → RETURNING: record one return/end event when the physical return begins or reaches the defined business milestone.
+- RETURNING → CLOSED: PIC confirms trip cycle closed.
+- OPEN/IN_PROGRESS → CANCELLED: authorized cancellation with reason and policy checks.
+
+If a Ticket is added after IN_PROGRESS, it inherits the existing batch trip; no second start event is created. If the batch has entered RETURNING or CLOSED, the Ticket must be assigned to another batch/new trip.
+
+The business meaning of “mobilization akhir” must be confirmed: whether it means beginning return travel, arriving back at base, or another documented milestone. The system must not infer this from Ticket completion.
+
+## E. Quota-first query and synchronization design
+
+1. Recommendation query runs only after the first successful Ticket claim, not on every page render or polling cycle.
+2. Query is scoped by exact Customer + Work Location + eligible statuses, ordered deterministically, and limited (initial candidate limit: 20).
+3. Use keyset pagination if more results are needed; do not use unbounded OFFSET scans.
+4. Do not run a separate COUNT query merely to display recommendation candidates. If a count is useful, read the maintained summary row.
+5. Reuse already synchronized Customer/Site metadata in IndexedDB; do not refetch static master data for each claim.
+6. Candidate list may be cached locally for display, but server must revalidate every selected Ticket at claim time.
+7. Claim and batch membership commands use idempotency keys and expected versions. Retries must not duplicate claims, memberships, or audit events.
+8. A selected multi-ticket claim should return per-Ticket outcomes; avoid a giant transaction whose failure on one contested Ticket blocks all other valid selections.
+9. Mobilization event writes occur only when the physical event occurs. Do not create one start/end record per Ticket.
+10. Local-first work stores drafts and attachments locally; shared claim, batch membership, batch lifecycle, verification, and cancellation remain server-authoritative.
+
+## F. Security and concurrency invariants
+
+- One Ticket can have at most one active claim.
+- One Ticket can have at most one active executor.
+- A Ticket may belong to at most one active Mobilization Batch unless an explicit split/reassignment workflow is later approved.
+- Only the batch PIC or authorized Supervisor may add/remove Tickets or change batch lifecycle.
+- Only eligible claimed Tickets may be attached to a batch.
+- Team members may execute separate Tickets only if they are authorized members of the batch's assigned team and have the relevant location scope.
+- A batch cannot mix Customers or incompatible physical Work Locations/Sites.
+- Two concurrent claims for one Ticket resolve to exactly one winner.
+- Batch membership and claim state must not be treated as the same fact.
+- A stale offline client cannot silently add a Ticket to a closed/returning batch.
+- Every claim, assignment, batch attachment, detach, mobilization event, cancellation, and override is auditable.
+
+## G. Revised performance acceptance tests
+
+The local host-like simulation must compare the old Group Claim workflow against this new Ticket-centric workflow using identical synthetic business volumes.
+
+Required scenarios:
+- Single Ticket claim with no recommendations.
+- One Ticket claim followed by recommendation retrieval for same Customer/Site.
+- Select a subset and select all eligible recommendations.
+- Recommendation list at 0, 1, 20, and >20 candidates.
+- Two users concurrently claim the same Ticket.
+- Two users concurrently claim different Tickets for the same Customer/Site.
+- Add a Ticket to an OPEN batch.
+- Add a Ticket to an IN_PROGRESS batch.
+- Reject addition to RETURNING/CLOSED/CANCELLED batch.
+- Multiple Technicians execute separate Tickets in one batch.
+- Pending, revision, verification, cancellation, and Ticket reassignment.
+- Batch start/end event written exactly once per trip cycle.
+- Offline work and incremental sync, including stale version and retry cases.
+
+Measure complete business cycles, not just one SQL statement:
+- D1 Rows Read and Rows Written including index maintenance;
+- SQL statement count and Worker requests;
+- P50/P95/P99;
+- writes per Ticket lifecycle;
+- recommendation scan cost per candidate;
+- batch membership and event write cost;
+- full daily workload for initial and 8–15x Ticket-volume scenarios;
+- all modules under the 3.5M Rows Read / 70K Rows Written budget.
+
+No hosted D1 test until local simulation passes all correctness gates and the modeled full-system daily quota stays within target with reserve.
+
+## H. Remaining business decisions
+
+1. Is the batch PIC always the Technician who claims the first Ticket, or can a Supervisor create/assign the batch and designate a different PIC?
+2. Can a Supervisor claim/dispatch a Ticket on behalf of a Technician, or must the Technician claim their own Ticket?
+3. Can a Technician join an existing batch after another Technician started mobilization, and what explicit authorization is required?
+4. What exact physical location key defines compatibility: customer site, mine/site + area, workshop, coordinates/geofence, or a controlled work-location master?
+5. What is the exact meaning and evidence requirement for mobilization start and mobilization end?
+6. Can a Ticket be removed from a batch after mobilization starts? If yes, which roles and reasons are required?
+7. What happens if a batch has one Pending Ticket while other Tickets are ready for return/closure?
+8. Is there a maximum batch duration or rule for carrying it across shifts/days?
+9. Are all recommended Tickets visible to every authorized Technician, or filtered by skill, assignment, priority, and equipment access?
+10. Is multi-ticket claim selection independent per Ticket (recommended) or all-or-nothing?
+
+## I. Current decision status
+
+**Accepted by user:**
+- Retire Ticket Group as the primary operational object.
+- Keep Tickets independent.
+- Use dynamic Mobilization Batch to share mobilization.
+- After the first Ticket claim, recommend other queued Tickets for the same Customer; user may select some or all.
+- Allow adding eligible Tickets to an active batch.
+- Multiple Technicians in the same assigned team may execute different Tickets in the batch, with individual Ticket accountability and one batch PIC/coordinator.
+- Optimize for D1 quota; no hosted testing until local simulation meets the agreed thresholds.
+
+**Still provisional / not approved:**
+- Exact schema and indexes.
+- PIC assignment and dispatch permissions.
+- Work-location compatibility rules.
+- Mobilization event semantics.
+- Ticket and batch state transition details.
+- Query and write-cost results.
+- Production implementation.
+
+**Stage 1 remains in design.** No application source code, DDL migration, hosted D1 request, production deployment, KKH change, PR merge, or paid service was performed by this addendum.
