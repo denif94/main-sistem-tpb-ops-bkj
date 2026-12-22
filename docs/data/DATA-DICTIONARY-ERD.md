@@ -3,7 +3,7 @@
 | Metadata | Value |
 |---|---|
 | Document ID | PTTPB-DATA-001 |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Logical data model baseline |
 | Depends on | `/PRD.md`, Architecture Specification |
 | Scope | Phase 1 |
@@ -209,8 +209,8 @@ Fields:
 - `created_at/by, updated_at/by`
 
 ### 6.3 `ticket_number_sequences` and `group_number_sequences`
-- Ticket sequence key: `(location_code_snapshot, creation_year)`; atomic increment.
-- Group sequence key: `(customer_id, location_id)`; atomic increment.
+- Ticket reference is opaque, globally unique, system-generated, and independent of provisional Customer/Location; internal immutable ticket_id is authoritative.
+- Group reference is opaque, globally unique, system-generated, and independent of provisional Customer/Location; internal immutable ticket_group_id is authoritative.
 - Never use a client-generated number as authoritative.
 - Sequence changes and Ticket/Group insertion must be in one transaction.
 
@@ -325,9 +325,9 @@ Required:
 - Unique `(customer_id, location_code)`.
 - One Primary Location per Active Customer.
 - Unique Ticket Number.
-- Unique Ticket sequence key.
+- Unique Ticket reference.
 - Unique Group Number.
-- Unique Group sequence key.
+- Unique Group reference.
 - One active Processor Lock per Ticket.
 - One active Batch per Group.
 - One open Installation Period per Device.
@@ -356,9 +356,9 @@ Recommended indexes:
 **Locked:** one Ticket per vehicle/work item; one main PIC per Group; one active Processor per Ticket; one physical device installed on one Customer at a time; one open installation period per device.
 
 **Open before physical schema migration:**
-1. Confirm whether one Ticket can target multiple physical devices. Current baseline models one primary device reference; if multiple are needed, use `ticket_devices(ticket_id, device_id, relation_type)`.
-2. Finalize Group-vs-Ticket scope for all eight workflow stages.
-3. Confirm whether Ticket Group can be created before Customer/Location validation and how official Group Number is assigned when provisional.
+1. Closed by owner: one Ticket targets exactly one physical device. Different device categories on the same vehicle require separate Tickets.
+2. Closed: use the authoritative Group/Ticket scope in `docs/workflow/STAGE-DICTIONARY.md`.
+3. Closed: Ticket Group may be created with provisional Customer/Location references; opaque stable Group reference is issued independently of validation.
 4. Confirm precise type and allowed values for Features, Vehicle Type, Channel Count, Memory Card range, and configurable Repair Actions.
 5. Decide whether identity values are normalized case-insensitively and how phone/GSM formatting is canonicalized.
 
