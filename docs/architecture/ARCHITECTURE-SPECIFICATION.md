@@ -264,3 +264,40 @@ These are implementation questions, not reasons to reopen settled Discovery:
 7. Load/concurrency targets derived from measured users and usage.
 
 **End of Architecture Specification**
+
+
+## 16. Owner Decision Update — Rp0 and Cloudflare Baseline
+
+### Mandatory cost policy
+- Total recurring service cost must remain Rp0: hosting, API/backend, database, object storage, and required platform components.
+- No paid plan, paid overage, automatic upgrade, or billing-enabled fallback may be activated without new explicit owner approval.
+- Free-tier request, read, write, CPU per invocation, and storage limits are accepted.
+- Monitor quota usage and notify both Superusers before limits are reached. At quota exhaustion, reject/defer only affected operations, preserve existing data, and show recovery guidance. Never route traffic silently to a paid service.
+
+### Preferred Cloudflare composition
+- Cloudflare Pages for static PWA hosting.
+- Cloudflare Workers for API/business logic.
+- Cloudflare D1 for relational data, subject to concurrency/atomicity proof tests.
+- Cloudflare R2 for private primary photo/object storage.
+- Use provider subdomain; purchased custom domain is not required.
+- Revalidate official limits and terms immediately before deployment.
+
+Published free limits observed during this update: Workers 100,000 requests/day and 10 ms CPU per invocation; D1 5 million rows read/day, 100,000 rows written/day, and 5 GB total database storage; R2 10 GB-month storage, 1 million Class A operations/month, and 10 million Class B operations/month. These are planning references, not guarantees of future limits.
+
+### Photo archive policy
+- R2 is the primary online object store; company-controlled local storage is the long-term archive.
+- Complete photo migration must occur at least once every 12 months.
+- Migrate earlier when storage reaches the near-quota alert threshold (baseline 80%, configurable downward where lead time requires).
+- Archive package includes accepted evidence files, immutable file IDs, Ticket/Group relation, capture/upload timestamps, retention metadata, checksums, and searchable index/manifest.
+- Encrypt archive media and backup; restrict access to authorized custodians.
+- Verify file count, byte count, and cryptographic checksums after copy. Keep cloud source until verification and independent backup confirmation succeed.
+- Only then may primary cloud objects be deleted; retain database metadata and archive locator.
+- Archived evidence retrieval is a controlled Superuser operation. Restore selected files to a temporary protected location or approved workstation; log requester, operator, file IDs, purpose, time, and result.
+- Archive migration is not deletion or retention expiry. Existing evidence retention rules remain in force.
+
+### Quota response
+1. Alert Superusers at 80% of applicable storage quota and show current usage/trend.
+2. Trigger early migration before quota exhaustion; do not wait for annual cycle if capacity is nearing full.
+3. At hard quota exhaustion, stop affected new uploads/writes safely; never automatically delete existing evidence.
+4. Preserve queued work and local offline evidence; show Pending Upload/Storage Capacity status.
+5. Resume only after capacity is safely available and integrity checks pass.
