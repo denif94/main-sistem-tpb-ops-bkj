@@ -64,6 +64,26 @@ try {
     if (await stored.blob.text() !== "offline photo bytes") throw new Error("BROWSER_OFFLINE_BLOB_NOT_PERSISTED");
     results.push("IndexedDB accepted command and Blob while browser network was offline");
 
+    let atomicFailureObserved = false;
+    try {
+      await enqueueCommand(db, {
+        commandId: "cmd-atomic-fail", ticketId: "ticket-atomic-fail",
+        commandType: "SAVE_DRAFT", expectedVersion: 1,
+        payloadSha256: "c".repeat(64), payload: {draft:true}, createdAt: 20,
+        evidence: [
+          {localId:"duplicate-evidence", sha256:"d".repeat(64), blob:new Blob(["first"])},
+          {localId:"duplicate-evidence", sha256:"d".repeat(64), blob:new Blob(["duplicate"])}
+        ]
+      });
+    } catch {
+      atomicFailureObserved = true;
+    }
+    if (!atomicFailureObserved) throw new Error("BROWSER_ATOMIC_FAILURE_NOT_REJECTED");
+    const failedCommand = await getCommand(db, "cmd-atomic-fail");
+    const failedEvidence = await getEvidence(db, "duplicate-evidence");
+    if (failedCommand || failedEvidence) throw new Error("BROWSER_COMMAND_EVIDENCE_PARTIAL_COMMIT");
+    results.push("duplicate evidence failure rolled back the command and all evidence atomically");
+
     const page1 = await listReadyCommands(db, {limit:1});
     const page2 = await listReadyCommands(db, {limit:1, after:page1.nextCursor});
     if (page1.items[0].commandId !== "cmd-a" || page2.items[0].commandId !== "cmd-b" || !page1.hasMore || page2.hasMore) {
