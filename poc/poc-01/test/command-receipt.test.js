@@ -1,4 +1,4 @@
-// Local protocol model only; not an implemented production Worker handler.
+// Local protocol model only; not an implemented production Worker handler. Tests run under vitest.ddl.config.js.
 import { beforeAll, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 
