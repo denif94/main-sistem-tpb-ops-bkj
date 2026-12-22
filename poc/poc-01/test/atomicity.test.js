@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import {
   claimGroup, startWork, registerIdentity, closeIdentityAndDeactivate,
-  allocateGroup, allocateTicket, cancelGroup, completeTicket, injectAtomicFailure
+  allocateGroup, allocateTicket, createGroupWithFirstTicket, cancelGroup, completeTicket, injectAtomicFailure
 } from "../src/operations.js";
 
 const db = env.DB;
@@ -10,9 +10,11 @@ const id = (prefix) => prefix + "-" + crypto.randomUUID();
 
 async function seedGroup(ticketCount = 3) {
   const groupId = id("group");
-  await allocateGroup(db, { groupId });
-  const ticketIds = [];
-  for (let i = 0; i < ticketCount; i++) {
+  const first = await createGroupWithFirstTicket(db, {
+    groupId, ticketId: id("ticket")
+  });
+  const ticketIds = [first.ticket.ticket_id];
+  for (let i = 1; i < ticketCount; i++) {
     const ticketId = id("ticket");
     await allocateTicket(db, { ticketId, groupId });
     ticketIds.push(ticketId);
@@ -130,12 +132,12 @@ describe("POC-01 D1 atomicity and concurrency", () => {
 
   it("D: allocates 10,000 Ticket and 2,000 Group references concurrently without duplicates", async () => {
     const groupIds = Array.from({ length: 2000 }, () => id("group"));
-    const groups = await concurrentMap(groupIds, 50, groupId => allocateGroup(db, { groupId }));
-    expect(new Set(groups.map(x => x.ticket_group_number)).size).toBe(2000);
-
-    const firstTickets = await concurrentMap(groupIds, 50, groupId =>
-      allocateTicket(db, { ticketId: id("ticket"), groupId })
+    const groups = await concurrentMap(groupIds, 50, groupId =>
+      createGroupWithFirstTicket(db, { groupId, ticketId: id("ticket") })
     );
+    expect(new Set(groups.map(x => x.group.ticket_group_number)).size).toBe(2000);
+
+    const firstTickets = groups.map(x => x.ticket);
     const extraTicketIds = Array.from({ length: 8000 }, () => id("ticket"));
     const extraTickets = await concurrentMap(extraTicketIds, 50, ticketId =>
       allocateTicket(db, { ticketId, groupId: groupIds[0] })
