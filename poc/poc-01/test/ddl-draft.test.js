@@ -596,6 +596,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       "UPDATE queue_pagination_fixture SET status='PENDING' WHERE ticket_id=? AND status='QUEUED'"
     ).bind("write-base").run();
 
+    await db.prepare("DROP INDEX ix_queue_pagination_location_status_created").run();
     await db.prepare(`
       CREATE INDEX ix_queue_pagination_location_created
       ON queue_pagination_fixture(work_location_id, created_at, ticket_id, status)
@@ -608,6 +609,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const orderedIndexPage2 = await execute(null, page1.rows.at(-1));
     const orderedIndexCustomer = await execute("c07", null);
 
+    await db.prepare("DROP INDEX ix_queue_pagination_customer_location_status_created").run();
     await db.prepare(`
       CREATE INDEX ix_queue_pagination_location_customer_created
       ON queue_pagination_fixture(work_location_id, customer_id, created_at, ticket_id, status)
@@ -648,11 +650,11 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
           insertRowsWritten: Number(baselineInsert.meta?.rows_written ?? NaN),
           statusUpdateRowsWritten: Number(baselineUpdate.meta?.rows_written ?? NaN)
         },
-        plusOrderedIndex: {
+        afterReplacingLocationIndex: {
           insertRowsWritten: Number(orderedIndexInsert.meta?.rows_written ?? NaN),
           statusUpdateRowsWritten: Number(orderedIndexUpdate.meta?.rows_written ?? NaN)
         },
-        plusCustomerIndex: {
+        afterReplacingCustomerIndex: {
           insertRowsWritten: Number(customerIndexInsert.meta?.rows_written ?? NaN),
           statusUpdateRowsWritten: Number(customerIndexUpdate.meta?.rows_written ?? NaN)
         }
