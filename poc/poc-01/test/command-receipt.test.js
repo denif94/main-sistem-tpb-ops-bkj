@@ -30,6 +30,17 @@ async function seedTicket(ticketId, { status = "QUEUED", version = 1 } = {}) {
 }
 
 async function submitCommand({ ticketId, commandId, payloadHash, expectedVersion, injectFailure = false }) {
+  // Authenticate the bound user/device before either executing or replaying a receipt.
+  const principal = await db.prepare(`
+    SELECT u.status AS user_status, d.status AS device_status
+    FROM users u
+    JOIN devices d ON d.user_id = u.user_id
+    WHERE u.user_id = 'idem-u1' AND d.device_id = 'idem-dev1'
+  `).first();
+  if (!principal || principal.user_status !== "ACTIVE" || principal.device_status !== "ACTIVE") {
+    return { kind: "UNAUTHORIZED", replayed: false };
+  }
+
   const existing = await db.prepare(receiptLookup)
     .bind("idem-u1", "idem-dev1", commandId).first();
 
@@ -79,7 +90,30 @@ async function submitCommand({ ticketId, commandId, payloadHash, expectedVersion
         : { kind: "REPLAY", replayed: true, response: JSON.parse(racedReceipt.response_json) };
     }
 
-    const conflictResponse = { ok: false, code: "STALE_VERSION", ticketId, expectedVersion };
+    const current = await db.prepare(
+      "SELECT status, version FROM tickets WHERE ticket_id=?"
+    ).bind(ticketId).first();
+
+    // Missing entities and same-version invalid transitions are not stale-version
+    // conflicts; do not persist them as terminal command receipts.
+    if (!current) return { kind: "NOT_FOUND", replayed: false };
+    if (Number(current.version) === Number(expectedVersion)) {
+      return {
+        kind: "INVALID_STATE",
+        replayed: false,
+        currentStatus: current.status,
+        currentVersion: Number(current.version)
+      };
+    }
+
+    const conflictResponse = {
+      ok: false,
+      code: "STALE_VERSION",
+      ticketId,
+      expectedVersion,
+      currentVersion: Number(current.version),
+      currentStatus: current.status
+    };
     await db.prepare(`
       INSERT OR IGNORE INTO command_receipts (
         receipt_id, actor_user_id, device_id, command_id, command_type,
@@ -140,7 +174,7 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     expect(Number(receipts.n)).toBe(1);
   });
 
-  it("does not create an event or receipt when a competing command has already advanced the Ticket version", async () => {
+  it("persists a terminal conflict receipt when the Ticket version has advanced", async () => {
     const ticketId = "idem-ticket-stale";
     await seedTicket(ticketId, { status: "IN_PROGRESS", version: 2 });
     const result = await submitCommand({
@@ -152,6 +186,48 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     expect(receipt.outcome).toBe("CONFLICT");
     expect(JSON.parse(receipt.response_json)).toEqual(result.response);
     expect(Number(event.n)).toBe(0);
+  });
+
+  it("does not persist a receipt for a missing Ticket or a same-version invalid state", async () => {
+    const missing = await submitCommand({
+      ticketId: "idem-ticket-does-not-exist", commandId: "idem-cmd-not-found",
+      payloadHash: "4".repeat(64), expectedVersion: 1
+    });
+    expect(missing.kind).toBe("NOT_FOUND");
+
+    const invalidTicketId = "idem-ticket-invalid-state";
+    await seedTicket(invalidTicketId, { status: "IN_PROGRESS", version: 1 });
+    const invalid = await submitCommand({
+      ticketId: invalidTicketId, commandId: "idem-cmd-invalid-state",
+      payloadHash: "5".repeat(64), expectedVersion: 1
+    });
+    expect(invalid.kind).toBe("INVALID_STATE");
+
+    const receipts = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id IN ('idem-cmd-not-found','idem-cmd-invalid-state')"
+    ).first();
+    expect(Number(receipts.n)).toBe(0);
+  });
+
+  it("does not execute or replay commands from a revoked device", async () => {
+    await db.prepare(
+      "UPDATE devices SET status='REVOKED', revoked_at=20, revoked_by='idem-u1', revoke_reason_code='TEST_REVOKE' WHERE device_id='idem-dev1'"
+    ).run();
+
+    const result = await submitCommand({
+      ticketId: "idem-ticket-revoked-device", commandId: "idem-cmd-revoked-device",
+      payloadHash: "6".repeat(64), expectedVersion: 1
+    });
+    expect(result.kind).toBe("UNAUTHORIZED");
+
+    const receipt = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id='idem-cmd-revoked-device'"
+    ).first();
+    expect(Number(receipt.n)).toBe(0);
+
+    await db.prepare(
+      "UPDATE devices SET status='ACTIVE', revoked_at=NULL, revoked_by=NULL, revoke_reason_code=NULL WHERE device_id='idem-dev1'"
+    ).run();
   });
 
   it("rolls back Ticket state, event, and receipt together when a batch statement fails", async () => {
