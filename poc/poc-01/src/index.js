@@ -1,5 +1,5 @@
 import {
-  claimGroup, startWork, allocateGroup, allocateTicket, cancelGroup,
+  claimGroup, startWork, allocateGroup, allocateTicket, createGroupWithFirstTicket, cancelGroup,
   registerIdentity, closeIdentityAndDeactivate, completeTicket, injectAtomicFailure
 } from "./operations.js";
 
@@ -30,7 +30,11 @@ export default {
         await cancelGroup(env.DB, body);
         return json({ ok: true });
       }
-      if (path === "/poc/group/allocate") return json(await allocateGroup(env.DB, body), 201);
+      if (path === "/poc/group/allocate") {
+        return json(await createGroupWithFirstTicket(env.DB, {
+          groupId: body.groupId, ticketId: body.firstTicketId
+        }), 201);
+      }
       if (path === "/poc/ticket/allocate") return json(await allocateTicket(env.DB, body), 201);
       if (path === "/poc/ticket/resolve-provisional") {
         const result = await env.DB.prepare(`
@@ -62,14 +66,16 @@ export default {
       if (path === "/poc/seed/group") {
         const ticketCount = Math.max(1, Math.min(10, Number(body.ticketCount) || 1));
         const groupId = newId("group");
-        const group = await allocateGroup(env.DB, { groupId });
-        const tickets = [];
-        for (let i = 0; i < ticketCount; i++) {
+        const first = await createGroupWithFirstTicket(env.DB, {
+          groupId, ticketId: newId("ticket")
+        });
+        const tickets = [first.ticket];
+        for (let i = 1; i < ticketCount; i++) {
           tickets.push(await allocateTicket(env.DB, {
             ticketId: newId("ticket"), groupId
           }));
         }
-        return json({ groupId, group, tickets }, 201);
+        return json({ groupId, group: first.group, tickets }, 201);
       }
       if (path === "/poc/seed/status") {
         const result = await env.DB.prepare(
