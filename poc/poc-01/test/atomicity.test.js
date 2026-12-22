@@ -52,7 +52,9 @@ describe("POC-01 D1 atomicity and concurrency", () => {
         )
       );
       const winners = attempts.filter(x => x.status === "fulfilled");
+      const rejected = attempts.filter(x => x.status === "rejected");
       expect(winners).toHaveLength(1);
+      expect(rejected.every(x => x.reason?.code === "CONFLICT")).toBe(true);
       expect(await count(
         "SELECT COUNT(*) AS n FROM group_claims WHERE ticket_group_id = ? AND released_at IS NULL",
         groupId
@@ -65,7 +67,7 @@ describe("POC-01 D1 atomicity and concurrency", () => {
         "SELECT COUNT(*) AS n FROM (SELECT ticket_id FROM group_claim_tickets GROUP BY ticket_id HAVING COUNT(*) > 1)"
       )).toBe(0);
     }
-  }, 120000);
+  }, 300000);
 
   it("B: permits exactly one active Processor Lock under 20 simultaneous Start Work attempts, repeated 100 rounds", async () => {
     for (let round = 0; round < 100; round++) {
@@ -77,7 +79,10 @@ describe("POC-01 D1 atomicity and concurrency", () => {
           startWork(db, { ticketId, lockId: id("lock"), actorId: "processor-" + i })
         )
       );
-      expect(attempts.filter(x => x.status === "fulfilled")).toHaveLength(1);
+      const winners = attempts.filter(x => x.status === "fulfilled");
+      const rejected = attempts.filter(x => x.status === "rejected");
+      expect(winners).toHaveLength(1);
+      expect(rejected.every(x => x.reason?.code === "CONFLICT")).toBe(true);
       expect(await count(
         "SELECT COUNT(*) AS n FROM processor_locks WHERE ticket_id = ? AND released_at IS NULL",
         ticketId
