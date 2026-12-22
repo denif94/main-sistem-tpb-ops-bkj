@@ -119,6 +119,7 @@ export default {
       const overloaded = /overload|too many|temporarily unavailable|timeout/i.test(message);
       const constraintConflict = /UNIQUE constraint failed|FOREIGN KEY constraint failed|CHECK constraint failed|NOT NULL constraint failed/i.test(message);
       const status = overloaded ? 503 :
+        error.code === "INVALID_INPUT" ? 400 :
         (error.code === "CONFLICT" || constraintConflict) ? 409 : 500;
       return json(
         { error: error.code || (constraintConflict ? "DATABASE_CONSTRAINT_CONFLICT" : "POC_OPERATION_FAILED"), message },
