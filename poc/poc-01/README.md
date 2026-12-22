@@ -47,8 +47,9 @@ Remote execution is a separate step and must not be enabled until a dedicated te
 3. Apply the migration to that test database only.
 4. Deploy the POC Worker to the test environment only.
 5. Set the Worker secret with `npx wrangler secret put POC_SECRET --env test`.
-6. Run `npm run test:remote` with `POC_BASE_URL` and `POC_SECRET` set in the local shell.
-7. Record request logs and database snapshots.
+6. In PowerShell, set `$env:POC_BASE_URL="https://<test-worker>.workers.dev"` and `$env:POC_SECRET="<secret>"`.
+7. Run `npm run test:remote` from this directory.
+8. Record request logs and database snapshots. The script prints a JSON summary; preserve it as the POC evidence.
 6. Confirm the account remains on the free plan and no paid fallback is enabled.
 
 The current Vitest suite is local. A remote-runner extension is required before the hosted test can be reported as passed. Do not interpret local Vitest success as a hosted concurrency result.
