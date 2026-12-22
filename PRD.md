@@ -46,7 +46,7 @@ The system will establish a controlled operational record for Master Data and Ti
 6. Support offline progress for previously claimed work with safe synchronization.
 7. Preserve history, auditability, and data integrity.
 8. Provide standard operational reports.
-9. Keep the initial implementation cost-conscious, maintainable, and suitable for future module expansion.
+9. Keep the implementation at mandatory Rp0 recurring service cost, maintainable, and suitable for future module expansion.
 
 ## 3. Scope
 
@@ -325,10 +325,10 @@ Rules:
 3. Group may exist without official Customer Work Order reference.
 4. Each Ticket has independent vehicle, status, Processor, progress, evidence, and history.
 5. One blocked Ticket does not block other Tickets in the Group.
-6. Ticket Number format: `(LOCATION CODE)-(TICKET CREATION YEAR)-XXXX`, e.g. `KPC-2026-0001`.
-7. Ticket sequence is globally unique for the combination Location Code + year, including if the same Location Code appears under different Customers.
-8. Ticket Group Number format: `(CUSTOMER CODE)-(LOCATION CODE)-XXXX`, e.g. `CUST-KPC-0001`.
-9. Group sequence resets per Customer + Location.
+6. Ticket Number is a stable, globally unique, system-generated reference; it does not encode Customer or Location.
+7. Ticket reference uniqueness is global and independent of provisional Customer/Location resolution.
+8. Ticket Group Number is a stable, globally unique, system-generated reference; it does not encode Customer or Location.
+9. Group reference generation is independent of provisional Customer/Location resolution.
 10. All users may create Tickets online.
 11. Customer autocomplete searches Customer Name or Code. If no match after complete input, manual provisional entry is allowed.
 12. Vehicle ID autocomplete becomes available after Customer selection and is filtered to that Customer. If no match, manual provisional entry is allowed.
@@ -623,7 +623,7 @@ Rules:
 - Reminders before deletion/archive at 90, 30, and 7 days.
 - Ticket, audit, and history records are permanent.
 - After primary retention, photos move to company-maintained offline archive.
-- Archive metadata/index remains searchable in the app; Superuser/technical operator can recover archived photos.
+- Archive metadata/index remains searchable in the app; Superuser can recover archived photos through a controlled procedure, with any assisting technical person directly supervised and recorded.
 - Delete primary photo only after archive integrity is verified.
 - If archive fails, retain primary photo and alert Superuser.
 - Master Data photos follow device lifecycle/history requirements and are not automatically deleted while history requires them.
@@ -640,9 +640,9 @@ Backup baseline:
 - Two separate storage locations and periodic offline copy.
 - RPO target 12 hours; RTO target 24 hours, subject to testing.
 - Backup includes database, system configuration, audit log, photos, and photo archives.
-- Backup failure notifies Superuser and technical operator and records failure/time.
+- Backup failure notifies both Superusers and records failure/time.
 - Restore test every 3 months.
-- Superuser requests and approves recovery; technical operator executes.
+- Superuser requests and approves recovery; execution is performed by the Superuser or a directly supervised technical person, with the accountable Superuser recorded.
 - Google Drive is storage/backup, not a transactional database. Do not represent it as a transactional DB.
 - Backup schedule alone does not prove RPO/RTO; restore tests are required.
 
