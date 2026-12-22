@@ -1,10 +1,7 @@
 // Browser-local offline outbox prototype. Not yet wired to a production PWA or Worker API.
 function requestResult(request) {
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => {
-      request.result.onversionchange = () => request.result.close();
-      resolve(request.result);
-    };
+    request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
@@ -46,7 +43,11 @@ export function openOfflineStore(name, indexedDBFactory = globalThis.indexedDB) 
         evidence.createIndex("byUploadState", "uploadState", { unique: false });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => database.close();
+      resolve(database);
+    };
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open connection"));
   });
