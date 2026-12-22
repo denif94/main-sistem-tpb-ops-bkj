@@ -1,6 +1,6 @@
 # PT TPB D1 Query Budget and Local Simulation Plan v0.1
 
-**Status:** Test specification; no D1 workload has been executed from this document.  
+**Status:** Local Workers D1-compatible simulations are being executed and recorded below; no hosted Cloudflare D1 workload has been run.  
 **Branch:** `architecture/pttpb-redesign-stage-1`  
 **Related:** DDL Draft v0.1, DDL Structural Audit, workload assumptions in project context.
 
@@ -92,7 +92,7 @@ Specific paths still requiring evidence:
 - Ticket and Batch event history.
 - Receipt lookup and retention/archival scans.
 
-Do not add the candidate competency indexes listed in the structural audit until this experiment demonstrates benefit.
+The user-skill eligibility index `ix_user_skills_claim_eligibility(user_id, skill_id, verification_status)` has now demonstrated a local benefit and is retained in the review DDL: 5,149 to 60 Rows Read (98.83% reduction) over nine synthetic claim attempts with 1,000 unrelated user-skill rows, at one additional Rows Written per user-skill insert. No `ticket_skill_requirements` index is added because its net benefit has not been demonstrated.
 
 ## 6. Acceptance criteria
 
@@ -114,19 +114,43 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 
 ## 7. Current status
 
-- Dedicated local Workers D1-compatible DDL harness executed successfully in GitHub Actions run #34: POC 17/17 and DDL 5/5 tests passed.
-- Expanded query tests passed in run #35: DDL 6/6, including a 10,000-Ticket recommendation query.
-- Candidate index experiment passed in run #36: DDL 7/7. The candidate composite index was rejected because it did not reduce Rows Read or remove the temporary sort and increased one measured Ticket insert from 5 to 6 Rows Written.
-- 100,000-Ticket sorted recommendation query in run #37 returned 20 rows but read 9,996 rows and used a temporary B-tree for ordering.
-- Run #42 passed: POC 17/17 and DDL 9/9. With sorting removed, an indexed Work Location + actionable-status query returned 10 rows at 11 Rows Read. Customer + Work Location returned 10 rows at 11 Rows Read. Search was separately diagnosed as expensive and has since been removed from the Ticket queue design.
-- The earlier numeric Vehicle ID search fixture was exploratory only and is no longer relevant to the Ticket queue because the search option has been removed. Vehicle ID remains outside the current DDL model.
-- Detailed measurements and interpretation: `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
-- Schema/constraint smoke tests now pass locally. The first-page queue query looks efficient in this fixture, but stable pagination, broad text search, full eligibility predicates, and complete command-cycle Rows Read/Rows Written replay are not yet proven.
-- Failure injection across every command boundary, command receipt replay/payload mismatch, stale version/device revocation, competency eligibility, and all-module daily workload remain untested.
-- Hosted D1: prohibited at this stage.
+### Latest validated local snapshot — Run #122
 
-**Decision: HOLD.** Adopt unsorted first-page retrieval as the leading candidate, not as a production-approved query. Next prove stable indexed keyset pagination and Customer-filter query efficiency with the revised 100,000-row fixture, then add full Work Location authorization, competency, active claim/execution exclusions, and full command-cycle read/write accounting. Do not prepare a production migration or run hosted D1 yet.
+GitHub Actions Run #122 (`51202642615`) completed successfully:
 
+- Existing POC-01 local Workers D1-compatible tests: 17/17.
+- PT TPB DDL and command receipt/idempotency tests: 28/28 (16 DDL + 12 command receipt).
+- IndexedDB outbox tests: 9/9.
+- Real Chromium offline-storage checks: 6/6.
+- Total: 54 automated tests and 6 browser checks passed.
+
+Key measured paths in the same local D1-compatible environment:
+
+| Scenario | Rows Read | Rows Written | Scope |
+|---|---:|---:|---|
+| One full 10-command Ticket lifecycle | 78 | 155 | One synthetic Ticket, includes Pending and resume in a second Batch |
+| Ten parallel seven-command Ticket lifecycles | 665 total | 970 total | Ten independent Tickets, ten Technician actors, one Customer/Work Location |
+| Competency lookup, no user-skill index | 5,149 | — | Nine claim attempts, 1,000 unrelated user-skill rows |
+| Competency lookup, with user-skill index | 60 | — | Same fixture; 98.83% lower Rows Read |
+| User-skill insert, no index / with index | — | 2 / 3 | One additional index row write per user-skill insert |
+
+Additional correctness evidence:
+- Ten independent concurrent Ticket lifecycles closed all ten Tickets, released all ten Claims, closed all ten Batches, and left zero active executions or memberships.
+- Ten actors racing for one Ticket produced one winner and nine conflicts; nine other Tickets were independently claimable.
+- Claim authorization rejected expired/future location scopes, expired Team membership, inactive users, wrong role, wrong Team, and missing scope.
+- Competency gate rejected missing, pending, rejected, expired, insufficient-level, and inactive-Skill credentials; expired requirement policies and optional requirements did not block.
+- IndexedDB/Chromium tests covered v1-to-v2 migration, network-offline storage, evidence rollback, bounded pagination, terminal conflict preservation, and full page-reload persistence.
+
+### What is still unproven
+
+- All measurements above are local Workers D1-compatible or real-browser tests, not hosted D1 metering.
+- Ten-actor lifecycle is a synthetic SQL model, not production Worker handlers or the complete Ticket Report workflow.
+- The complete daily workload across Ticketing/Reports, KKH, SK24J, P2H, and other modules has not been simulated end-to-end.
+- Actual IndexedDB-to-Worker sync, R2 uploads, server-side attachment hash verification, resumable uploads, and orphan cleanup remain unimplemented.
+- Full authorization middleware, Supervisor dispatch, competency administration, role/scope changes, and Superuser recovery are not end-to-end tested.
+- Daily aggregate projections against the 3.5M Rows Read / 70K Rows Written ceilings remain pending.
+
+**Decision: HOLD.** Local correctness and selected query paths have progressed, but whole-system capacity is not yet proven. Hosted D1 remains prohibited until the full local workload model meets the agreed reserve thresholds.
 
 ### Queue UI revision (Dec 22, 2026)
 - Search has been removed from the Ticket queue; no Vehicle ID or free-text search query is executed from this screen.
@@ -134,7 +158,7 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 - No automatic business sorting and no status filter in the UI.
 - Backend continues to enforce actionable Ticket statuses and authorized Work Location.
 - Page size is 10.
-- Customer-only filter retest is pending; see `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
+- Customer-only filter retest passed locally; see `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
 
 
 ### Customer-only queue filter retest — Run #49
