@@ -460,3 +460,12 @@ Verification reminder repeats every 24 hours while Awaiting Verification. Stop w
 22. Reinstallation reuses same device record and creates a new period.
 
 **End of State & Transaction Specification**
+
+
+## 20. Owner Decision Update — Ticket Lock and Stage Execution
+
+- A Ticket must obtain an acknowledged server-side Processor Lock while online before any offline work/progress/evidence for that Ticket is permitted.
+- Offline mode may append progress only under the already acknowledged lock; it cannot create, renew, or transfer a server lock.
+- If lock acquisition cannot be confirmed, the Ticket cannot enter Start Work or accept offline work. It remains queued/claimed as appropriate until online lock confirmation.
+- One Ticket represents one physical device. GPS and Dashcam work on the same vehicle are separate Tickets.
+- Stage Dictionary is normative and must be used by UI, API validation, transaction rules, and acceptance tests.
