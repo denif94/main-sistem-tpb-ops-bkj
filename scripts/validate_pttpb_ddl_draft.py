@@ -36,7 +36,7 @@ def main():
                ("team1", "TEAM-1", "Team One", "ACTIVE", 1, 1))
     db.execute("INSERT INTO team_memberships VALUES (?,?,?,?,?,?,?,?,?)",
                ("tm1", "team1", "u1", 1, None, "ACTIVE", "u1", 1, 1))
-    db.execute("INSERT INTO user_location_scopes VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO user_location_scopes VALUES (?,?,?,?,?,?,?,?,?,?)",
                ("scope1", "u1", "l1", 1, None, "ACTIVE", "u1", "ASSIGNMENT",
                 1, 1, 1))
     db.execute("INSERT INTO ticket_types VALUES (?,?,?,?,?,?)",
@@ -80,7 +80,7 @@ def main():
     must_fail("Ticket event DELETE guard", lambda: db.execute(
         "DELETE FROM ticket_events WHERE ticket_event_id='te1'"))
 
-    db.execute("INSERT INTO mobilization_events VALUES (?,?,?,?,?,?,?,?,?)",
+    db.execute("INSERT INTO mobilization_events VALUES (?,?,?,?,?,?,?,?)",
                ("be1", "b1", "BATCH_CREATED", "u1", 1, 1, None, None))
     must_fail("Batch event UPDATE guard", lambda: db.execute(
         "UPDATE mobilization_events SET event_type='ALTERED' WHERE mobilization_event_id='be1'"))
