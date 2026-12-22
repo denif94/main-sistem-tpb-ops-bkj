@@ -60,6 +60,7 @@ export async function enqueueCommand(db, packet) {
     }
     evidenceStore.add({
       ...item,
+      ticketId: packet.ticketId,
       commandId: packet.commandId,
       uploadState: "LOCAL_ONLY",
       commandAcked: false,
@@ -109,6 +110,46 @@ export async function markCommandConflict(db, commandId, conflictResponse) {
   await transactionDone(tx);
 }
 
+export async function reconcileConflict(db, oldCommandId, packet) {
+  const tx = db.transaction(["commands", "evidence"], "readwrite");
+  const commands = tx.objectStore("commands");
+  const evidenceStore = tx.objectStore("evidence");
+  const oldCommand = await requestResult(commands.get(oldCommandId));
+  if (!oldCommand || oldCommand.syncState !== "CONFLICT") {
+    tx.abort();
+    throw new Error("CONFLICT_COMMAND_NOT_FOUND");
+  }
+  if (packet.commandId === oldCommandId || packet.ticketId !== oldCommand.ticketId) {
+    tx.abort();
+    throw new Error("INVALID_RECONCILIATION_IDENTITY");
+  }
+  if (!Number.isInteger(packet.expectedVersion) || packet.expectedVersion <= oldCommand.expectedVersion) {
+    tx.abort();
+    throw new Error("REFRESHED_VERSION_REQUIRED");
+  }
+  for (const evidenceId of oldCommand.evidenceIds) {
+    const evidence = await requestResult(evidenceStore.get(evidenceId));
+    if (!evidence || evidence.ticketId !== oldCommand.ticketId) {
+      tx.abort();
+      throw new Error("CONFLICT_EVIDENCE_MISSING");
+    }
+  }
+  commands.add({
+    commandId: packet.commandId,
+    ticketId: oldCommand.ticketId,
+    commandType: packet.commandType,
+    expectedVersion: packet.expectedVersion,
+    payloadSha256: packet.payloadSha256,
+    payload: packet.payload,
+    evidenceIds: [...oldCommand.evidenceIds],
+    createdAt: packet.createdAt,
+    syncState: "READY",
+    conflictResponse: null,
+    supersedesCommandId: oldCommandId
+  });
+  await transactionDone(tx);
+}
+
 export async function acknowledgeAcceptedCommand(db, commandId, serverResponse) {
   const tx = db.transaction(["commands", "evidence"], "readwrite");
   const commands = tx.objectStore("commands");
@@ -123,8 +164,12 @@ export async function acknowledgeAcceptedCommand(db, commandId, serverResponse) 
     throw new Error("COMMAND_NOT_READY");
   }
   commands.delete(commandId);
-  const evidenceRows = await requestResult(evidenceStore.index("byCommandId").getAll(commandId));
-  for (const item of evidenceRows) {
+  for (const evidenceId of current.evidenceIds) {
+    const item = await requestResult(evidenceStore.get(evidenceId));
+    if (!item) {
+      tx.abort();
+      throw new Error("COMMAND_EVIDENCE_MISSING");
+    }
     evidenceStore.put({ ...item, commandAcked: true, commandResponse: serverResponse });
   }
   await transactionDone(tx);
