@@ -3,23 +3,31 @@
 | Field | Value |
 |---|---|
 | POC ID | POC-01 |
-| Status | BLOCKED — execution not started |
+| Status | LOCAL PASS — 8/8 tests; HOSTED D1 BLOCKED |
 | Platform decision | Cloudflare ecosystem selected by owner |
 | Database under test | Cloudflare D1 |
-| Test environment | Not provisioned |
-| Test commit | To be recorded after harness validation |
-| Test date/time | Not run |
+| Test environment | GitHub Actions + Cloudflare Workers Vitest/Miniflare local D1 runtime; hosted D1 not provisioned |
+| Test commit | `1637a3d02d24b30c0dfdff27ecad7e1bf87ce218` |
+| Test date/time | 2026-12-22 15:29 WITA (local runtime) |
 | Reviewer | Not assigned |
 
 ## Experiment status
 
 | Experiment | Required run | Result | Evidence |
 |---|---|---|---|
-| A. Group Batch Claim | 20 concurrent claimants × 100 rounds | BLOCKED | Not run |
-| B. Ticket Processor Lock | 20 concurrent processors × 100 rounds | BLOCKED | Not run |
-| C. Device identity uniqueness/reuse | IMEI, SN, Unit ID, GSM; GPS/Dashcam cross-category | BLOCKED | Not run |
-| D. Reference allocation | 10,000 Ticket + 2,000 Group references | BLOCKED | Not run |
-| E. Group cancellation | Failure injection + completion race | BLOCKED | Not run |
+| A. Group Batch Claim | 20 concurrent claimants × 100 rounds | LOCAL PASS | GitHub Actions run #10 |
+| B. Ticket Processor Lock | 20 concurrent processors × 100 rounds | LOCAL PASS | GitHub Actions run #10 |
+| C. Device identity uniqueness/reuse | IMEI, SN, Unit ID, GSM; GPS/Dashcam cross-category; multiple identities on one device | LOCAL PASS | GitHub Actions run #10 |
+| D. Reference allocation | 10,000 Ticket + 2,000 Group references | LOCAL PASS | GitHub Actions run #10 |
+| E. Group cancellation | Failure injection + completion race | LOCAL PASS | GitHub Actions run #10 |
+
+## Automated local D1-compatible test evidence
+
+- GitHub Actions run #10: https://github.com/denif94/app-development-roadmap/actions/runs/51000506247
+- Result: 1 test file passed; 8 tests passed; runtime 8.54 seconds.
+- Runtime: Cloudflare Workers Vitest integration using local Miniflare/workerd D1 simulation.
+- The local test suite passed all eight test cases, including 2,000 Group + 10,000 Ticket reference allocation, 20-way concurrency × 100 rounds for Group Claim and Processor Lock, identity uniqueness/reuse, inactive-claim rejection, multi-identity closure, and cancellation rollback/race checks.
+- This is local-runtime evidence only. Hosted Cloudflare D1 remains untested.
 
 ## Supplemental SQL-pattern validation (not D1 evidence)
 
