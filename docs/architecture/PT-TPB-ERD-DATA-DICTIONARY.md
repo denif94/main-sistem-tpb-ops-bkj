@@ -40,6 +40,8 @@ erDiagram
 
     TEAMS ||--o{ TEAM_MEMBERSHIPS : membership
     USERS ||--o{ TEAM_MEMBERSHIPS : member
+    USERS ||--o{ USER_LOCATION_SCOPES : authorized_scope
+    WORK_LOCATIONS ||--o{ USER_LOCATION_SCOPES : scope
     TEAMS ||--o{ MOBILIZATION_BATCHES : assigned_team
     USERS ||--o{ MOBILIZATION_BATCHES : pic
 
@@ -83,6 +85,7 @@ erDiagram
 | `users` | Application user identity/profile reference | Yes, subject to auth provider | Retain stable internal ID; avoid duplicating credentials |
 | `teams` | Operational crew/team master | Yes | Retain and deactivate |
 | `team_memberships` | Effective-dated user-to-team membership | Yes for current eligibility | Preserve history |
+| `user_location_scopes` | Effective-dated authorization of users for Work Locations | Yes for current authorization | Preserve history |
 | `ticket_types` | Controlled Ticket classification | Yes | Version/retain values used historically |
 | `skills` | Competency/certification catalogue | Yes | Retain and version where required |
 | `ticket_skill_requirements` | Skills required by Ticket type | Yes | Effective-dated policy |
@@ -147,11 +150,13 @@ A Work Location is the controlled physical destination used for batch compatibil
 
 Authentication credentials remain with the selected identity provider. This table is an application identity/profile mapping, not a credential store. Role cardinality (single role versus multiple role assignments) must be fixed before DDL; v0.1 assumes one effective role per user to avoid inventing a permission model.
 
-#### `teams` and `team_memberships`
+#### `teams`, `team_memberships`, and `user_location_scopes`
 
 `teams`: `team_id` PK, `team_code` unique, `team_name`, `status`, timestamps.
 
 `team_memberships`: `membership_id` PK, `team_id` FK, `user_id` FK, `valid_from`, nullable `valid_until`, `status`, `created_by`, timestamps. A user may have historical membership in multiple teams, but overlapping active memberships that make batch assignment ambiguous must be resolved by an explicit business rule. Batch authorization must validate membership at command time.
+
+`user_location_scopes`: `scope_id` PK, `user_id` FK, `work_location_id` FK, `valid_from`, nullable `valid_until`, `status`, `granted_by` FK users, `reason_code`, timestamps. A user may access only active Work Locations covered by an effective scope or a higher-level explicitly defined scope mapping. Do not assume that team membership automatically grants access to every Customer/site. Scope changes must be audited.
 
 #### Competency catalogue
 
@@ -220,7 +225,7 @@ A partial unique constraint/index must enforce at most one ACTIVE claim per Tick
 | `started_by` | TEXT | FK → users; actor issuing Start Work |
 | `version` | INTEGER | Optimistic concurrency |
 
-At most one active execution per Ticket. The active execution Technician must match the active claim's assigned_to, except an explicit atomic reassignment command closes/supersedes the prior claim/execution before creating the new owner. The execution record is the canonical active-work lock; do not recreate a separate Processor Lock table.
+At most one active execution per Ticket. The active execution Technician must match the active claim's assigned_to. If the Ticket is attached to a Mobilization Batch, the Technician must also be an active member of that Batch's assigned Team and have valid Work Location scope and required competency. An explicit atomic reassignment closes the prior execution/claim as applicable before creating the new owner. The execution record is the canonical active-work lock; do not recreate a separate Processor Lock table.
 
 **Why claims and executions remain separate:** a Ticket can be reserved/assigned before work starts. That claim may be released or reassigned without falsely recording work execution. Execution begins only when Start Work is accepted. This preserves the business distinction and avoids using a lock row to represent two different lifecycle facts.
 
@@ -365,8 +370,8 @@ Index design must follow actual endpoint SQL and local `EXPLAIN QUERY PLAN` plus
 | Self-claim | Active claim + Ticket event + command receipt | Ticket eligible, actor authorized, no active claim |
 | Supervisor dispatch | Active claim/assignment + Ticket event + receipt | Supervisor scope; named active Technician eligible |
 | Start Work | Active execution + Ticket status/version + event + receipt | Claim active; actor is assigned Technician; no active execution |
-| Submit Pending | Ticket status/version + close execution + event + receipt | Active execution/version; reason/evidence policy |
-| Submit Completion | Ticket status AWAITING_VERIFICATION + close execution + event + receipt | Active execution/version; required evidence complete |
+| Submit Pending | Ticket status/version + close execution + release active claim + event + receipt | Active execution/version; reason/evidence policy; release makes Ticket available for a later valid claim |
+| Submit Completion | Ticket status AWAITING_VERIFICATION + close execution + release active claim + event + receipt | Active execution/version; required evidence complete; verification queue owns next step |
 | Verify approve/reject | Ticket status/version + event + receipt | Authorized verifier; rejection reason; distinct REVISION state |
 | Reassign | Close old execution/claim as applicable + new claim + events + receipt | Authorized Supervisor/Superuser; preserve prior history |
 | Create Batch | Batch + creation event + receipt | Valid PIC/team/customer/location and authorization |
@@ -388,7 +393,7 @@ Every transaction requires local fault injection at statement boundaries. A fail
 - Do not maintain Customer/Site summary counters unless local full-cycle simulations prove they save more reads than their extra writes and index maintenance.
 - Do not add a heartbeat write per online/offline client unless the recovery policy requires it and the cost is budgeted.
 - Use per-Ticket independent outcomes for multi-claim; avoid a giant transaction whose failure rolls back unrelated Tickets.
-- Sync only changed records/events after a server cursor; no full database replication.
+- Sync only changed records/events after a server cursor; no full database replication. Do not introduce a single globally incremented sequence row without proving its write cost; compare per-entity version feeds or partitioned change cursors in the sync design.
 - Report queries use bounded aggregates or archive, not live full-table scans.
 - Simulate initial Ticketing load (80–150 Tickets/day) and future 8–15x Ticket volume; do not multiply concurrency by that factor without new evidence.
 - Include KKH, SK24J, P2H, other modules, audit, sync, and index maintenance in the whole-system budget.
