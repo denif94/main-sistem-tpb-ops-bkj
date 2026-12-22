@@ -118,7 +118,7 @@ A Batch may close with member Tickets in PENDING, AWAITING_VERIFICATION, CLOSED,
 |---|---|---|---|
 | None | Attach Ticket | Active | Batch OPEN/IN_PROGRESS; Customer/Work Location match; team and authorization pass |
 | Active | Detach Ticket | Detached | PIC/Supervisor; reason; execution not started unless approved exception |
-| Active | Batch closes | Historical/closed by Batch lifecycle | Membership history retained; no automatic Ticket status change |
+| Active | Batch closes/cancels | Ended as BATCH_CLOSED/BATCH_CANCELLED | Same atomic Batch transaction records closing actor/time; membership history retained; Ticket status is unchanged |
 | Detached | Reattach | New active membership row | New authorized attach command; compatible active Batch |
 
 A Ticket may have at most one active membership across all Batches. A Ticket attached to a Batch may be executed only by its assigned Technician who is an active member of the Batch's Team and passes location/competency checks.
@@ -268,7 +268,7 @@ Each mutating command commits:
 - command receipt and original result;
 - any required attachment metadata state.
 
-These writes must be atomic within the business command. For multi-claim, each Ticket subcommand has an independent transaction/receipt.
+These writes must be atomic within the business command. CloseBatch/CancelBatch must also end every remaining active membership row in the same transaction, using BATCH_CLOSED/BATCH_CANCELLED and the closing actor/time; Ticket status is unchanged. For multi-claim, each Ticket subcommand has an independent transaction/receipt.
 
 Audit records include actor, action, entity, server timestamp, prior/new state where relevant, reason code for privileged overrides, command ID, and version. Idempotent retries do not duplicate audit events.
 
