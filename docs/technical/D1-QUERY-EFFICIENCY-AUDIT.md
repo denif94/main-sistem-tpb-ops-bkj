@@ -1,0 +1,87 @@
+# D1 Query Efficiency Audit — POC-01
+
+| Field | Value |
+|---|---|
+| Scope | POC-01 isolated synthetic D1 workload |
+| Branch | `poc/poc-01-d1-efficiency-audit` |
+| Status | Initial source audit; hosted attribution pending |
+| Production impact | None; no production or KKH database accessed |
+
+## 1. Trigger and evidence
+
+The dedicated POC account dashboard reported, for the selected last-24-hours window:
+- 410.76 million rows read against the 5 million/day Free allowance.
+- 112.24 thousand rows written against the 100 thousand/day Free allowance.
+- 63.14 thousand queries.
+- 5.71 MB database storage.
+
+The read figure is approximately 82.15 times the daily allowance and the write figure approximately 112.24% of the daily allowance. The arithmetic average is approximately 6,506 rows read per query. This average is a diagnostic signal, not a per-query attribution.
+
+The Cloudflare dashboard totals alone do not identify which SQL statements generated the consumption. Query Insights for the same 24-hour period is required to attribute the rows read/written to individual statements.
+
+## 2. Workload shape found in the hosted runner
+
+The hosted runner performs more than the A–E concurrency checks:
+- A: 100 rounds; each round seeds a four-ticket group, sends 20 claim attempts, then inspects the group.
+- B: 100 rounds; each round seeds a one-ticket group, claims it, sends 20 Start Work attempts, then inspects the group.
+- C: four identity types, each with registration, duplicate attempt, closure, and reuse.
+- D: 2,000 Group allocations, each creating a Group and first Ticket and reading both back; then 8,000 additional Ticket allocations. This stage uses up to 50 in-flight requests.
+- D also performs sequence reads, a failed allocation, a provisional resolution, and inspection.
+- E performs failure injection, inspection, status changes, cancellation/completion race, and final inspection.
+
+The test intentionally accumulates synthetic historical rows in the dedicated database. It does not clean them between hosted runs. Repeated runs therefore operate against a larger history unless the isolated test database is reset under a controlled procedure.
+
+## 3. Source-level findings
+
+### High-confidence findings
+
+1. `tickets.ticket_group_id` has no index in migration 0001, while several repeated operations filter or update by this column:
+   - Group claim eligibility checks;
+   - Group cancellation;
+   - Group inspection;
+   - joins from claim/lock history to tickets.
+2. `device_identity_registry` has a partial unique index on active identity value, but no index beginning with `device_id` for device-closure checks.
+3. `audit_events` has no lookup index for entity/event history.
+4. The remote runner uses `/poc/inspect/group` after each A/B round. That endpoint performs several queries, including group-to-ticket scans and joins. It is a test diagnostic endpoint, not a suitable production dashboard query pattern.
+5. The D stage intentionally creates 10,000 Tickets and 2,000 Groups. This is useful for reference/concurrency correctness, but the hosted test currently does not report per-stage row-read/write deltas or query-level cost.
+
+### Likely contributors; not yet proven
+
+Missing group-scoped indexes are a credible source of repeated table scans as historical ticket rows accumulate. The 6,506 average rows read/query is consistent with inefficient scans, but cannot establish causation. Query Insights is needed before assigning the 410.76 million total to specific statements.
+
+## 4. Additive index candidate
+
+Migration `0002_query_efficiency_indexes.sql` adds:
+- `idx_tickets_group_status(ticket_group_id, status)`;
+- `idx_device_identity_device_valid_to(device_id, valid_to)`;
+- `idx_audit_events_entity_event(entity_id, event_type)`.
+
+The first index targets the highest-confidence repeated access path. The second supports active-identity lookup during device closure. The third supports entity-scoped audit history.
+
+These indexes are candidates, not proof of quota compliance. Their effect must be measured with identical synthetic data and query workloads. Indexes add storage and write-maintenance overhead; retain only indexes that demonstrate a net benefit.
+
+## 5. Required next measurements
+
+1. Capture Query Insights for the same 24-hour window, sorted by rows read, rows written, executions, and duration.
+2. Record the top SQL statements and their execution counts / total rows read / average rows read.
+3. Run local D1-compatible tests against migration 0002 and verify query plans use the new indexes where expected.
+4. Add per-stage timing and query-cost instrumentation to the remote harness, without logging secrets or personal data.
+5. For any future hosted retest, use a fresh, dedicated test database or a formally reset POC database. Do not repeat the full stress suite against the currently quota-exhausted database.
+6. Stage hosted tests: schema/index validation; small representative workload; baseline 80–150 tickets/day equivalent; then higher-volume scenarios. Stop before quota risk and do not run the full 10,000-ticket stress test by default.
+7. Compare measured D1 usage with the combined-module budget, not ticket volume alone.
+
+## 6. Decision
+
+- Gate 2 remains HOLD.
+- No production deployment, KKH modification, or production-data migration is authorized by this audit.
+- Do not upgrade to a paid Cloudflare plan or enable paid overages.
+- Do not run another hosted POC-01 stress test until query attribution, index validation, and a quota-safe test plan are complete.
+- D1 remains a candidate; the current evidence demonstrates a serious efficiency problem in the POC workload, not that D1 is categorically unsuitable.
+
+## 7. Acceptance criteria for closing this audit
+
+- Query Insights top contributors documented.
+- Candidate indexes justified by query plans and measured before/after row reads.
+- Local tests pass after migration 0002.
+- Hosted staged retest plan has a hard stop below quota exhaustion.
+- Projected combined-module usage fits within Rp0 limits with operational headroom.
