@@ -63,7 +63,23 @@ async function submitCommand({ ticketId, commandId, payloadHash, expectedVersion
 
   const results = await db.batch(statements);
   const changed = Number(results[0]?.meta?.changes ?? 0);
-  if (changed !== 1) return { kind: "STALE_VERSION", replayed: false };
+  if (changed !== 1) {
+    // A concurrent request may have won with this same idempotency key.
+    // Re-read the canonical receipt before returning a stale-version result.
+    const racedReceipt = await db.prepare(receiptLookup)
+      .bind("idem-u1", "idem-dev1", commandId).first();
+    if (racedReceipt) {
+      if (racedReceipt.payload_sha256 !== payloadHash) {
+        return { kind: "IDEMPOTENCY_KEY_REUSED", replayed: false };
+      }
+      return {
+        kind: "REPLAY",
+        replayed: true,
+        response: JSON.parse(racedReceipt.response_json)
+      };
+    }
+    return { kind: "STALE_VERSION", replayed: false };
+  }
   const stored = await db.prepare(receiptLookup)
     .bind("idem-u1", "idem-dev1", commandId).first();
   return { kind: "ACCEPTED", replayed: false, response: JSON.parse(stored.response_json) };
@@ -134,5 +150,52 @@ describe("PT TPB command receipt protocol — local Workers D1-compatible model"
     expect(Number(ticket.version)).toBe(1);
     expect(Number(receipt.n)).toBe(0);
     expect(Number(event.n)).toBe(0);
+  });
+
+  it("returns the same stored response when identical command IDs race concurrently", async () => {
+    const ticketId = "idem-ticket-race-same";
+    await seedTicket(ticketId);
+    const input = {
+      ticketId,
+      commandId: "idem-cmd-race-same",
+      payloadHash: "e".repeat(64),
+      expectedVersion: 1
+    };
+
+    const outcomes = await Promise.all([
+      submitCommand(input),
+      submitCommand(input)
+    ]);
+    expect(outcomes.map(x => x.kind).sort()).toEqual(["ACCEPTED", "REPLAY"]);
+    expect(outcomes[0].response).toEqual(outcomes[1].response);
+
+    const ticket = await db.prepare("SELECT status, version FROM tickets WHERE ticket_id=?").bind(ticketId).first();
+    const receipt = await db.prepare("SELECT COUNT(*) AS n FROM command_receipts WHERE command_id=?").bind(input.commandId).first();
+    const events = await db.prepare("SELECT COUNT(*) AS n FROM ticket_events WHERE command_id=?").bind(input.commandId).first();
+    expect(ticket.status).toBe("IN_PROGRESS");
+    expect(Number(ticket.version)).toBe(2);
+    expect(Number(receipt.n)).toBe(1);
+    expect(Number(events.n)).toBe(1);
+  });
+
+  it("rejects a concurrent reuse of one command ID with different payload hashes", async () => {
+    const ticketId = "idem-ticket-race-different";
+    await seedTicket(ticketId);
+    const commandId = "idem-cmd-race-different";
+    const outcomes = await Promise.all([
+      submitCommand({
+        ticketId, commandId, payloadHash: "f".repeat(64), expectedVersion: 1
+      }),
+      submitCommand({
+        ticketId, commandId, payloadHash: "0".repeat(64), expectedVersion: 1
+      })
+    ]);
+
+    expect(outcomes.filter(x => x.kind === "ACCEPTED")).toHaveLength(1);
+    expect(outcomes.filter(x => x.kind === "IDEMPOTENCY_KEY_REUSED")).toHaveLength(1);
+    const receipt = await db.prepare("SELECT payload_sha256 FROM command_receipts WHERE command_id=?").bind(commandId).first();
+    expect(["f".repeat(64), "0".repeat(64)]).toContain(receipt.payload_sha256);
+    const events = await db.prepare("SELECT COUNT(*) AS n FROM ticket_events WHERE command_id=?").bind(commandId).first();
+    expect(Number(events.n)).toBe(1);
   });
 });
