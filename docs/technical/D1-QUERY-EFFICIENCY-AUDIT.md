@@ -83,7 +83,7 @@ Migration `0002_query_efficiency_indexes.sql` currently adds exactly one index:
 
 This index targets the evidenced Group Claim hotspot. It narrows group-scoped ticket checks by the leading `ticket_group_id` column and can support ordered ticket inspection. No device-identity or audit-events index is included in the current migration; those remain unimplemented and must not be described as active optimizations.
 
-Earlier local SQLite planner simulation notes about identity and audit indexes are historical and do not validate the current migration. The current automated Experiment F asserts use of the ticket-group index for three ticket lookup shapes only. That assertion still requires a successful run on this branch.
+Earlier local SQLite planner simulation notes about identity and audit indexes are historical and do not validate the current migration. Experiment F checks the full Group Claim eligibility INSERT, including its correlated EXISTS / NOT EXISTS predicates, as well as three targeted ticket lookup shapes. The expanded assertion is pending its CI result.
 
 This is not Cloudflare hosted D1 measurement and does not establish quota savings. D1 query plans and before/after hosted metrics remain required.
 
