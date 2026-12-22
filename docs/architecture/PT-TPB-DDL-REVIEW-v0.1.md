@@ -48,7 +48,7 @@ The database does **not** by itself prove that an active execution belongs to th
 3. For multi-Ticket claim, each Ticket has an independent command/receipt outcome; a conflict on one Ticket must not roll back unrelated successful Tickets.
 4. Submit Pending and Submit Completion end execution and release the active claim in the same transaction.
 5. Verification approval sets CLOSED; rejection sets REVISION. Worker submission must never set CLOSED.
-6. Batch closure/cancellation must not silently change Ticket status or cancel Tickets.
+6. Batch closure/cancellation must end all remaining active membership rows as BATCH_CLOSED/BATCH_CANCELLED in the same transaction; it must not silently change Ticket status or cancel Tickets.
 7. The application must not trust actor, role, assignment, status, or scope supplied by the client.
 8. Local work remains in IndexedDB until server acknowledgement; DDL does not implement local storage or synchronization.
 
