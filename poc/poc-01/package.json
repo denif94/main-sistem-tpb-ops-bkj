@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "test:remote": "node scripts/remote-run.mjs",
     "deploy:test-worker": "wrangler deploy --env test --config wrangler.local.jsonc",
-    "test:ddl": "vitest run --config vitest.ddl.config.js"
+    "test:ddl": "vitest run --config vitest.ddl.config.js",
+    "test:offline": "vitest run --config vitest.offline.config.js"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
