@@ -78,9 +78,9 @@ The current DDL does not yet model checklists, findings, parts, structured repai
 
 **Severity:** Critical gate.
 
-The stock-SQLite smoke harness is not a Workers D1-compatible simulation. No current passing run is available for the latest DDL revision. No local Rows Read/Rows Written workload replay has been completed for the current schema and indexes.
+The dedicated local Workers D1-compatible harness now passes schema/constraint smoke tests and bounded query experiments. However, the full command-cycle Rows Read/Rows Written workload replay has not been completed.
 
-The next validation must use a local Workers D1-compatible runtime and include:
+The next validation must continue in a local Workers D1-compatible runtime and include:
 - schema creation and foreign-key enforcement;
 - uniqueness and lifecycle constraints;
 - rollback injection at every statement boundary for each multi-statement command;
@@ -105,25 +105,27 @@ Competency lookup, active Batch discovery, and exact recommendation ordering sti
 
 ## 4. Validation status
 
-- Schema/constraint smoke test: **not yet verified for the latest revision**.
-- The previous Actions attempt reached schema creation but stopped at a fixture-arity error. Fixtures were changed to use explicit column lists afterward.
-- No successful Actions run has been observed for the latest validator revision.
-- A dedicated Workers D1-compatible DDL test harness is now prepared under `poc/poc-01/test/ddl-draft.test.js`, using a separate local D1 binding/config so it does not collide with the legacy POC schema. CI is configured to invoke it, but no successful workflow run is available yet.
-- Workers D1-compatible simulation: **prepared, not executed/verified**.
-- Rows Read/Rows Written simulation: **not run**.
-- Hosted Cloudflare D1: **not run**.
+- Schema/constraint smoke test: **PASS** on local Workers D1-compatible runtime, run #34 (5/5 DDL tests).
+- Expanded 10,000-Ticket recommendation query test: **PASS**, run #35 (6/6 DDL tests); 992 Rows Read for 20 returned rows, with temporary B-tree sort.
+- Candidate composite recommendation index experiment: **REJECTED**, run #36 (7/7 DDL tests); query Rows Read changed from 992 to 996, sort remained, and one Ticket insert Rows Written increased from 5 to 6.
+- 100,000-Ticket recommendation scale test: **PASS as a test**, run #37 (8/8 DDL tests); 9,996 Rows Read for 20 returned rows, with temporary B-tree sort.
+- Detailed benchmark: `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
+- Workers D1-compatible simulation: **executed for schema constraints and query-scale experiments**; it is not hosted D1 evidence.
+- Full command-cycle Rows Read/Rows Written simulation: **not run**.
+- Atomic rollback injection for every future command boundary, duplicate command replay/payload mismatch, stale version/device revocation, competency eligibility, and full module workload: **not yet tested**.
+- Hosted Cloudflare D1: **not run and remains blocked**.
 
-No KKH, production database, live PT TPB data, paid service, or hosted D1 resource was touched by this audit.
+No KKH, production database, live PT TPB data, paid service, or hosted D1 resource was touched by these tests.
 
 ## 5. Gate decision
 
 **Gate remains HOLD.**
 
 Before DDL can become a migration:
-1. Obtain a passing smoke/constraint run on the exact latest commit.
-2. Run local Workers D1-compatible transaction and rollback tests.
-3. Complete the Ticket work-packet/evidence model and the missing command contracts.
-4. Benchmark query paths and index write amplification with synthetic workload data.
+1. Redesign the recommendation query to avoid the measured 9,996 Rows Read / 20-result behavior at 100,000 Tickets, while preserving business ordering.
+2. Complete the Ticket work-packet/evidence model and missing command contracts.
+3. Implement and locally test command transactions, idempotent replay, stale-version rejection, and rollback at every statement boundary.
+4. Benchmark all hot query paths and index write amplification with synthetic workload data.
 5. Demonstrate whole-system projected usage below 3.5 million D1 Rows Read and 70 thousand Rows Written per day, retaining the agreed reserve.
 
 Only after these gates pass should a separate migration draft be prepared for explicit review. No migration is authorized by this report.
