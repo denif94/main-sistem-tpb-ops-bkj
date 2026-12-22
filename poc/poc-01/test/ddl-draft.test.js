@@ -452,4 +452,93 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     }));
   });
 
+
+  it("benchmarks numeric Vehicle ID exact search with and without a scoped index at 100,000 rows", async () => {
+    await db.prepare(`
+      CREATE TABLE vehicle_search_fixture (
+        ticket_id TEXT PRIMARY KEY,
+        work_location_id TEXT NOT NULL,
+        vehicle_id TEXT NOT NULL
+          CHECK (length(vehicle_id) > 0 AND vehicle_id NOT GLOB '*[^0-9]*')
+      )
+    `).run();
+
+    const insert = db.prepare(
+      "INSERT INTO vehicle_search_fixture(ticket_id, work_location_id, vehicle_id) VALUES (?, ?, ?)"
+    );
+    for (let start = 1; start <= 100000; start += 500) {
+      const batch = [];
+      for (let i = start; i < Math.min(start + 500, 100001); i++) {
+        const n = String(i).padStart(6, "0");
+        const location = "loc" + String(((i - 1) % 20) + 1).padStart(2, "0");
+        // Same numeric ID may exist at different Work Locations; scope is part of lookup.
+        const vehicleId = String(((i - 1) % 5000) + 1).padStart(5, "0");
+        batch.push(insert.bind("vt" + n, location, vehicleId));
+      }
+      await db.batch(batch);
+    }
+
+    const query = `
+      SELECT ticket_id, work_location_id, vehicle_id
+      FROM vehicle_search_fixture
+      WHERE work_location_id = ? AND vehicle_id = ?
+      LIMIT 10
+    `;
+    const planBefore = await db.prepare("EXPLAIN QUERY PLAN " + query).bind("loc01", "00001").all();
+    const before = await db.prepare(query).bind("loc01", "00001").all();
+
+    await db.prepare(`
+      CREATE INDEX ix_vehicle_search_location_id
+      ON vehicle_search_fixture(work_location_id, vehicle_id)
+    `).run();
+
+    const planAfter = await db.prepare("EXPLAIN QUERY PLAN " + query).bind("loc01", "00001").all();
+    const after = await db.prepare(query).bind("loc01", "00001").all();
+
+    const baselineInsert = await db.prepare(
+      "INSERT INTO vehicle_search_fixture(ticket_id, work_location_id, vehicle_id) VALUES (?, ?, ?)"
+    ).bind("vt-write-base", "loc01", "90001").run();
+    const indexedInsert = await db.prepare(
+      "INSERT INTO vehicle_search_fixture(ticket_id, work_location_id, vehicle_id) VALUES (?, ?, ?)"
+    ).bind("vt-write-indexed", "loc01", "90002").run();
+
+    const invalidInput = await db.prepare(
+      "SELECT COUNT(*) AS n FROM vehicle_search_fixture WHERE vehicle_id = ?"
+    ).bind("12A34").all();
+
+    const result = {
+      simulation: "local Workers D1-compatible runtime; not hosted Cloudflare D1",
+      fixture: { rows: 100000, workLocations: 20, distinctVehicleIds: 5000 },
+      search: { predicate: "work_location_id = ? AND vehicle_id = ?", input: "00001" },
+      withoutIndex: {
+        returned: before.results.length,
+        rowsRead: Number(before.meta?.rows_read ?? NaN),
+        rowsWritten: Number(before.meta?.rows_written ?? NaN),
+        plan: planBefore.results.map((row) => row.detail ?? "").join(" | ")
+      },
+      withIndex: {
+        returned: after.results.length,
+        rowsRead: Number(after.meta?.rows_read ?? NaN),
+        rowsWritten: Number(after.meta?.rows_written ?? NaN),
+        plan: planAfter.results.map((row) => row.detail ?? "").join(" | ")
+      },
+      writeAmplification: {
+        baselineInsertRowsWritten: Number(baselineInsert.meta?.rows_written ?? NaN),
+        indexedInsertRowsWritten: Number(indexedInsert.meta?.rows_written ?? NaN)
+      },
+      invalidNumericInputMatches: Number(invalidInput.results[0]?.n ?? NaN),
+      leadingZeroPreserved: after.results.every((row) => row.vehicle_id === "00001")
+    };
+
+    expect(after.results.length).toBeGreaterThan(0);
+    expect(Number.isFinite(result.withoutIndex.rowsRead)).toBe(true);
+    expect(Number.isFinite(result.withIndex.rowsRead)).toBe(true);
+    expect(result.withIndex.rowsRead).toBeLessThan(result.withoutIndex.rowsRead);
+    expect(result.invalidNumericInputMatches).toBe(0);
+    expect(result.leadingZeroPreserved).toBe(true);
+    expect(result.withIndex.plan).toContain("ix_vehicle_search_location_id");
+
+    console.log(JSON.stringify(result));
+  });
+
 });
