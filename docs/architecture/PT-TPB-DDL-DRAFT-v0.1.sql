@@ -14,8 +14,11 @@
 --     server commands inside atomic D1 batches; CHECK/FK/indexes provide the
 --     database-level integrity boundary.
 --
--- Important: D1 batch atomicity and supported SQLite features must be verified
--- in the local Workers D1-compatible test harness before any hosted test.
+-- D1 enforces foreign keys by default. The local SQLite smoke validator turns
+-- them on explicitly. Use Worker DB.batch() for atomic command writes; do not
+-- embed BEGIN/COMMIT/ROLLBACK statements in Worker-executed SQL.
+-- Important: D1 feature compatibility must still be verified in local Workers
+-- D1-compatible tests before any hosted test.
 
 -- ---------------------------------------------------------------------------
 -- 1. Master data and application identity
