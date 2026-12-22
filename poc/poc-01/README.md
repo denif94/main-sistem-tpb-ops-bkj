@@ -46,7 +46,9 @@ Remote execution is a separate step and must not be enabled until a dedicated te
 2. Copy its database ID into the `env.test.d1_databases[0].database_id` field in a local-only copy of `wrangler.jsonc`. Do not commit the real ID.
 3. Apply the migration to that test database only.
 4. Deploy the POC Worker to the test environment only.
-5. Run the remote concurrency harness against the deployed Worker and record request logs and database snapshots.
+5. Set the Worker secret with `npx wrangler secret put POC_SECRET --env test`.
+6. Run `npm run test:remote` with `POC_BASE_URL` and `POC_SECRET` set in the local shell.
+7. Record request logs and database snapshots.
 6. Confirm the account remains on the free plan and no paid fallback is enabled.
 
 The current Vitest suite is local. A remote-runner extension is required before the hosted test can be reported as passed. Do not interpret local Vitest success as a hosted concurrency result.
