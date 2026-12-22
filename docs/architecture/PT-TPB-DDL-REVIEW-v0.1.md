@@ -32,7 +32,7 @@ Excluded because policy or workload evidence is not ready:
 | Ticket and Work Location belong to the same Customer | Composite foreign key | Validate active master records and actor scope |
 | At most one active claim per Ticket | Partial unique index | Claim authorization, status eligibility, idempotency |
 | At most one active execution per Ticket | Partial unique index | Active claim/assignee match and legal state transition |
-| At most one active Batch membership per Ticket | Partial unique index | Batch state, Customer/Location/team compatibility |
+| At most one active Batch membership per Ticket | Partial unique index over rows with ended_at IS NULL | Batch state, Customer/Location/team compatibility; Batch close/cancel must end remaining memberships atomically |
 | No duplicate active Ticket membership in the same Batch | Partial unique index | Attach/detach authorization |
 | Device belongs to the command actor | Composite foreign key | Device must not be revoked; session must be valid |
 | One receipt per actor/device/command key | Unique constraint | Compare payload hash and return original result |
