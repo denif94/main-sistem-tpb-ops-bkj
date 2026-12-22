@@ -52,7 +52,7 @@ The database does **not** by itself prove that an active execution belongs to th
 7. The application must not trust actor, role, assignment, status, or scope supplied by the client.
 8. Local work remains in IndexedDB until server acknowledgement; DDL does not implement local storage or synchronization.
 
-## 4. Index policy
+Event version fields are descriptive, not unique keys: multiple legitimate audit events may share one Ticket/Batch version. Event tables therefore do not impose uniqueness on `(entity_id, entity_version)`; the command receipt is the retry/idempotency boundary.\n\n## 4. Index policy
 
 The SQL file includes candidate indexes for known query paths, not blanket approval to deploy them. Before acceptance, compare each index against the same representative full-cycle workload with the index absent/present and record:
 - EXPLAIN QUERY PLAN;
