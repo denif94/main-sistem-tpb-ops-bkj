@@ -899,20 +899,35 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       actor, actor, now + 1, now + 1, actor, now + 1, now + 1
     ).run();
 
-    const contested = await Promise.all(
+    // D1 may surface the losing unique-index race as a rejected statement,
+    // rather than a successful statement with changes=0. Treat only this
+    // exact unique-key conflict as the expected business conflict.
+    const settleClaims = async (promises) => Promise.all(promises.map(async (promise) => {
+      try {
+        const result = await promise;
+        return { outcome: Number(result.meta?.changes ?? 0) === 1 ? "won" : "no_change" };
+      } catch (error) {
+        if (/UNIQUE constraint failed: ticket_claims\\.ticket_id/i.test(String(error))) {
+          return { outcome: "conflict" };
+        }
+        throw error;
+      }
+    }));
+
+    const contested = await settleClaims(
       actors.map((actor, i) => attempt(actor, "race-ticket-01", "contested-" + i))
     );
-    const winners = contested.filter(result => Number(result.meta?.changes ?? 0) === 1);
-    const conflicts = contested.filter(result => Number(result.meta?.changes ?? 0) === 0);
+    const winners = contested.filter(result => result.outcome === "won");
+    const conflicts = contested.filter(result => result.outcome === "conflict" || result.outcome === "no_change");
     expect(winners).toHaveLength(1);
     expect(conflicts).toHaveLength(9);
 
-    const independent = await Promise.all(
+    const independent = await settleClaims(
       actors.slice(0, 9).map((actor, i) =>
         attempt(actor, "race-ticket-" + String(i + 2).padStart(2, "0"), "independent-" + i)
       )
     );
-    expect(independent.every(result => Number(result.meta?.changes ?? 0) === 1)).toBe(true);
+    expect(independent.every(result => result.outcome === "won")).toBe(true);
 
     const active = await db.prepare(
       "SELECT ticket_id, COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'race-ticket-%' AND state='ACTIVE' GROUP BY ticket_id ORDER BY ticket_id"
@@ -928,7 +943,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       simulation: "local Workers D1-compatible runtime; not hosted D1",
       actors: 10,
       contestedTicket: { attempts: contested.length, winners: winners.length, conflicts: conflicts.length },
-      independentTickets: { tickets: 9, successfulClaims: independent.filter(result => Number(result.meta?.changes ?? 0) === 1).length },
+      independentTickets: { tickets: 9, successfulClaims: independent.filter(result => result.outcome === "won").length },
       activeClaimsAcross10Tickets: Number(totals.n),
       limitation: "SQL-level concurrency invariant only; production Worker authorization, command receipts, and full transaction orchestration are not exercised."
     }));
