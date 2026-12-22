@@ -79,7 +79,14 @@ No queue counters, summary tables, global sequence rows, or global sync-sequence
 - Define attachment size/type limits and evidence policy.
 - Define company/legal retention and archive requirements.
 
-## 6. Validation gates
+## 6. Current validation status
+
+- GitHub Actions run #13 (run ID `51085648215`) successfully executed the DDL script through SQLite schema creation, then stopped at the first fixture insert because the test supplied 11 values to the 10-column `user_location_scopes` table.
+- The fixture was corrected in a later commit. A successful rerun has not yet been observed, so constraint smoke tests are **not yet counted as passing**.
+- The DDL has since been revised for Batch membership end-state and competency evidence attachment ownership; the current revision still requires a fresh smoke run.
+- No Workers D1-compatible host simulation or Rows Read/Rows Written workload simulation has been completed for this DDL revision.
+
+## 7. Validation gates
 
 DDL v0.1 is not accepted until all of the following are complete:
 
