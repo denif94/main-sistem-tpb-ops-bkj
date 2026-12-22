@@ -46,17 +46,11 @@ async function measureEligibility(groupId) {
 describe("POC-01 hosted-like D1 query-cost simulation", () => {
   it("compares the exact Group Claim eligibility statement with index OFF vs ON", async () => {
     // Isolated synthetic dataset: 20 groups x 50 tickets = 1,000 tickets.
-    await db.exec(`
-      DELETE FROM audit_events;
-      DELETE FROM processor_locks;
-      DELETE FROM group_claim_tickets;
-      DELETE FROM group_claims;
-      DELETE FROM tickets;
-      DELETE FROM ticket_groups;
-      INSERT OR IGNORE INTO reference_sequences(sequence_name, next_value)
-        VALUES ('TICKET', 1), ('GROUP', 1);
-      UPDATE reference_sequences SET next_value = 1;
-    `);
+    for (const table of ["audit_events", "processor_locks", "group_claim_tickets", "group_claims", "tickets", "ticket_groups"]) {
+      await db.prepare("DELETE FROM " + table).run();
+    }
+    await db.prepare("INSERT OR IGNORE INTO reference_sequences(sequence_name, next_value) VALUES ('TICKET', 1), ('GROUP', 1)").run();
+    await db.prepare("UPDATE reference_sequences SET next_value = 1").run();
 
     const groups = [];
     for (let g = 0; g < 20; g++) {
