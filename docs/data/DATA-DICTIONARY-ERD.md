@@ -363,3 +363,27 @@ Recommended indexes:
 5. Decide whether identity values are normalized case-insensitively and how phone/GSM formatting is canonicalized.
 
 **End of Data Dictionary and ERD**
+
+
+## 16. Owner Decision Update — Reference IDs, Device Identity, and Photo Archive
+
+### Ticket and Group references
+- ticket_id and ticket_group_id are immutable internal primary keys.
+- Human-readable Ticket and Group references are opaque, globally unique, system-generated, and stable after issuance.
+- Reference generation must not depend on validated Customer Code or Location Code.
+- A Ticket/Group may be created while Customer and/or Location references remain provisional.
+- Keep provisional raw input, normalized search value, resolution status, resolved entity, resolver, timestamp, and before/after snapshots. Never silently replace original provisional input.
+- After resolution, link to official Customer/Location IDs while preserving provisional input and audit history. No renumbering is required.
+
+### Device cardinality and identity
+- Exactly one physical device per Ticket. Different device categories on the same vehicle require separate Tickets, even when grouped under one Customer request.
+- device_id remains the immutable technical database primary key.
+- IMEI is mandatory and is the primary business identifier for both GPS and Dashcam.
+- Preserve the previously approved uniqueness rule: IMEI, SN, GSM, and Unit ID are each unique by same identity type across all Active GPS and Dashcam devices. SN/GSM/Unit ID are optional; blank/N/A is stored as NULL, not a literal identity value.
+- Identity history remains temporal. Reuse is allowed only after the prior device record is Nonactive and its identity period is closed, subject to same-type active uniqueness.
+- A changed IMEI creates a new device identity record when the physical device/module is replaced; retain the old record and history.
+
+### Draft Ticket editing
+- Before submission: only Ticket Creator may edit the draft.
+- After submission: only effective PIC or Superuser may edit Ticket fields.
+- Submitted edits require reason, version increment, before/after values, actor, timestamp, and audit event. Editing must not bypass status transitions, Processor Lock, evidence validation, or immutable historical snapshots.
