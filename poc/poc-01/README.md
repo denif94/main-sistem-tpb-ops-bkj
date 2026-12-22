@@ -53,16 +53,14 @@ The Cloudflare account owner must complete the initial infrastructure authorizat
 5. In GitHub repository Settings → Secrets and variables → Actions → New repository secret, add:
    - `POC_BASE_URL`: the exact HTTPS `workers.dev` URL of the dedicated POC Worker.
    - `POC_SECRET`: the same secret configured on that Worker.
-6. Do not add Cloudflare tokens to this test workflow. The remote test workflow only calls the already deployed Worker; it does not provision or deploy Cloudflare resources.
+6. In GitHub repository Settings → Secrets and variables → Actions → Variables, add repository variable `POC01_REMOTE_ENABLED` with value `true`. This is the explicit owner-controlled switch that permits hosted test runs.
+7. Do not add Cloudflare tokens to this test workflow. The remote test workflow only calls the already deployed Worker; it does not provision or deploy Cloudflare resources.
 
 ### Run the hosted test
 
-After the one-time setup, the remote suite is run from GitHub Actions:
+The hosted workflow is push-triggered on the POC branch and runs only when `POC01_REMOTE_ENABLED=true`. After the owner has completed the Cloudflare setup, added both repository secrets, and enabled the variable, a subsequent commit to the POC branch will trigger the remote suite. The workflow validates the endpoint and secret before running. It uploads `test-results/remote-summary.json` as evidence.
 
-1. Open Actions → **POC-01 Hosted Cloudflare D1 Test**.
-2. Select branch `poc/poc-01-d1-atomicity`.
-3. Enable the confirmation input stating the target is the dedicated POC-01 test Worker and D1 database.
-4. Run the workflow.
+The workflow does not run merely because the variable is enabled; a subsequent qualifying push is required. No manual test commands are required from the owner.
 
 The workflow validates that both repository secrets exist and that the base URL is HTTPS on `workers.dev`. It then runs `npm run test:remote` and uploads `test-results/remote-summary.json` as evidence. The workflow cannot start unless the explicit confirmation input is enabled.
 
