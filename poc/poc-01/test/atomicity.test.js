@@ -357,4 +357,59 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       expect(details).toContain(check.index);
     }
   });
+
+
+  it("G: rolls back a Group Claim if no claim-ticket rows can be linked", async () => {
+    const { groupId, ticketIds } = await seedGroup(2);
+    await db.exec(`
+      CREATE TRIGGER force_group_claim_link_miss
+      AFTER INSERT ON group_claims
+      BEGIN
+        UPDATE tickets SET status = 'IN_PROGRESS'
+        WHERE ticket_group_id = NEW.ticket_group_id;
+      END;
+    `);
+
+    await expect(claimGroup(db, {
+      groupId, claimId: id("claim"), actorId: "claimant"
+    })).rejects.toBeTruthy();
+
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM group_claims WHERE ticket_group_id = ?",
+      groupId
+    )).toBe(0);
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM group_claim_tickets WHERE ticket_id IN (?, ?)",
+      ...ticketIds
+    )).toBe(0);
+  });
+
+  it("H: rolls back a Processor Lock if the Ticket cannot transition to IN_PROGRESS", async () => {
+    const { groupId, ticketIds } = await seedGroup(1);
+    await claimGroup(db, {
+      groupId, claimId: id("claim"), actorId: "batch-claimer"
+    });
+    await db.exec(`
+      CREATE TRIGGER force_start_status_miss
+      AFTER INSERT ON processor_locks
+      BEGIN
+        UPDATE tickets SET status = 'CLOSED'
+        WHERE ticket_id = NEW.ticket_id;
+      END;
+    `);
+
+    await expect(startWork(db, {
+      ticketId: ticketIds[0], lockId: id("lock"), actorId: "processor"
+    })).rejects.toBeTruthy();
+
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM processor_locks WHERE ticket_id = ?",
+      ticketIds[0]
+    )).toBe(0);
+    const ticket = await db.prepare(
+      "SELECT status FROM tickets WHERE ticket_id = ?"
+    ).bind(ticketIds[0]).first();
+    expect(ticket.status).toBe("QUEUED");
+  });
+
 });
