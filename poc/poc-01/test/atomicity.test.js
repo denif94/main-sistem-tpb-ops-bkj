@@ -4,6 +4,7 @@ import {
   claimGroup, startWork, registerIdentity, closeIdentityAndDeactivate,
   allocateTicket, createGroupWithFirstTicket, cancelGroup, completeTicket, injectAtomicFailure
 } from "../src/operations.js";
+import worker from "../src/index.js";
 
 const db = env.DB;
 const id = (prefix) => prefix + "-" + crypto.randomUUID();
@@ -473,6 +474,52 @@ describe("POC-01 D1 atomicity and concurrency", () => {
       "SELECT next_value FROM reference_sequences WHERE sequence_name = 'GROUP'"
     ).first();
     expect(after.next_value).toBe(before.next_value);
+  });
+
+
+
+  it("K: returns HTTP 400 for invalid device identity input", async () => {
+    const response = await worker.fetch(new Request("https://poc.test/poc/device/register", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-poc-secret": "test-secret" },
+      body: JSON.stringify({
+        identityId: id("identity"),
+        deviceId: id("device"),
+        category: "GPS",
+        identityType: "IMEI",
+        value: null
+      })
+    }), { DB: db, POC_SECRET: "test-secret" });
+
+    expect(response.status).toBe(400);
+    expect(await count("SELECT COUNT(*) AS n FROM devices")).toBe(0);
+  });
+
+  it("L: maps an invariant guard failure to HTTP 409 and rolls back Group Claim", async () => {
+    const { groupId } = await seedGroup(2);
+    await db.exec(`
+      CREATE TRIGGER force_api_claim_link_miss
+      AFTER INSERT ON group_claims
+      BEGIN
+        UPDATE tickets SET status = 'IN_PROGRESS'
+        WHERE ticket_id = (
+          SELECT MIN(ticket_id) FROM tickets
+          WHERE ticket_group_id = NEW.ticket_group_id
+        );
+      END;
+    `);
+
+    const response = await worker.fetch(new Request("https://poc.test/poc/group/claim", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-poc-secret": "test-secret" },
+      body: JSON.stringify({ groupId, claimId: id("claim"), actorId: "claimant" })
+    }), { DB: db, POC_SECRET: "test-secret" });
+
+    expect(response.status).toBe(409);
+    expect(await count(
+      "SELECT COUNT(*) AS n FROM group_claims WHERE ticket_group_id = ?",
+      groupId
+    )).toBe(0);
   });
 
 });
