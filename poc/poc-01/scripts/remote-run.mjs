@@ -101,25 +101,30 @@ try {
   const identityResults = [];
   for (const identityType of ["IMEI", "SN", "UNIT_ID", "GSM"]) {
     const value = identityType + "-REMOTE-POC-01";
+    const originalIdentityId = uid("identity");
+    const originalDeviceId = uid("gps");
     const first = await post("/poc/device/register", {
-      identityId: uid("identity"), deviceId: uid("gps"), category: "GPS", identityType, value
+      identityId: originalIdentityId, deviceId: originalDeviceId,
+      category: "GPS", identityType, value
     });
     assert(first.status === 201, "C initial registration failed for " + identityType);
     const duplicate = await post("/poc/device/register", {
-      identityId: uid("identity"), deviceId: uid("dashcam"), category: "DASHCAM", identityType, value
+      identityId: uid("identity"), deviceId: uid("dashcam"),
+      category: "DASHCAM", identityType, value
     });
     assert(duplicate.status === 409, "C duplicate accepted for " + identityType);
-    const identityId = first.data && first.data.identityId;
-    // The identity ID is generated here to make the closure reference deterministic.
-    // Re-run the first registration with an explicit ID in the block below is not possible;
-    // use the database lookup endpoint added for this experiment.
-    identityResults.push({ identityType, first: first.status, duplicate: duplicate.status, reuse: "requires explicit close fixture" });
+    const closed = await post("/poc/device/close", {
+      identityId: originalIdentityId, deviceId: originalDeviceId
+    });
+    assert(closed.status === 200, "C identity closure failed for " + identityType);
+    const reused = await post("/poc/device/register", {
+      identityId: uid("identity"), deviceId: uid("replacement"),
+      category: "DASHCAM", identityType, value
+    });
+    assert(reused.status === 201, "C reuse after closure failed for " + identityType);
+    identityResults.push({ identityType, duplicateRejected: true, reuseAfterClosure: true });
   }
-  summary.experiments.C = {
-    result: "PARTIAL",
-    note: "Duplicate checks executed. Reuse-after-close is verified in local Vitest; hosted closure fixture is still required.",
-    identities: identityResults
-  };
+  summary.experiments.C = { result: "PASS", identities: identityResults };
 
   // D — 2,000 Group refs and 10,000 Ticket refs, up to 50 in-flight requests.
   const groupIds = Array.from({ length: 2000 }, () => uid("group"));
