@@ -1,0 +1,266 @@
+# Architecture Specification — PT TPB Operational Management System
+
+| Metadata | Value |
+|---|---|
+| Document ID | PTTPB-ARCH-001 |
+| Version | 0.1 |
+| Status | Technical design baseline — technology not approved |
+| Depends on | `/PRD.md` v1.0 |
+| Scope | Phase 1: Master Data; Ticketing & Monitoring |
+
+## 1. Purpose
+
+Define the logical architecture and technical constraints required to implement the approved Phase 1 product requirements. This is a technology-neutral design baseline. Product commitments in PRD are binding; technology selections below are recommendations pending a proof of concept and cost/capacity review.
+
+## 2. Architecture Principles
+
+1. **Transactional correctness first.** Ticket numbering, Processor Locks, status transitions, device identity uniqueness, and Group cancellation require atomic server-side transactions.
+2. **Server is authoritative.** Offline clients may record work but cannot authoritatively create/claim/release Tickets or override server cancellation/ownership.
+3. **Offline-first field workflow, not offline administration.** Only previously claimed work is available offline.
+4. **Modular monolith for MVP.** Keep deployment and operations simple; separate modules by domain boundaries without premature microservices.
+5. **Relational source of truth.** Use a relational transactional database with foreign keys, unique constraints, and ACID transactions.
+6. **Object storage separated from relational data.** Store photo bytes separately; retain metadata and lifecycle state in the database.
+7. **Append-only audit history.** Critical actions and state changes must be traceable.
+8. **Least privilege and default deny.** Authorization is enforced by the server on every protected operation.
+9. **No destructive application deletion.** Ticket/device/audit history is preserved.
+10. **Portable, documented, testable.** Avoid architecture that depends on undocumented manual operations.
+
+## 3. Logical System Context
+
+```mermaid
+flowchart LR
+  T[Technician / Supervisor / Manager / Superuser] --> PWA[Web App / PWA]
+  PWA <-->|HTTPS API| API[Application Backend]
+  PWA <-->|Encrypted local queue| LOCAL[Local Offline Store]
+  API --> AUTH[Authentication & Authorization]
+  API --> CORE[Domain Modules]
+  CORE --> DB[(Transactional Relational DB)]
+  CORE --> OBJ[(Photo Object Storage)]
+  CORE --> AUDIT[Append-only Audit Events]
+  LOCAL -->|Idempotent sync| SYNC[Sync & Conflict Service]
+  SYNC --> CORE
+  CORE --> NOTIF[In-app Notifications]
+  CORE --> REPORT[Report / Export Service]
+  REPORT --> OBJ
+  BACKUP[Backup & Recovery Process] -.-> DB
+  BACKUP -.-> OBJ
+  KKH[Existing KKH App] -. independent during Phase 1 .- PWA
+```
+
+KKH remains a separate live system during Phase 1. No Phase 1 deployment may require replacing, migrating, or interrupting KKH.
+
+## 4. Application Components
+
+### 4.1 Client Application
+- Responsive web application/PWA for desktop and mobile.
+- English UI; Indonesian user manuals.
+- Online authentication and authorization.
+- Offline workspace limited to assigned/claimed Tickets downloaded while online.
+- Encrypted local persistence with account partitioning.
+- Local outbox for progress events and evidence metadata.
+- Sync status indicators: Pending Sync, Syncing, Synced, Conflict, Failed.
+- Local storage capacity warning and configurable offline Ticket limit.
+
+### 4.2 Backend Modules
+1. Identity & Access Management.
+2. Customer and Location Master.
+3. Device Master and Installation Lifecycle.
+4. Ticket and Ticket Group Management.
+5. Queue, Claim, Batch, and Processor Lock.
+6. Workflow Stage and Evidence Management.
+7. Pending, Revision, Verification, and PIC Delegation.
+8. Group Mobilization and Lifecycle.
+9. Offline Synchronization and Conflict Reconciliation.
+10. Notifications.
+11. Reports and Exports.
+12. Audit, Backup, Retention, and System Configuration.
+
+Modules may share one deployable backend but must not bypass domain services to mutate another module's state.
+
+### 4.3 Data Stores
+- **Transactional database:** authoritative structured records and state.
+- **Object storage:** photo/evidence bytes and archive objects.
+- **Local client store:** encrypted temporary offline records, never the authoritative server database.
+- **Backup locations:** independent copies for recovery, separated from primary storage.
+
+Google Drive may be used for file storage/archive or backup if validated, but it is not a transactional database and must not implement locks, atomic sequences, or concurrent state transitions.
+
+## 5. Domain Boundaries and Ownership
+
+| Domain | Owns | Must not own |
+|---|---|---|
+| Identity | Users, role assignment, sessions, effective assignments | Ticket business state |
+| Master Data | Customers, Locations, Devices, installation periods, identity history | Ticket Processor Lock |
+| Ticketing | Groups, Tickets, work type, official Ticket status | Photo binary storage |
+| Work Execution | Stages, progress, repair actions, replacement documentation | User permissions |
+| Verification | PIC assignment, delegation, verification decisions | Master device identity edits |
+| Sync | Offline event ingestion, idempotency, conflicts | Unilateral override of server decisions |
+| Evidence | File metadata, validation, retention, archive state | Ticket status decisions |
+| Reporting | Read models and exports | Operational write transactions |
+| Audit | Immutable event history | Business workflow decisions |
+
+## 6. Critical Transaction Boundaries
+
+The following operations must be atomic at the database level:
+
+- Allocate Ticket Number using Location Code + creation year sequence.
+- Allocate Ticket Group Number using Customer + Location sequence.
+- Claim a Group Batch and create corresponding ownership records.
+- Start Working and acquire one active Processor Lock for a Ticket.
+- Release/transfer Processor Lock and append ownership history.
+- Set Pending and release Processor Lock.
+- Submit completion after validating required fields/evidence.
+- Move Ticket to Awaiting Verification.
+- PIC Close or return to Revision.
+- Cancel Group: cancel all eligible Tickets as one transaction, preserve Closed Tickets.
+- Change device identity while enforcing uniqueness.
+- Open/close device Installation Period.
+- Approve Customer/Location activation/deactivation.
+- Accept an offline event idempotently and record its result.
+- Reconcile conflict with explicit old/new versions.
+
+Do not implement these operations as read-then-write sequences without concurrency protection.
+
+## 7. Numbering and Concurrency
+
+### Ticket Number
+Format: `{LOCATION_CODE}-{YEAR}-{SEQUENCE:4}`.
+
+Uniqueness scope: Location Code + Ticket creation year, globally across Customers. Sequence allocation must be atomic and concurrency-safe.
+
+### Ticket Group Number
+Format: `{CUSTOMER_CODE}-{LOCATION_CODE}-{SEQUENCE:4}`.
+
+Uniqueness scope: Customer + Location. Preserve historical code snapshots if Customer Code changes.
+
+Internal immutable IDs are primary keys. Visible codes are human-readable identifiers and historical snapshots.
+
+## 8. Authorization Architecture
+
+Authorization is evaluated server-side using:
+1. System role.
+2. Permission/action.
+3. User-specific override, if enabled by final permission design.
+4. Data scope (assigned location, permitted global scope).
+5. Entity state and relationship (e.g. effective PIC, current Processor, Superuser-only operation).
+6. Effective date and account status.
+
+Viewing, claiming, and managing a Ticket Queue are separate permissions. Global visibility does not imply cross-location claim permission.
+
+Offline access is restricted to a local snapshot of records authorized and downloaded while online. Server-side account deactivation/permission revocation takes effect on the next server interaction; local data remains encrypted and cannot sync as an active user without the controlled recovery path.
+
+## 9. Offline Synchronization Design
+
+### 9.1 Event Envelope
+Each offline event should contain at minimum:
+- `event_id` (UUID, immutable);
+- `client_id` and device/session reference;
+- `actor_user_id`;
+- `ticket_id` and optional Group ID;
+- `event_type`;
+- `client_created_at`;
+- `base_server_version`;
+- `payload_version`;
+- `payload`;
+- evidence references and checksums where relevant.
+
+### 9.2 Processing
+1. Authenticate sync request and validate account/device state.
+2. Check event ID idempotency.
+3. Validate actor's authorization at the relevant time and current server policy.
+4. Compare entity version and current status/ownership.
+5. Accept safe non-conflicting events.
+6. Preserve conflicting event and current server version.
+7. Never resurrect a Cancelled Ticket or silently overwrite a new Processor's work.
+8. Return event-level outcome and latest server version.
+9. Mark local event Synced only after server confirmation.
+
+### 9.3 Conflict Classes
+- Duplicate delivery: return previous result; do not reapply.
+- Non-conflicting append-only evidence/progress: accept if still authorized and valid.
+- Stale status/ownership change: preserve as conflict; server state remains authoritative.
+- Cancellation conflict: Cancelled wins; preserve local payload for review.
+- Account deactivation conflict: hold for Superuser recovery; do not reactivate account.
+- Identity/master-data conflict: do not auto-merge unique identity values; require Superuser decision.
+
+## 10. Evidence and File Lifecycle
+
+- JPEG, maximum 960×960 px and 1 MB.
+- Validate size, dimensions, MIME type, and checksum server-side.
+- Store private objects; database stores metadata, relationship, uploader, timestamps, and retention state.
+- File upload must complete and be verified before completion validation treats evidence as present.
+- Preserve original compliant compressed evidence; no requirement to retain uncompressed source.
+- Ticket evidence primary retention: one year from Closed/Cancelled date, then archive.
+- Archive integrity must be verified before primary deletion.
+- Archive failure keeps primary object and raises alert.
+- Master Data evidence follows device lifecycle retention.
+- Archive index remains searchable.
+
+## 11. Backup and Recovery Architecture
+
+Required baseline:
+- Daily full backup.
+- Incremental changes every 6 hours.
+- Monthly offline backup.
+- Two separate storage locations plus periodic offline copy.
+- RPO target 12 hours; RTO target 24 hours, both subject to restore testing.
+- Restore test every 3 months.
+- Backup includes database, configuration, audit, photos, and archives.
+
+Recovery flow: Superuser requests and approves; technical operator executes; system records requester, approver, operator, source backup, target, start/end, validation, and outcome. Backup job success is not proof of recoverability.
+
+## 12. Technology Selection Gate (Not Yet Approved)
+
+A recommended MVP direction is:
+- PWA client.
+- API backend with modular domain services.
+- Managed relational SQL database with transactional guarantees.
+- Private object storage for photos.
+- Scheduled backup and independent archive.
+
+A Cloudflare-based implementation (e.g. Workers + D1 + R2) may be evaluated, but must pass the following before selection:
+- transaction and concurrency behavior for locks/sequences;
+- database limits and expected growth;
+- object storage pricing/egress and lifecycle;
+- offline client storage/encryption feasibility;
+- authentication and session controls;
+- backup export and restore independence;
+- free-tier limits, overage behavior, and current terms;
+- deployment portability and maintainability.
+
+Google Sheets/Drive + Apps Script is not acceptable as the primary transactional engine for the new Ticketing system unless a documented proof demonstrates all required atomicity, locking, uniqueness, security, and concurrency guarantees. The existing KKH implementation is exempt from replacement during Phase 1.
+
+## 13. Observability and Operations
+
+- Structured application logs with correlation IDs.
+- Audit events separate from diagnostic logs.
+- Metrics for API errors, sync backlog, conflict count, lock age, storage use, backup status, and archive failures.
+- Alerts to Superuser/technical operator for backup failure, archive failure, storage threshold, and unresolved sync conflicts.
+- No sensitive credentials or full personal data in diagnostic logs.
+- Document deployment, rollback, migration, backup, restore, and incident procedures.
+
+## 14. Architecture Acceptance Criteria
+
+- All critical operations are atomic and concurrency-tested.
+- Duplicate Ticket/Group numbers cannot occur under concurrent requests.
+- More than one active Processor Lock per Ticket is impossible.
+- Device identity uniqueness is enforced by database constraints/transactional service.
+- Unauthorized API requests fail server-side.
+- Offline event replay is idempotent.
+- Stale offline events cannot overwrite server cancellation or new ownership.
+- Photos are private and validated before evidence acceptance.
+- Backup restoration is demonstrated against a clean environment.
+- KKH remains independent and operational.
+
+## 15. Open Technical Design Items
+
+These are implementation questions, not reasons to reopen settled Discovery:
+1. Final database, backend, hosting, and object-storage products.
+2. Exact eight-stage Group/Ticket allocation.
+3. Final local encryption/key lifecycle and device revocation mechanism.
+4. Maximum offline Ticket count and local storage threshold.
+5. Exact Ticket-to-Device cardinality if a Ticket may cover multiple physical devices.
+6. Exact archive retrieval and recovery UI.
+7. Load/concurrency targets derived from measured users and usage.
+
+**End of Architecture Specification**
