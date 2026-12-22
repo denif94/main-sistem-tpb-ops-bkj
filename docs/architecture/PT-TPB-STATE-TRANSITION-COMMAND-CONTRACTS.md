@@ -201,7 +201,8 @@ Ticket creation may remain online-only in the initial implementation. Offline Ti
 `GetTicketRecommendations` is a read operation, not a mutation:
 - Trigger only after a successful first claim or explicit user refresh.
 - Inputs: anchor_ticket_id, optional keyset cursor, page_size capped at 20.
-- Server derives Customer, Work Location, actor scope, team eligibility, and skill rules from canonical records; client cannot widen scope.
+- Server derives Customer, Work Location, actor scope, team eligibility, and configured skill rules from canonical records; client cannot widen scope.
+- Candidate statuses are QUEUED, PENDING, and REVISION. REVISION is a distinct priority bucket shown ahead of ordinary QUEUED/PENDING candidates; within each bucket, urgent/overdue first, then oldest created time, then stable Ticket ID.
 - Returns eligible Ticket summaries and opaque next cursor; no separate COUNT query.
 - No auto-claim.
 
