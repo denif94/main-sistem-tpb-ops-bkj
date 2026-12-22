@@ -100,14 +100,15 @@ describe("POC-01 D1 atomicity and concurrency", () => {
         identityId: originalIdentityId, deviceId: originalDeviceId, category: "GPS",
         identityType, value: " " + value.toLowerCase() + " "
       });
+      const duplicateDeviceId = id("dashcam");
       await expect(registerIdentity(db, {
-        identityId: id("identity"), deviceId: id("dashcam"), category: "DASHCAM",
+        identityId: id("identity"), deviceId: duplicateDeviceId, category: "DASHCAM",
         identityType, value
       })).rejects.toBeTruthy();
 
       expect(await count(
         "SELECT COUNT(*) AS n FROM devices WHERE device_id = ?",
-        "dashcam"
+        duplicateDeviceId
       )).toBe(0);
 
       await closeIdentityAndDeactivate(db, {
