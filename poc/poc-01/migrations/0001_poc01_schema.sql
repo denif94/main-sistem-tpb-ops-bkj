@@ -10,7 +10,10 @@ CREATE TABLE tickets (
   ticket_id TEXT PRIMARY KEY,
   ticket_group_id TEXT NOT NULL REFERENCES ticket_groups(ticket_group_id),
   ticket_number TEXT NOT NULL UNIQUE,
-  status TEXT NOT NULL CHECK (status IN ('QUEUED','PENDING','IN_PROGRESS','AWAITING_VERIFICATION','CLOSED','CANCELLED'))
+  status TEXT NOT NULL CHECK (status IN ('QUEUED','PENDING','IN_PROGRESS','AWAITING_VERIFICATION','CLOSED','CANCELLED')),
+  provisional_customer_input TEXT,
+  resolved_customer_id TEXT,
+  resolved_location_id TEXT
 );
 
 CREATE TABLE group_claims (
