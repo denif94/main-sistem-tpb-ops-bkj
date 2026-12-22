@@ -132,7 +132,7 @@ try {
   // C — Same-type identity uniqueness and reuse after closure.
   const identityResults = [];
   for (const identityType of ["IMEI", "SN", "UNIT_ID", "GSM"]) {
-    const value = identityType + "-REMOTE-POC-01";
+    const value = identityType + "-REMOTE-POC-01-" + crypto.randomUUID();
     const originalIdentityId = uid("identity");
     const originalDeviceId = uid("gps");
     const first = await post("/poc/device/register", {
