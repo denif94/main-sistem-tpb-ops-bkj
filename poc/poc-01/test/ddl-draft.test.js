@@ -494,6 +494,10 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       ON queue_pagination_fixture(work_location_id, status, created_at, ticket_id)
     `).run();
     await db.prepare(`
+      CREATE INDEX ix_queue_pagination_customer_location_status_created
+      ON queue_pagination_fixture(customer_id, work_location_id, status, created_at, ticket_id)
+    `).run();
+    await db.prepare(`
       INSERT INTO queue_pagination_scope_fixture
       VALUES ('u1', 'loc01', 1, NULL, 'ACTIVE')
     `).run();
@@ -582,7 +586,8 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       defaultPage2: page2.rowsRead,
       customerPage1: customerFirst.rowsRead,
       customerPage2: customerSecond.rowsRead,
-      plan: page1.plan
+      defaultPlan: page1.plan,
+      customerPlan: customerFirst.plan
     };
 
     const writeSql = "INSERT INTO queue_pagination_fixture(ticket_id, customer_id, work_location_id, status, created_at) VALUES (?, ?, ?, 'QUEUED', ?)";
