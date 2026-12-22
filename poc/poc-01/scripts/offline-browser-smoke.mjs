@@ -1,0 +1,93 @@
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext();
+const page = await context.newPage();
+
+try {
+  let ready = false;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    try {
+      const response = await page.goto("http://127.0.0.1:4173/offline-browser-test.html", { waitUntil: "domcontentloaded", timeout: 2000 });
+      if (response?.ok()) { ready = true; break; }
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  if (!ready) throw new Error("VITE_TEST_SERVER_NOT_READY");
+
+  const result = await page.evaluate(async () => {
+    const {
+      openOfflineStore, closeOfflineStore, enqueueCommand, getCommand, getEvidence,
+      listReadyCommands, markCommandConflict
+    } = await import("/offline/outbox-store.js");
+
+    const name = "pttpb-real-browser-" + crypto.randomUUID();
+    const db = await openOfflineStore(name);
+    const results = [];
+
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name + "-legacy", 1);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        const commands = database.createObjectStore("commands", { keyPath: "commandId" });
+        commands.createIndex("bySyncState", "syncState");
+        commands.createIndex("byTicketId", "ticketId");
+        const evidence = database.createObjectStore("evidence", { keyPath: "localId" });
+        evidence.createIndex("byCommandId", "commandId");
+        evidence.createIndex("byUploadState", "uploadState");
+        commands.add({ commandId:"legacy-cmd", ticketId:"legacy-ticket", createdAt:1, syncState:"READY", evidenceIds:["legacy-photo"], payload:{kept:true} });
+        evidence.add({ localId:"legacy-photo", ticketId:"legacy-ticket", commandId:"legacy-cmd", blob:new Blob(["legacy browser bytes"]), sha256:"b".repeat(64), uploadState:"LOCAL_ONLY", commandAcked:false });
+      };
+      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onerror = () => reject(request.error);
+    });
+    const migrated = await openOfflineStore(name + "-legacy");
+    const legacyCommand = await getCommand(migrated, "legacy-cmd");
+    const legacyEvidence = await getEvidence(migrated, "legacy-photo");
+    if (migrated.version !== 2 || !legacyCommand.payload.kept || await legacyEvidence.blob.text() !== "legacy browser bytes") {
+      throw new Error("BROWSER_MIGRATION_DATA_LOSS");
+    }
+    results.push("version-1-to-2 migration preserved queued command and Blob");
+
+    await context.setOffline(true);
+    const packet = (id, createdAt) => ({
+      commandId:id, ticketId:"ticket-"+id, commandType:"SAVE_DRAFT",
+      expectedVersion:1, payloadSha256:"a".repeat(64), payload:{draft:true},
+      createdAt, evidence:[{localId:"photo-"+id, sha256:"b".repeat(64), blob:new Blob(["offline photo bytes"],{type:"image/jpeg"}), fileName:"offline.jpg", mediaType:"image/jpeg"}]
+    });
+    await enqueueCommand(db, packet("cmd-b", 10));
+    await enqueueCommand(db, packet("cmd-a", 10));
+    const stored = await getEvidence(db, "photo-cmd-a");
+    if (await stored.blob.text() !== "offline photo bytes") throw new Error("BROWSER_OFFLINE_BLOB_NOT_PERSISTED");
+    results.push("IndexedDB accepted command and Blob while browser network was offline");
+
+    const page1 = await listReadyCommands(db, {limit:1});
+    const page2 = await listReadyCommands(db, {limit:1, after:page1.nextCursor});
+    if (page1.items[0].commandId !== "cmd-a" || page2.items[0].commandId !== "cmd-b" || !page1.hasMore || page2.hasMore) {
+      throw new Error("BROWSER_KEYSET_PAGINATION_FAILED");
+    }
+    results.push("stable keyset pagination returned bounded ordered pages");
+
+    await markCommandConflict(db, "cmd-a", {ok:false,code:"STALE_VERSION",currentVersion:2});
+    if ((await getCommand(db,"cmd-a")).syncState !== "CONFLICT" || await (await getEvidence(db,"photo-cmd-a")).blob.text() !== "offline photo bytes") {
+      throw new Error("BROWSER_CONFLICT_EVIDENCE_NOT_PRESERVED");
+    }
+    results.push("terminal conflict retained command packet and evidence");
+
+    await context.setOffline(false);
+    closeOfflineStore(db);
+    closeOfflineStore(migrated);
+    for (const dbName of [name, name+"-legacy"]) {
+      await new Promise((resolve,reject) => {
+        const request = indexedDB.deleteDatabase(dbName);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+    return results;
+  });
+
+  console.log(JSON.stringify({ browser:"Chromium", environment:"real browser with network emulation", passed:result.length, checks:result }, null, 2));
+} finally {
+  await browser.close();
+}
