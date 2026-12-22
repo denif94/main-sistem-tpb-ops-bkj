@@ -1240,6 +1240,8 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       await db.batch(fillerSkills.slice(start, start + 50));
     }
 
+    // The DDL includes the candidate index; drop it to establish a true baseline.
+    await run("DROP INDEX IF EXISTS ix_user_skills_claim_eligibility");
     const baselineProbe = await db.prepare(
       "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
     ).bind("us-probe-before", "skill-filler-0000", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1", now, now).run();
@@ -1300,7 +1302,11 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const afterRowsRead = afterResults.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
     expect(afterResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1]);
 
-    await run("DROP INDEX ix_user_skills_claim_candidate");
+    expect(afterRowsRead).toBeLessThan(beforeRowsRead);
+    expect(readReduction).toBeGreaterThan(90);
+    expect(Number(afterProbe.meta?.rows_written ?? 0)).toBeGreaterThan(Number(baselineProbe.meta?.rows_written ?? 0));
+    expect(afterPlan.results.some(row => String(row.detail).includes("ix_user_skills_claim_candidate"))).toBe(true);
+
     const denied = await db.prepare(
       "SELECT COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'skill-ticket-%' AND state='ACTIVE' AND ticket_id NOT IN ('skill-ticket-5','skill-ticket-6','skill-ticket-7')"
     ).first();
@@ -1328,7 +1334,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         plan: afterPlan.results.map(row => row.detail)
       },
       rowsReadReductionPercent: readReduction,
-      decision: "Candidate index is not added to draft DDL; retain only if this reduction outweighs write amplification in the full workload."
+      decision: "The measured candidate is retained in draft DDL: >90% Rows Read reduction in this synthetic lookup and one additional row write per user_skills insert. Reassess against the complete production workload before deployment."
     }));
   });
 
