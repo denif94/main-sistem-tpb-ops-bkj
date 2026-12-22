@@ -3,7 +3,7 @@
 | Metadata | Value |
 |---|---|
 | Document ID | PTTPB-STATE-001 |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Workflow baseline |
 | Depends on | `/PRD.md`, Architecture Specification, Permission Matrix |
 
@@ -74,7 +74,7 @@ A formal release before work starts does not change Ticket Status. It releases B
 |---|---|---|---|---|
 | — | Create Ticket | Queued | Any Active user; online | Allocate Ticket Number; audit |
 | Queued | Batch Claim | Queued | Authorized Processor; online | Assign Group Batch ownership; no Ticket status change |
-| Queued | Start Working | In Progress | Current Batch owner; online or authorized offline continuation | Acquire server Processor Lock |
+| Queued | Start Working | In Progress | Current Batch owner; server-acknowledged Processor Lock already acquired online | Confirm existing lock; no offline lock creation |
 | In Progress | Add progress | In Progress | Current Processor | Append stage event/evidence |
 | In Progress | Set Pending | Pending | Current Processor or Superuser | Mandatory reason; release lock; retain progress |
 | Pending | Select for rework + Start Working | In Progress | Authorized Processor; explicit selection | Acquire lock; resume from last valid stage |
@@ -366,7 +366,7 @@ Eight named stages from PRD:
 7. Return Mobilization
 8. Arrived at Pickup Point
 
-Locked constraint: initial and return mobilization are Group-level and must not be duplicated per Ticket. The exact scope allocation of all eight stages is not fully finalized. Before implementation, define a stage dictionary with:
+Authoritative scope allocation, prerequisites, evidence, offline rules, and lifecycle effects are defined in `STAGE-DICTIONARY.md`. That document supersedes this earlier open item. The mapping is: Group-level stages 1, 2, 7, and 8; Ticket-level stages 3, 4, 5, and 6.
 - stage code/name;
 - scope (Group or Ticket);
 - required predecessor;
@@ -376,7 +376,7 @@ Locked constraint: initial and return mobilization are Group-level and must not 
 - validation rule;
 - effect on Group/Ticket lifecycle.
 
-Do not invent a final mapping in code before that table is approved.
+The Stage Dictionary is owner-approved and normative for implementation.
 
 ## 16. Notification State and Schedule
 
