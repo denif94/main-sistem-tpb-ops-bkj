@@ -1,6 +1,6 @@
 # POC-01 — Cloudflare D1 Atomicity & Concurrency
 
-**Status: Local D1-compatible tests passed; hosted Cloudflare D1 remains pending isolated account setup and remote execution.**
+**Status: Efficiency-branch local tests are pending verified CI evidence; hosted Cloudflare D1 retest is blocked pending a quota-safe measurement plan.**
 
 This isolated experiment tests Cloudflare D1 transaction and concurrency behavior for the PT TPB operational system. It uses synthetic records only.
 
