@@ -57,19 +57,22 @@ Prototype files:
 - `poc/poc-01/offline/outbox-store.js`
 - `poc/poc-01/test/offline-indexeddb.test.js`
 - `poc/poc-01/test/command-receipt.test.js`
+- `poc/poc-01/scripts/offline-browser-smoke.mjs`
+- `poc/poc-01/offline-browser-test.html`
 
-Run #102: 53 tests passed in total:
+Run #118: 54 automated tests passed, plus 4 real-Chromium browser checks:
 
 - Existing POC-01 local Workers D1-compatible suite: 17/17.
 - PT TPB DDL and SQL protocol suite: 25/25.
 - IndexedDB outbox/evidence lifecycle suite: 9/9, including v1-to-v2 migration without losing queued work, bounded keyset paging, conflict reconciliation with a new command ID reusing the same evidence Blob, and duplicate enqueue contention across two database connections.
+- Real Chromium with browser network emulation: 4/4 checks passed — schema migration, IndexedDB command/Blob persistence while offline, bounded ordered pagination, and terminal conflict evidence retention.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51200608175
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51201884761
 
 ## 6. Explicit limitations
 
-- `fake-indexeddb` exercises the IndexedDB API contract in a Node test process; it is not a real Chrome/Android browser test.
-- No actual PWA, Service Worker, browser reload, background sync, multi-tab contention, browser quota exhaustion, device power-loss, or storage eviction test has been run.
+- `fake-indexeddb` tests the IndexedDB API contract in Node; a separate real Chromium run adds browser-level storage and offline-network checks.
+- No actual production PWA, Service Worker, browser page-reload recovery, background sync, real multi-tab contention, browser quota exhaustion, device power-loss, or storage eviction test has been run.
 - The outbox prototype is not wired to production Worker command handlers or Cloudflare D1.
 - R2 upload, resumable upload, orphan cleanup, and server-side object/hash verification are not implemented or tested.
 - Browser-local data is not encrypted by this prototype. Device/session revocation, local logout cleanup, and protection against another person using the same device remain production security requirements.
@@ -77,4 +80,4 @@ CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/512
 
 ## 7. Production gate
 
-Do not deploy this prototype as an operational offline system until real-browser tests, command-handler integration, authorization/device-revocation behavior, attachment upload integrity, multi-tab conflict handling, and storage-failure recovery are implemented and tested. Keep D1 as the authority for shared Ticket state and ownership; IndexedDB is only a bounded local work queue and evidence cache.
+Do not deploy this prototype as an operational offline system until production PWA/Service Worker integration, page-reload recovery, command-handler integration, authorization/device-revocation behavior, attachment upload integrity, real multi-tab conflict handling, and storage-failure recovery are implemented and tested. Keep D1 as the authority for shared Ticket state and ownership; IndexedDB is only a bounded local work queue and evidence cache.
