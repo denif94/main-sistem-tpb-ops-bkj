@@ -173,10 +173,11 @@ Only Active device with an open Installation Period can be dismantled. Dismantle
 Fields:
 - `ticket_group_id PK`
 - `ticket_group_number` unique
-- `customer_id FK nullable for provisional reference resolution`
-- `customer_code_snapshot`
+- `customer_id FK nullable`
+- `customer_code_snapshot nullable`
 - `location_id FK nullable`
-- `location_code_snapshot`
+- `location_code_snapshot nullable`
+- `primary_workflow_type` required; one homogeneous workflow type per Group in MVP
 - `customer_wo_reference nullable`
 - `main_pic_user_id FK`
 - `group_lifecycle_state`: Active, Operationally Completed, Fully Closed
@@ -194,7 +195,7 @@ Fields:
 - `location_code_snapshot`
 - `vehicle_id` and `vehicle_id_snapshot`
 - `license_plate nullable`
-- `work_type`: Installation, Maintenance, Dismantle, Feature Addition
+- `work_type`: Installation, Maintenance, Dismantle, Feature Addition, Report
 - `maintenance_type nullable`: Preventive, Unplanned
 - `unplanned_reason nullable`
 - `device_category nullable`: GPS, Dashcam, Other (Feature Addition is not a device category)
@@ -387,3 +388,23 @@ Recommended indexes:
 - Before submission: only Ticket Creator may edit the draft.
 - After submission: only effective PIC or Superuser may edit Ticket fields.
 - Submitted edits require reason, version increment, before/after values, actor, timestamp, and audit event. Editing must not bypass status transitions, Processor Lock, evidence validation, or immutable historical snapshots.
+
+---
+
+## 16. Report Ticket and Recurring Schedule Entities
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- ticket_groups.primary_workflow_type constrains all member Tickets to one workflow type in MVP. Customer/Location references and snapshots are nullable.
+- tickets.work_type adds REPORT. Report Ticket may have null Customer, Location, Vehicle, Device, and device category.
+- report_ticket_details(ticket_id PK/FK, report_title, request_source, requestor_name, requestor_contact nullable, request_evidence_refs JSON nullable, report_type, period_start, period_end, report_description nullable, request_date, target_completion_date nullable, creator_user_id FK, pic_user_id FK, schedule_id FK nullable, schedule_version_id FK nullable, schedule_snapshot JSON nullable).
+- Request Source: WHATSAPP, VERBAL, EMAIL. Report Type: DAILY, WEEKLY, MONTHLY, CUSTOM. Requestor is a manual snapshot, not Customer PIC FK or app account.
+- Period: DAILY start=end; WEEKLY Monday–Sunday; MONTHLY full calendar month; CUSTOM explicit range. Use WITA; description required for CUSTOM.
+- report_progress_events(progress_event_id PK, ticket_id FK, stage_code, notes, actor_user_id FK, occurred_at, source, event_id UUID unique); stage_code only START_WORK, DOCUMENTATION, COMPLETE_WORK.
+- report_outputs(output_id PK, ticket_id FK, output_type, file_id FK nullable, external_url nullable, is_final, uploaded_by, created_at, checksum nullable). Exactly one of file_id/external_url is populated; final output required before completion.
+- report_schedules(schedule_id PK, schedule_name, current_version_id FK, status, created_by, created_at, updated_at).
+- report_schedule_versions(schedule_version_id PK, schedule_id FK, version_no, report_type, title_template, frequency, lead_time_days, start_date, end_date nullable, requestor_name, requestor_contact nullable, request_source, report_scope JSON, pic_user_id FK, default_processor_user_id FK nullable, weekdays JSON nullable, created_by, created_at, change_reason).
+- report_schedule_runs(run_id PK, schedule_id FK, schedule_version_id FK, period_start, period_end, generation_key UNIQUE, run_status, attempt_count, generated_ticket_id FK nullable, started_at, completed_at nullable, error_code nullable, catchup_flag).
+- Daily weekdays are non-empty ISO integers 1–7; default [1,2,3,4,5]. Weekly/Monthly weekdays are null. Unique generation_key derives from schedule_id + normalized period.
+- Generated Tickets snapshot schedule version/config. Edits never mutate issued Tickets. Pause/deactivation preserves versions, runs, and Tickets. Catch-up is bounded/idempotent.
+- All four roles may create Report Tickets. Standard export permission is separate. Schedule/reference allocation must be atomic or safely idempotent.

@@ -469,3 +469,18 @@ Verification reminder repeats every 24 hours while Awaiting Verification. Stop w
 - If lock acquisition cannot be confirmed, the Ticket cannot enter Start Work or accept offline work. It remains queued/claimed as appropriate until online lock confirmation.
 - One Ticket represents one physical device. GPS and Dashcam work on the same vehicle are separate Tickets.
 - Stage Dictionary is normative and must be used by UI, API validation, transaction rules, and acceptance tests.
+
+---
+
+## 20. Report Ticket State and Scheduler Rules
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- Report Ticket uses common Ticket Status values and ownership/lock transitions; no Report-specific Ticket Status values.
+- Report progress events are limited to START_WORK → DOCUMENTATION → COMPLETE_WORK. They are work stages, not Ticket Status values.
+- COMPLETE_WORK requires a final file or external link and successful automatic validation; then Ticket moves to Awaiting Verification and Processor lock is released in the common completion transaction.
+- PIC accepts to Closed or returns to Revision with mandatory reason and rejected item(s). Closed remains immutable.
+- Scheduler generation is idempotent on schedule_id + normalized period; Ticket/reference allocation must not leave partial records.
+- Daily generation is limited to configured weekdays (ISO 1–7), default Monday–Friday. Weekly and Monthly generate one Ticket per calendar period. Use WITA.
+- Catch-up/retry is bounded and audited. Schedule edits create immutable versions; issued Tickets retain snapshots. Pause/deactivation stops future generation only.
+- Previous unfinished period does not block the next. Duplicate manual requests warn but do not block valid creation.

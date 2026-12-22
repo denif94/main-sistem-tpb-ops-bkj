@@ -153,7 +153,7 @@ Two Superusers have equal permissions. One is the primary operational account an
 An individual record for one vehicle/work item. Each Ticket has its own number, work type, status, Processor history, evidence, and verification outcome.
 
 ### 5.2 Ticket Group
-A grouping of Tickets originating from one Customer request. A Ticket Group is not the customer's official Work Order. The official Customer Work Order reference is a separate optional field and may be blank.
+A generic grouping container for related Tickets; not necessarily a Customer request or official Work Order. Customer and Location are optional. A Group contains one primary workflow type only in MVP. A Report Ticket Group may exist without Customer, Location, Vehicle, or Device.
 
 ### 5.3 Processor
 The user currently responsible for performing work on a Ticket. Only one active Processor Lock may exist per Ticket.
@@ -318,6 +318,7 @@ Work Types:
 - Maintenance (Preventive or Unplanned)
 - Dismantle
 - Feature Addition
+- Report
 
 Rules:
 1. Every vehicle/work item has an individual Ticket.
@@ -561,9 +562,9 @@ Closed Tickets view contains Closed and Cancelled records, clearly distinguished
 - Audit actor, time, reason, old/new visibility, Group/Ticket relationship, and restore action.
 - Soft Delete is not the same as Cancelled.
 
-## 6.15 Reports and Exports
+## 6.15 Standard Reports and Exports
 
-Exactly four standard templates:
+Exactly four standard data-export templates (not Ticket Types and not Report Ticket work requests):
 1. Ticket Report
 2. Master Data Report
 3. Dismantle Report
@@ -587,7 +588,7 @@ Access:
 - Supervisor: assigned locations only.
 - Manager: all locations within authorized scope.
 - Superuser: all locations.
-- Technician: no baseline export permission.
+- Technician: no baseline standard data-export permission. This does not restrict creating or processing a Report Ticket.
 
 ## 6.16 Notifications
 
@@ -924,3 +925,22 @@ This section supersedes inconsistent earlier wording.
 8. Primary and Backup Superuser accounts have identical permissions. Primary is the normal account; Backup is used only when Primary is unavailable or to assist Primary. No Technical Operator role/account exists. Technical persons access under direct in-person Superuser supervision; the accountable Superuser records the person's identity, purpose, time, and change reference.
 9. IMEI is the mandatory primary business identifier for GPS and Dashcam. Immutable internal device_id remains the technical database primary key. SN, GSM, and Unit ID are optional; if populated, each must be unique by identity type across active GPS and Dashcam records.
 10. Stage scope and execution rules are defined in docs/workflow/STAGE-DICTIONARY.md.
+
+---
+
+## 6.16 Report Ticket — Discovery Baseline
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- Report is the fifth Ticket Type, separate from the four standard data-export templates in Section 6.15.
+- Technician, Supervisor, Manager, and Superuser may create Report Tickets online.
+- Request Source: WhatsApp, Verbal, Email. Requestor Name is required manual snapshot; Contact and Request Evidence are optional.
+- Report Type: Daily, Weekly, Monthly, Custom. Period is explicit; Custom requires start/end and Description/Scope.
+- Customer, Location, Vehicle, Device are optional.
+- Report progress: Start Work → Documentation → Complete Work. Common Ticket Status/ownership lifecycle remains unchanged.
+- Completion requires at least one final output file or link and automatic validation before PIC verification.
+- Output types: XLSX, PDF, DOCX, CSV, image, external link. Link is a reference, not content secured by the application.
+- Report Ticket may be created singly or in a Report-only Batch using common Ticket Group.
+- Recurring schedules: Daily, Weekly, Monthly. Daily selects one or more weekdays, default Monday–Friday; any subset or all seven days allowed. Weekly/Monthly generate one Ticket per calendar period.
+- Schedule generation is idempotent per Schedule ID + Reporting Period; configuration is versioned and each issued Ticket retains a snapshot.
+- In-app notifications only. Automated WhatsApp/email sending and automatic report-content generation are out of scope.

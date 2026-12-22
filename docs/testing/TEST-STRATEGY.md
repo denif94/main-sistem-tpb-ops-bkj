@@ -272,3 +272,22 @@ UAT sign-off records scenario, result, issue list, user role, date, build versio
 11. Release recommendation and known limitations.
 
 **End of Test Strategy**
+
+---
+
+## 11. Report Ticket Test Matrix
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- Verify all four roles can create Report Tickets online; Technician creation does not grant standard export or PIC verification.
+- Verify Report Ticket can omit Customer/Location/Vehicle/Device and Report Group rejects mixed workflow types.
+- Validate Request Source/Report Type enums; require title, requestor name, period, PIC.
+- Test Daily single date, Weekly Monday–Sunday, Monthly full calendar month, Custom valid range and required description.
+- Only START_WORK, DOCUMENTATION, COMPLETE_WORK are accepted for Report progress.
+- Completion without final file/link fails. Test XLSX, PDF, DOCX, CSV, image, and external link; malformed link fails; valid link is reference only.
+- Test PIC accept → Closed and PIC return → Revision with reason/rejected items.
+- Daily schedule tests: Monday–Friday default, all seven days, one selected day, arbitrary subsets, and unselected weekdays.
+- Weekly creates one Ticket per Monday–Sunday period; Monthly one per calendar month. Test lead time, start/end, paused/inactive, WITA boundaries.
+- Duplicate concurrent scheduler attempts/retries for same schedule-period create exactly one Ticket/reference.
+- Test bounded catch-up, idempotent retry, failure audit, Superuser notification, immutable snapshots, and unfinished prior period not blocking next.
+- Matching manual Report Ticket warns but does not block. Quota exhaustion must not trigger paid fallback or partial Ticket creation.

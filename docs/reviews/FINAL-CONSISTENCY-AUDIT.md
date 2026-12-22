@@ -104,3 +104,40 @@ The reviewed documents are aligned on the approved Phase 1 business rules and te
 The documentation baseline is sufficient to proceed to detailed implementation planning and proof-of-concept work. It is **not** approval to begin production deployment. Coding should proceed only against these documents, with the implementation gates above treated as release blockers where applicable.
 
 **End of Final Consistency Audit**
+
+---
+
+## 6. Report Ticket Discovery Consistency Audit — 22 Dec 2026
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+### Conflicts found and corrected
+1. PRD had only four Ticket Types and treated Ticket Report only as standard export. It now defines Report as fifth Ticket Type and separately labels standard export templates.
+2. Permission matrix grants Report Ticket creation to all four roles while Technician remains denied standard exports by default.
+3. Ticket Group is generic, with optional Customer/Location and one primary workflow type per Group in MVP.
+4. Data Dictionary defines nullable Group context plus Report detail/output/schedule/version/run entities.
+5. Report uses three progress stages while retaining common Ticket Status, ownership, and verification lifecycle.
+6. API specifies Report Ticket create/process and recurring schedule management separately from data exports.
+
+### Cross-document invariants checked
+- All four roles can create Report Tickets; Technician export remains denied by default.
+- Requestor is manual snapshot, not Customer PIC Master or app account.
+- Report Ticket may exist without Customer, Location, Vehicle, or Device.
+- Common references, locks, statuses, audit, and verification remain shared.
+- Report stages are Start Work, Documentation, Complete Work only.
+- Completion requires final file or link; external links are references only.
+- Daily weekday selection uses ISO 1–7, default Monday–Friday, and supports any non-empty subset including all seven days.
+- Weekly period is Monday–Sunday; Monthly is calendar month; WITA is authoritative.
+- Schedule-period idempotency, immutable version snapshots, bounded catch-up, and non-mutating pause/deactivation are required.
+- Rp0 constraint remains unchanged; no WhatsApp/email automation or report-content generation is included.
+
+### Remaining implementation decisions
+- Maximum lead-time value and maximum catch-up batch size must be selected during technical design using free-tier quotas and scheduler capacity evidence.
+- Exact file size/retention limits for non-JPEG report outputs must be mapped to global evidence policy during implementation.
+- Technician PIC verification remains denied unless separately granted explicit verify permission.
+- Gate 2 remains HOLD until OpenAPI/schema definitions, migrations, and generated contract tests are completed and reviewed. This documentation commit does not claim API/schema freeze or production readiness.
+
+### Audit result
+**Discovery documentation consistency: PASS.**
+**API/Data Model Freeze Gate 2: HOLD — implementation schemas and contract tests still required.**
+**POC-01 unchanged. KKH and production data/resources untouched.**

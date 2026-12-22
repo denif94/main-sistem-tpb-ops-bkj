@@ -343,3 +343,36 @@ Automated tests must prove:
 - No application endpoint permanently deletes Ticket, Group, device, or audit history.
 
 **End of API Specification**
+
+---
+
+## 14. Report Ticket API Contract Addendum
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+- POST /tickets accepts work_type=REPORT and report_details. Permission ticket.create.report is granted to all four active roles.
+- POST /ticket-groups accepts optional Customer/Location and primary_workflow_type. MVP rejects a Ticket whose type differs from its Group's primary type.
+- Report Ticket may omit Customer, Location, Vehicle, Device; it uses common Ticket/Group references and remains online-only.
+- Required report fields: report_title, request_source, requestor_name, report_type, period_start, period_end, pic_user_id. Optional: requestor_contact, request_evidence_refs, report_description, target_completion_date.
+- request_source: WHATSAPP, VERBAL, EMAIL. report_type: DAILY, WEEKLY, MONTHLY, CUSTOM.
+- Periods: DAILY start=end; WEEKLY Monday–Sunday; MONTHLY full calendar month; CUSTOM explicit valid range. WITA is authoritative.
+- Reuse POST /tickets/{ticket_id}/stages with Report codes START_WORK, DOCUMENTATION, COMPLETE_WORK only. Documentation stores notes and evidence.
+- Complete Work requires final private file reference or syntax-validated external URL. Output types: XLSX, PDF, DOCX, CSV, IMAGE, LINK. URL validation does not secure or host remote content.
+- Automatic validation precedes Awaiting Verification; use common PIC close/revision endpoints.
+
+### Recurring schedule endpoints
+
+| Method & path | Purpose | Access |
+|---|---|---|
+| GET /report-schedules | List schedules/history | Superuser |
+| POST /report-schedules | Create schedule | Superuser |
+| GET /report-schedules/{schedule_id} | Read schedule/version history | Superuser |
+| PATCH /report-schedules/{schedule_id} | Create immutable configuration version | Superuser |
+| POST /report-schedules/{schedule_id}/pause | Pause future generation | Superuser |
+| POST /report-schedules/{schedule_id}/activate | Activate/resume | Superuser |
+| POST /report-schedules/{schedule_id}/deactivate | Soft-deactivate | Superuser |
+| GET /report-schedules/{schedule_id}/runs | Read generation/retry/catch-up history | Superuser |
+
+Schedule includes frequency, selected Daily weekdays (ISO 1–7; default Monday–Friday; at least one), lead time, start/end, requestor snapshot, source, scope, PIC, optional default Processor, and status. Weekly creates one Monday–Sunday Ticket; Monthly one calendar-month Ticket. Scheduler idempotency key is schedule_id + normalized period. Catch-up is bounded and audited. Prior unfinished Ticket does not suppress next period. Schedule edits affect future Tickets only; generated Tickets snapshot the version. No paid scheduler or messaging dependency.
+
+Report Ticket create/process permission is separate from standard export permission. Technician may create/process Report Tickets but remains denied standard exports by default. PIC verification requires separate effective verifier permission.

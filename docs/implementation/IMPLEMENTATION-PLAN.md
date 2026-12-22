@@ -268,3 +268,21 @@ Continue unaffected workstreams only when isolation is proven and no shared data
 5. Convert this plan into a repository issue backlog with traceability.
 
 **End of Implementation Plan**
+
+---
+
+## 14. Report Ticket Discovery Gate — Required Before Gate 2 Freeze
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+Gate 2 remains HOLD until Report Ticket is reflected in API schemas, database model, permissions, workflow, tests, and migration plan. Required order:
+1. Add REPORT to Ticket Type enum and homogeneous Ticket Group rule.
+2. Add Report detail, progress, output, schedule, schedule-version, and schedule-run entities.
+3. Add Report Ticket and schedule management endpoints.
+4. Implement three Report stages and final-output completion validation.
+5. Implement Daily weekday selection, Weekly/Monthly period generation, WITA, idempotency, bounded catch-up, and immutable snapshots.
+6. Add in-app notifications and audit.
+7. Add role/scope, duplicate-warning, scheduler failure, quota, file/link tests.
+8. Run cross-document audit and API/data-model review before declaring Gate 2 complete.
+
+Do not implement automatic report authoring or external messaging. Do not modify POC-01 test schema or KKH.

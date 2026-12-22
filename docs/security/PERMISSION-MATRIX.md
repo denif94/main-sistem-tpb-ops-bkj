@@ -28,7 +28,8 @@ Legend: **A** = allowed within data scope; **C** = conditional on entity relatio
 |---|---:|---:|---:|---:|
 | View own profile | A | A | A | A |
 | Change own password | A | A | A | A |
-| Create Ticket online | A | A | A | A |
+| Create Ticket online (all Ticket Types, including Report) | A | A | A | A |
+| Create Report Ticket | A | A | A | A |
 | View authorized Ticket queue | A | A | A | A |
 | Claim authorized Ticket Group | C | C | C | A |
 | Start/execute assigned Ticket | C | C | C | A |
@@ -153,7 +154,7 @@ Two Superuser accounts have equal privileges. Superusers can manage each other's
 
 | Report | Technician | Supervisor | Manager | Superuser |
 |---|---|---|---|---|
-| Ticket Report | — | Assigned locations | Authorized scope | All |
+| Standard Ticket Data Export | — | Assigned locations | Authorized scope | All |
 | Master Data Report | — | Assigned locations | Authorized scope | All |
 | Dismantle Report | — | Assigned locations | Authorized scope | All |
 | Maintenance History Report | — | Assigned locations | Authorized scope | All |
@@ -229,3 +230,21 @@ Audit fields: actor, action, entity, timestamp, location, old/new values, reason
 - A technical person who develops, maintains, or changes the system accesses the application using a Superuser account while directly accompanied in person by a Superuser. The accountable Superuser remains responsible for the session and records the technical person's real identity, purpose, start/end time, affected components, change/commit reference, and outcome in the audit/change record.
 - Do not share credentials or permit an unsupervised session. The authenticated actor remains the Superuser account holder; supervised-person details are supplemental audit metadata, not a separate authenticated account.
 - Before submission, only the Ticket Creator may edit a draft. After submission, only the effective PIC or Superuser may edit. All post-submission edits require reason and audit/version history.
+
+---
+
+## 9. Report Ticket Permission Addendum
+
+Normative Report Ticket rules: docs/workflow/REPORT-TICKET-SPECIFICATION.md.
+
+| Capability | Technician | Supervisor | Manager | Superuser |
+|---|---:|---:|---:|---:|
+| Create Report Ticket online | A | A | A | A |
+| Process Report Ticket within authorized scope | C | C | C | A |
+| View Report Ticket within authorized scope | A | A | A | A |
+| PIC verification when assigned effective PIC permission | —* | C | C | A |
+| Manage recurring Report schedules | — | — | — | A |
+| Cancel Report Ticket with reason | — | — | — | A |
+| Export standard operational data reports | — | C | C | A |
+
+*Technician may verify only if a separately granted PIC/verify permission is configured; creation does not grant verification. Processing remains subject to claim, ownership, data scope, and entity-state controls. Requestor is a manual external contact snapshot, not an application account.
