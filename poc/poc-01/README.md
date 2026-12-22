@@ -43,10 +43,10 @@ The tests run against a local D1-compatible runtime through Cloudflare's Workers
 Remote execution is a separate step and must not be enabled until a dedicated test database exists.
 
 1. Create a new D1 database specifically for POC-01. Do not reuse the KKH or production database.
-2. Copy `wrangler.jsonc` to `wrangler.local.jsonc` and replace the test environment database ID in that local copy only. The local file is ignored by Git; do not commit the real ID.
+2. Copy `wrangler.jsonc` to `wrangler.local.jsonc` using `Copy-Item wrangler.jsonc wrangler.local.jsonc`, then replace the test environment database ID in that local copy only. The local file is ignored by Git; do not commit the real ID.
 3. Apply the migration to that test database only.
 4. Deploy the POC Worker to the test environment only.
-5. Set the Worker secret with `npx wrangler secret put POC_SECRET --env test`.
+5. Set the Worker secret with `npx wrangler secret put POC_SECRET --env test --config wrangler.local.jsonc`.
 6. In PowerShell, set `$env:POC_BASE_URL="https://<test-worker>.workers.dev"` and `$env:POC_SECRET="<secret>"`.
 7. Run `npm run test:remote` from this directory.
 8. Confirm the account remains on the free plan and no paid fallback is enabled.
