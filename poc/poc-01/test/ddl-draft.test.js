@@ -370,4 +370,86 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     }));
   });
 
+
+  it("compares unsorted queue, Customer filter, and free-text search at 100,000 Tickets", async () => {
+    const measure = async (label, sql, values = []) => {
+      const plan = await db.prepare("EXPLAIN QUERY PLAN " + sql).bind(...values).all();
+      const result = await db.prepare(sql).bind(...values).all();
+      return {
+        label,
+        returned: result.results.length,
+        rowsRead: Number(result.meta?.rows_read ?? NaN),
+        rowsWritten: Number(result.meta?.rows_written ?? NaN),
+        plan: plan.results.map((row) => row.detail ?? "").join(" | ")
+      };
+    };
+
+    const unsortedQueue = await measure(
+      "unsorted_queue_10",
+      `SELECT ticket_id, status, customer_id, created_at
+       FROM tickets
+       WHERE work_location_id = ?
+         AND status IN ('REVISION', 'QUEUED', 'PENDING')
+       LIMIT 10`,
+      ["loc01"]
+    );
+
+    const customerQueue = await measure(
+      "customer_filter_unsorted_queue_10",
+      `SELECT ticket_id, status, customer_id, created_at
+       FROM tickets
+       WHERE customer_id = ?
+         AND status IN ('REVISION', 'QUEUED', 'PENDING')
+       LIMIT 10`,
+      ["c1"]
+    );
+
+    const customerAndLocationQueue = await measure(
+      "customer_and_location_unsorted_queue_10",
+      `SELECT ticket_id, status, customer_id, created_at
+       FROM tickets
+       WHERE customer_id = ?
+         AND work_location_id = ?
+         AND status IN ('REVISION', 'QUEUED', 'PENDING')
+       LIMIT 10`,
+      ["c1", "loc01"]
+    );
+
+    const freeTextSearch = await measure(
+      "summary_contains_search",
+      `SELECT ticket_id, status, customer_id, created_at
+       FROM tickets
+       WHERE work_location_id = ?
+         AND status IN ('REVISION', 'QUEUED', 'PENDING')
+         AND summary LIKE '%' || ? || '%'
+       LIMIT 10`,
+      ["loc01", "099990"]
+    );
+
+    const primaryKeySearch = await measure(
+      "ticket_id_exact_search",
+      `SELECT ticket_id, status, customer_id, created_at
+       FROM tickets
+       WHERE ticket_id = ?`,
+      ["t099990"]
+    );
+
+    expect(unsortedQueue.returned).toBe(10);
+    expect(customerQueue.returned).toBe(10);
+    expect(customerAndLocationQueue.returned).toBe(10);
+    expect(freeTextSearch.returned).toBe(1);
+    expect(primaryKeySearch.returned).toBe(1);
+    for (const item of [unsortedQueue, customerQueue, customerAndLocationQueue, freeTextSearch, primaryKeySearch]) {
+      expect(Number.isFinite(item.rowsRead)).toBe(true);
+      expect(Number.isFinite(item.rowsWritten)).toBe(true);
+    }
+
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; not hosted Cloudflare D1",
+      fixture: { tickets: 100000, workLocations: 20, customers: 1 },
+      comparisons: [unsortedQueue, customerQueue, customerAndLocationQueue, freeTextSearch, primaryKeySearch],
+      note: "Unsorted LIMIT tests first-page scan cost only. It does not establish stable pagination. Free-text contains search is intentionally measured separately because leading-wildcard LIKE cannot use an ordinary B-tree prefix lookup."
+    }));
+  });
+
 });
