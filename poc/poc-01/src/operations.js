@@ -47,7 +47,18 @@ export async function claimGroup(db, { groupId, claimId, actorId }) {
               AND gc.ticket_group_id = t.ticket_group_id
               AND gc.released_at IS NULL
           )
-      `).bind(claimId, groupId, claimId)
+      `).bind(claimId, groupId, claimId),
+      // Force a constraint failure inside the batch if even one Group Ticket
+      // was not linked. D1 rolls the entire batch back on SQL constraint errors.
+      db.prepare(`
+        INSERT INTO group_claim_tickets(claim_id, ticket_id)
+        SELECT ?, NULL
+        WHERE (
+          SELECT COUNT(*) FROM group_claim_tickets WHERE claim_id = ?
+        ) <> (
+          SELECT COUNT(*) FROM tickets WHERE ticket_group_id = ?
+        )
+      `).bind(claimId, claimId, groupId)
     ]);
   } catch (error) {
     if (/UNIQUE constraint failed: group_claims\.ticket_group_id/i.test(error.message || "")) {
@@ -94,7 +105,22 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
               AND pl.lock_id = ?
               AND pl.released_at IS NULL
           )
-      `).bind(ticketId, actorId, lockId)
+      `).bind(ticketId, actorId, lockId),
+      // A zero-row status update must fail inside the batch, not after commit.
+      db.prepare(`
+        INSERT INTO processor_locks(lock_id, ticket_id, actor_id)
+        SELECT ?, NULL, ?
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM processor_locks pl
+          JOIN tickets t ON t.ticket_id = pl.ticket_id
+          WHERE pl.lock_id = ?
+            AND pl.ticket_id = ?
+            AND pl.actor_id = ?
+            AND pl.released_at IS NULL
+            AND t.status = 'IN_PROGRESS'
+        )
+      `).bind(lockId, actorId, lockId, ticketId, actorId)
     ]);
   } catch (error) {
     if (/UNIQUE constraint failed: processor_locks\./i.test(error.message || "")) {
@@ -112,7 +138,8 @@ export async function startWork(db, { ticketId, lockId, actorId }) {
 export async function registerIdentity(db, {
   identityId, deviceId, category, identityType, value
 }) {
-  const normalized = String(value).trim().toUpperCase();
+  if (typeof value !== "string") throw new Error("IDENTITY_VALUE_REQUIRED");
+  const normalized = value.trim().toUpperCase();
   if (!normalized) throw new Error("IDENTITY_VALUE_REQUIRED");
   await db.batch([
     db.prepare(
