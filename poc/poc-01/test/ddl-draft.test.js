@@ -883,6 +883,208 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
 
 
 
+  it("replays 10 concurrent independent Ticket lifecycles with per-command row accounting", async () => {
+    const now = 4000000;
+    const supervisor = "cycle-supervisor";
+    const supervisorDevice = "cycle-supervisor-device";
+    const actors = Array.from({ length: 10 }, (_, i) => "cycle-tech-" + String(i + 1).padStart(2, "0"));
+
+    const users = [
+      db.prepare("INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)")
+        .bind(supervisor, "auth-" + supervisor, "CYCLE-SUP", "Cycle Supervisor", "SUPERVISOR", "ACTIVE", now, now),
+      ...actors.map((id, i) => db.prepare(
+        "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)"
+      ).bind(id, "auth-" + id, "CYCLE-" + i, "Cycle Technician " + (i + 1), "TECHNICIAN", "ACTIVE", now, now))
+    ];
+    const devices = [
+      db.prepare("INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(supervisorDevice, supervisor, "Cycle Supervisor Device", "ACTIVE", now, now, null, null, null),
+      ...actors.map((id, i) => db.prepare(
+        "INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)"
+      ).bind("cycle-device-" + i, id, "Cycle Device " + i, "ACTIVE", now, now, null, null, null))
+    ];
+    const memberships = [
+      db.prepare("INSERT INTO team_memberships (membership_id, team_id, user_id, valid_from, valid_until, status, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind("cycle-team-supervisor", "team1", supervisor, now, null, "ACTIVE", "u1", now, now),
+      ...actors.map((id, i) => db.prepare(
+        "INSERT INTO team_memberships (membership_id, team_id, user_id, valid_from, valid_until, status, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)"
+      ).bind("cycle-team-" + i, "team1", id, now, null, "ACTIVE", "u1", now, now))
+    ];
+    const scopes = [
+      db.prepare("INSERT INTO user_location_scopes (scope_id, user_id, work_location_id, valid_from, valid_until, status, granted_by, reason_code, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .bind("cycle-scope-supervisor", supervisor, "loc01", now, null, "ACTIVE", "u1", "CYCLE_TEST", now, now),
+      ...actors.map((id, i) => db.prepare(
+        "INSERT INTO user_location_scopes (scope_id, user_id, work_location_id, valid_from, valid_until, status, granted_by, reason_code, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+      ).bind("cycle-scope-" + i, id, "loc01", now, null, "ACTIVE", "u1", "CYCLE_TEST", now, now))
+    ];
+    await db.batch([...users, ...devices, ...memberships, ...scopes]);
+
+    const receipt = (actor, device, commandId, commandType, entityId, time) =>
+      db.prepare("INSERT INTO command_receipts (receipt_id, actor_user_id, device_id, command_id, command_type, payload_sha256, outcome, entity_type, entity_id, response_json, created_at) SELECT ?,?,?,?,?,?,'ACCEPTED','TICKET',?,?,? WHERE changes()=1")
+        .bind("cycle-receipt-" + commandId, actor, device, commandId, commandType, "d".repeat(64), entityId, JSON.stringify({ ok: true, entityId }), time);
+
+    const metrics = [];
+    const execute = async (name, statements, expected) => {
+      const results = await db.batch(statements);
+      const changes = results.map(result => Number(result.meta?.changes ?? 0));
+      expect(changes, name).toEqual(expected);
+      const rowsRead = results.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
+      const rowsWritten = results.reduce((sum, result) => sum + Number(result.meta?.rows_written ?? 0), 0);
+      metrics.push({ command: name, rowsRead, rowsWritten, statements: results.length });
+    };
+
+    const runActorCycle = async (actor, i) => {
+      const n = String(i + 1).padStart(2, "0");
+      const ticket = "cycle-ticket-" + n;
+      const batch = "cycle-batch-" + n;
+      const device = "cycle-device-" + i;
+      const claim = "cycle-claim-" + n;
+      const execution = "cycle-execution-" + n;
+      const t = now + i * 100;
+
+      await execute("CREATE_TICKET", [
+        db.prepare("INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(ticket, null, "c1", "loc01", "type1", "NORMAL", "QUEUED", "Concurrent lifecycle " + n, supervisor, t, t, null, 1, null, null, null, null),
+        db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+          .bind("cycle-event-create-" + n, ticket, "TICKET_CREATED", supervisor, t, null, "QUEUED", 1, "cycle-create-" + n, null, null),
+        receipt(supervisor, supervisorDevice, "cycle-create-" + n, "CREATE_TICKET", ticket, t)
+      ], [1, 1, 1]);
+
+      await execute("SELF_CLAIM", [
+        db.prepare(`INSERT INTO ticket_claims (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version)
+          SELECT ?, t.ticket_id, 'SELF_CLAIM', ?, ?, NULL, 'ACTIVE', ?, NULL, NULL, 1
+          FROM tickets t WHERE t.ticket_id=? AND t.status='QUEUED'
+          AND EXISTS (SELECT 1 FROM users u WHERE u.user_id=? AND u.role='TECHNICIAN' AND u.status='ACTIVE')
+          AND EXISTS (SELECT 1 FROM user_location_scopes s WHERE s.user_id=? AND s.work_location_id=t.work_location_id AND s.status='ACTIVE' AND s.valid_from<=? AND (s.valid_until IS NULL OR s.valid_until>?))
+          AND EXISTS (SELECT 1 FROM team_memberships tm WHERE tm.user_id=? AND tm.team_id='team1' AND tm.status='ACTIVE' AND tm.valid_from<=? AND (tm.valid_until IS NULL OR tm.valid_until>?))`)
+          .bind(claim, actor, actor, t + 1, ticket, actor, actor, now, now, actor, now, now),
+        db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) SELECT ?,ticket_id,'CLAIM_CREATED',?,?,NULL,NULL,version,?,NULL,NULL FROM tickets WHERE ticket_id=? AND changes()=1")
+          .bind("cycle-event-claim-" + n, actor, t + 1, "cycle-claim-" + n, ticket),
+        receipt(actor, device, "cycle-claim-" + n, "SELF_CLAIM", ticket, t + 1)
+      ], [1, 1, 1]);
+
+      await execute("CREATE_BATCH_ATTACH", [
+        db.prepare("INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(batch, null, "c1", "loc01", "team1", supervisor, "OPEN", "BASE", "BASE", supervisor, t + 2, t + 2, 1, null, null),
+        db.prepare("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) SELECT ?,batch_id,'BATCH_CREATED',?,?,1,NULL,NULL FROM mobilization_batches WHERE batch_id=? AND changes()=1")
+          .bind("cycle-batch-created-" + n, supervisor, t + 2, batch),
+        db.prepare("INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) SELECT ?,?,?,?, ?,NULL,NULL,NULL,NULL,1 WHERE changes()=1")
+          .bind("cycle-membership-" + n, batch, ticket, supervisor, t + 2),
+        receipt(supervisor, supervisorDevice, "cycle-batch-create-" + n, "CREATE_BATCH_ATTACH", ticket, t + 2)
+      ], [1, 1, 1, 1]);
+
+      await execute("START_MOBILIZATION_AND_WORK", [
+        db.prepare("UPDATE mobilization_batches SET status='IN_PROGRESS',updated_at=?,version=version+1 WHERE batch_id=? AND status='OPEN' AND version=1 AND pic_user_id=?")
+          .bind(t + 3, batch, supervisor),
+        db.prepare("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) SELECT ?,batch_id,'STARTED',?,?,2,NULL,NULL FROM mobilization_batches WHERE batch_id=? AND status='IN_PROGRESS' AND changes()=1")
+          .bind("cycle-batch-start-" + n, supervisor, t + 3, batch),
+        db.prepare("UPDATE tickets SET status='IN_PROGRESS',updated_at=?,version=version+1 WHERE ticket_id=? AND status='QUEUED' AND EXISTS (SELECT 1 FROM ticket_claims c WHERE c.ticket_id=tickets.ticket_id AND c.assigned_to=? AND c.state='ACTIVE') AND EXISTS (SELECT 1 FROM mobilization_ticket_memberships m WHERE m.ticket_id=tickets.ticket_id AND m.batch_id=? AND m.ended_at IS NULL) AND changes()=1")
+          .bind(t + 3, ticket, actor, batch),
+        db.prepare("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT ?,ticket_id,?,?,?,NULL,NULL,1 FROM tickets WHERE ticket_id=? AND status='IN_PROGRESS' AND changes()=1")
+          .bind(execution, actor, actor, t + 3, ticket),
+        db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) SELECT ?,ticket_id,'WORK_STARTED',?,?, 'QUEUED','IN_PROGRESS',version,?,NULL,NULL FROM tickets WHERE ticket_id=? AND changes()=1")
+          .bind("cycle-event-start-" + n, actor, t + 3, "cycle-start-" + n, ticket),
+        receipt(actor, device, "cycle-start-" + n, "START_WORK", ticket, t + 3)
+      ], [1, 1, 1, 1, 1, 1]);
+
+      await execute("SUBMIT_FOR_VERIFICATION", [
+        db.prepare("UPDATE ticket_executions SET ended_at=?,end_reason_code='SUBMITTED',version=version+1 WHERE execution_id=? AND ended_at IS NULL")
+          .bind(t + 4, execution),
+        db.prepare("UPDATE tickets SET status='AWAITING_VERIFICATION',updated_at=?,version=version+1 WHERE ticket_id=? AND status='IN_PROGRESS' AND EXISTS (SELECT 1 FROM ticket_executions e WHERE e.ticket_id=tickets.ticket_id AND e.ended_at IS NOT NULL) AND changes()=1")
+          .bind(t + 4, ticket),
+        db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) SELECT ?,ticket_id,'SUBMITTED_FOR_VERIFICATION',?,?, 'IN_PROGRESS','AWAITING_VERIFICATION',version,?,NULL,NULL FROM tickets WHERE ticket_id=? AND changes()=1")
+          .bind("cycle-event-submit-" + n, actor, t + 4, "cycle-submit-" + n, ticket),
+        receipt(actor, device, "cycle-submit-" + n, "SUBMIT_FOR_VERIFICATION", ticket, t + 4)
+      ], [1, 1, 1, 1]);
+
+      await execute("CLOSE_MOBILIZATION_BATCH", [
+        db.prepare("UPDATE mobilization_batches SET status='RETURNING',updated_at=?,version=version+1 WHERE batch_id=? AND status='IN_PROGRESS' AND version=2")
+          .bind(t + 5, batch),
+        db.prepare("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) SELECT ?,batch_id,'RETURN_STARTED',?,?,3,NULL,NULL FROM mobilization_batches WHERE batch_id=? AND status='RETURNING' AND changes()=1")
+          .bind("cycle-batch-return-" + n, supervisor, t + 5, batch),
+        db.prepare("UPDATE mobilization_ticket_memberships SET ended_by=?,ended_at=?,end_type='BATCH_CLOSED',end_reason_code='BATCH_CLOSED',version=version+1 WHERE batch_id=? AND ticket_id=? AND ended_at IS NULL AND changes()=1")
+          .bind(supervisor, t + 6, batch, ticket),
+        db.prepare("UPDATE mobilization_batches SET status='CLOSED',closed_at=?,updated_at=?,version=version+1 WHERE batch_id=? AND status='RETURNING' AND version=3 AND changes()=1")
+          .bind(t + 6, t + 6, batch),
+        db.prepare("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) SELECT ?,batch_id,'CLOSED',?,?,4,NULL,NULL FROM mobilization_batches WHERE batch_id=? AND status='CLOSED' AND changes()=1")
+          .bind("cycle-batch-close-" + n, supervisor, t + 6, batch),
+        receipt(supervisor, supervisorDevice, "cycle-batch-close-" + n, "CLOSE_BATCH", ticket, t + 6)
+      ], [1, 1, 1, 1, 1, 1]);
+
+      await execute("VERIFY_AND_CLOSE_TICKET", [
+        db.prepare("UPDATE tickets SET status='CLOSED',closed_at=?,updated_at=?,version=version+1 WHERE ticket_id=? AND status='AWAITING_VERIFICATION' AND EXISTS (SELECT 1 FROM users u JOIN user_location_scopes s ON s.user_id=u.user_id WHERE u.user_id=? AND u.role='SUPERVISOR' AND u.status='ACTIVE' AND s.work_location_id=tickets.work_location_id AND s.status='ACTIVE' AND s.valid_from<=? AND (s.valid_until IS NULL OR s.valid_until>?))")
+          .bind(t + 7, t + 7, ticket, supervisor, now, now),
+        db.prepare("UPDATE ticket_claims SET state='RELEASED',ended_at=?,end_reason_code='TICKET_CLOSED',version=version+1 WHERE ticket_id=? AND state='ACTIVE' AND changes()=1")
+          .bind(t + 7, ticket),
+        db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) SELECT ?,ticket_id,'VERIFIED_CLOSED',?,?, 'AWAITING_VERIFICATION','CLOSED',version,?,NULL,NULL FROM tickets WHERE ticket_id=? AND status='CLOSED' AND changes()=1")
+          .bind("cycle-event-verify-" + n, supervisor, t + 7, "cycle-verify-" + n, ticket),
+        receipt(supervisor, supervisorDevice, "cycle-verify-" + n, "VERIFY_TICKET", ticket, t + 7)
+      ], [1, 1, 1, 1]);
+
+      return { ticket, batch };
+    };
+
+    const cycles = await Promise.all(actors.map((actor, i) => runActorCycle(actor, i)));
+    const ticketStates = await db.prepare(
+      "SELECT status, COUNT(*) AS n FROM tickets WHERE ticket_id LIKE 'cycle-ticket-%' GROUP BY status"
+    ).all();
+    const claimStates = await db.prepare(
+      "SELECT state, COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'cycle-ticket-%' GROUP BY state"
+    ).all();
+    const batchStates = await db.prepare(
+      "SELECT status, COUNT(*) AS n FROM mobilization_batches WHERE batch_id LIKE 'cycle-batch-%' GROUP BY status"
+    ).all();
+    const activeExecutions = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_executions WHERE ticket_id LIKE 'cycle-ticket-%' AND ended_at IS NULL"
+    ).first();
+    const activeMemberships = await db.prepare(
+      "SELECT COUNT(*) AS n FROM mobilization_ticket_memberships WHERE ticket_id LIKE 'cycle-ticket-%' AND ended_at IS NULL"
+    ).first();
+    const receipts = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id LIKE 'cycle-%'"
+    ).first();
+
+    expect(cycles).toHaveLength(10);
+    expect(ticketStates.results).toEqual([{ status: "CLOSED", n: 10 }]);
+    expect(claimStates.results).toEqual([{ state: "RELEASED", n: 10 }]);
+    expect(batchStates.results).toEqual([{ status: "CLOSED", n: 10 }]);
+    expect(Number(activeExecutions.n)).toBe(0);
+    expect(Number(activeMemberships.n)).toBe(0);
+    expect(Number(receipts.n)).toBe(70);
+
+    const total = metrics.reduce((acc, item) => ({
+      rowsRead: acc.rowsRead + item.rowsRead,
+      rowsWritten: acc.rowsWritten + item.rowsWritten
+    }), { rowsRead: 0, rowsWritten: 0 });
+    console.log(JSON.stringify({
+      simulation: "local Workers D1-compatible runtime; 10 parallel synthetic Ticket lifecycles; not hosted D1 or production Worker handlers",
+      concurrentActors: 10,
+      independentTickets: 10,
+      businessCommands: 70,
+      statements: metrics.reduce((sum, item) => sum + item.statements, 0),
+      rowsRead: total.rowsRead,
+      rowsWritten: total.rowsWritten,
+      perTicketAverage: {
+        rowsRead: total.rowsRead / 10,
+        rowsWritten: total.rowsWritten / 10
+      },
+      finalState: {
+        tickets: ticketStates.results,
+        claims: claimStates.results,
+        batches: batchStates.results,
+        activeExecutions: Number(activeExecutions.n),
+        activeMemberships: Number(activeMemberships.n),
+        receipts: Number(receipts.n)
+      },
+      limitations: [
+        "synthetic SQL command paths, not Worker handlers",
+        "no actual authorization middleware, command receipt replay logic, photos/R2, or browser sync in this replay",
+        "single Customer and Work Location, one PIC/Supervisor, ten independent Technician/Ticket pairs",
+        "local D1-compatible runtime only; not hosted Cloudflare D1"
+      ]
+    }));
+  });
+
   it("simulates concurrent claims across 10 actors and preserves per-Ticket independence", async () => {
     const now = 3000000;
     const actors = Array.from({ length: 10 }, (_, i) => "race-u" + String(i + 1).padStart(2, "0"));
