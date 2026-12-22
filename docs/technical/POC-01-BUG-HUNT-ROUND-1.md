@@ -69,7 +69,7 @@
 - Regression tests G–M have been added to `poc/poc-01/test/atomicity.test.js`.
 - GitHub Actions Run #22 (run ID `51063501084`, commit `37f247620773fc2544a9c04888875c90e9557a1d`) passed **15/15** local D1 compatibility tests, including the new transaction fault-injection and HTTP status cases.
 - GitHub Actions Run #24 (run ID `51063624583`, commit `42e27486e43e4b3e51836ab472273a1d48ed5999`) passed **16/16** local D1 compatibility tests, including the missing Group sequence case.
-- Run #25 includes a further test-fixture reset improvement and is pending at the time of this report update.
+- GitHub Actions Run #25 (run ID `51063770643`, commit `b78bfd8f68af6358c9efc5d89657a89c39d46f8c`) also passed **16/16** tests after hardening the fixture reset so a deliberately deleted sequence row is restored before the next test.
 - These are local Cloudflare Workers/D1 compatibility tests under Miniflare, not requests to the hosted Cloudflare D1 database. The hosted D1 before/after query-cost test remains blocked and was not run.
 - An additional local clone attempt was unnecessary for verification; the GitHub Actions runner executed the suite successfully.
 
