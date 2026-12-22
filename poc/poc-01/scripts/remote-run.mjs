@@ -25,9 +25,19 @@ async function post(path, body) {
     headers: { "content-type": "application/json", "x-poc-secret": secret },
     body: JSON.stringify(body)
   });
+  const responseText = await response.text();
   let data = {};
-  try { data = await response.json(); } catch {}
-  return { status: response.status, data };
+  try {
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    data = { rawResponse: responseText.slice(0, 1000) };
+  }
+  return {
+    path,
+    status: response.status,
+    contentType: response.headers.get("content-type"),
+    data
+  };
 }
 async function get(path) {
   const response = await fetch(baseUrl + path);
