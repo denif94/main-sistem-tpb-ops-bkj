@@ -5,6 +5,7 @@
 **DDL source:** [PT-TPB-DDL-DRAFT-v0.1.sql](./PT-TPB-DDL-DRAFT-v0.1.sql)  
 **Structural audit:** [PT-TPB-DDL-STRUCTURAL-AUDIT.md](./PT-TPB-DDL-STRUCTURAL-AUDIT.md)  
 **Query budget/simulation plan:** [PT-TPB-D1-QUERY-BUDGET-SIMULATION-PLAN-v0.1.md](./PT-TPB-D1-QUERY-BUDGET-SIMULATION-PLAN-v0.1.md)  
+**Competency benchmark:** [PT-TPB-COMPETENCY-CLAIM-GATE-INDEX-BENCHMARK.md](../technical/PT-TPB-COMPETENCY-CLAIM-GATE-INDEX-BENCHMARK.md)  
 **Local D1 test:** [ddl-draft.test.js](../../poc/poc-01/test/ddl-draft.test.js) · [Vitest config](../../poc/poc-01/vitest.ddl.config.js)
 
 ## 1. Scope
