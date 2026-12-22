@@ -94,3 +94,10 @@ See `RESULTS.md`. Every remote test result must include date/time (WITA), enviro
 - D1 conditional atomic updates: https://developers.cloudflare.com/d1/best-practices/query-d1/
 - D1 limits and single-threaded execution: https://developers.cloudflare.com/d1/platform/limits/
 - Workers Vitest integration: https://developers.cloudflare.com/workers/testing/vitest-integration/
+
+
+## Query-efficiency audit branch
+
+The branch `poc/poc-01-d1-efficiency-audit` adds an additive index migration in `migrations/0002_query_efficiency_indexes.sql`, query-plan assertions, and an isolated local D1-compatible GitHub Actions workflow. This branch does not target the hosted Cloudflare test database and must not be used to trigger another hosted stress run.
+
+The index migration is a candidate optimization. It must pass local D1-compatible tests and then a quota-controlled hosted measurement before adoption into the primary POC branch. The current quota-exhausted hosted database must not be stress-tested again.
