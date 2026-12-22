@@ -184,7 +184,8 @@ The exact competency matrix and certification rules are not yet supplied. These 
 | `summary` | TEXT | Short work description |
 | `created_by` | TEXT | FK → users |
 | `created_at` | timestamp | Server-generated; stable queue ordering |
-| `updated_at` | timestamp | Server-generated |\n| `due_at` | timestamp nullable | Server-assigned SLA/deadline snapshot; null while no approved SLA/deadline policy applies |
+| `updated_at` | timestamp | Server-generated |
+| `due_at` | timestamp nullable | Server-assigned SLA/deadline snapshot; null while no approved SLA/deadline policy applies |
 | `version` | INTEGER | Monotonically incremented on canonical mutation |
 | `pending_reason_code` | TEXT nullable | Required only when status = PENDING |
 | `revision_reason_code` | TEXT nullable | Required while status = REVISION |
