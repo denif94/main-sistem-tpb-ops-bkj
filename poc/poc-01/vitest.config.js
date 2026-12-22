@@ -16,6 +16,8 @@ export default defineConfig({
     include: ["test/**/*.test.js"],
     testTimeout: 300000,
     hookTimeout: 300000,
-    fileParallelism: false
+    fileParallelism: false,
+    reporters: ["default", "junit"],
+    outputFile: "./test-results/junit.xml"
   }
 });
