@@ -759,7 +759,8 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind(now + 5),
       db.prepare("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?)")
         .bind("be-cycle-return", "batch-cycle-001", "RETURN_STARTED", "u2", now + 5, 3, null, null),
-      db.prepare("UPDATE mobilization_ticket_memberships SET ended_by='u2', ended_at=?, end_type='BATCH_CLOSED', end_reason_code='BATCH_CLOSED', version=version+1 WHERE membership_id='mem-cycle-001' AND ended_at IS NULL"),
+      db.prepare("UPDATE mobilization_ticket_memberships SET ended_by='u2', ended_at=?, end_type='BATCH_CLOSED', end_reason_code='BATCH_CLOSED', version=version+1 WHERE membership_id='mem-cycle-001' AND ended_at IS NULL")
+        .bind(now + 6),
       db.prepare("UPDATE mobilization_batches SET status='CLOSED', closed_at=?, updated_at=?, version=version+1 WHERE batch_id='batch-cycle-001' AND status='RETURNING' AND version=3")
         .bind(now + 6, now + 6),
       db.prepare("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?)")
@@ -783,7 +784,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       db.prepare("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT 'exec-cycle-002', ticket_id, 'u1', 'u1', ?, NULL, NULL, 1 FROM tickets WHERE ticket_id='t-cycle-001' AND status='IN_PROGRESS'")
         .bind(now + 8),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .bind("te-cycle-resume", "t-cycle-001", "WORK_RESUMED", "u1", now + 8, "PENDING", "IN_PROGRESS", 5, "cmd-cycle-resume", null, null),
+        .bind("te-cycle-resume", "t-cycle-001", "WORK_RESUMED", "u1", now + 8, "PENDING", "IN_PROGRESS", 4, "cmd-cycle-resume", null, null),
       receipt("u1", "dev1", "cmd-cycle-resume", "RESUME_WORK", "t-cycle-001", now + 8)
     ], [1, 1, 1, 1, 1, 1, 1, 1, 1]);
 
@@ -793,7 +794,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       db.prepare("UPDATE tickets SET status='AWAITING_VERIFICATION', updated_at=?, version=version+1 WHERE ticket_id='t-cycle-001' AND status='IN_PROGRESS'")
         .bind(now + 9),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .bind("te-cycle-submit", "t-cycle-001", "SUBMITTED_FOR_VERIFICATION", "u1", now + 9, "IN_PROGRESS", "AWAITING_VERIFICATION", 6, "cmd-cycle-submit", null, null),
+        .bind("te-cycle-submit", "t-cycle-001", "SUBMITTED_FOR_VERIFICATION", "u1", now + 9, "IN_PROGRESS", "AWAITING_VERIFICATION", 5, "cmd-cycle-submit", null, null),
       receipt("u1", "dev1", "cmd-cycle-submit", "SUBMIT_FOR_VERIFICATION", "t-cycle-001", now + 9)
     ], [1, 1, 1, 1]);
 
@@ -803,7 +804,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       db.prepare("UPDATE ticket_claims SET state='RELEASED', ended_at=?, end_reason_code='TICKET_CLOSED', version=version+1 WHERE ticket_id='t-cycle-001' AND state='ACTIVE'")
         .bind(now + 10),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .bind("te-cycle-close", "t-cycle-001", "VERIFIED_CLOSED", "u2", now + 10, "AWAITING_VERIFICATION", "CLOSED", 7, "cmd-cycle-verify", null, null),
+        .bind("te-cycle-close", "t-cycle-001", "VERIFIED_CLOSED", "u2", now + 10, "AWAITING_VERIFICATION", "CLOSED", 6, "cmd-cycle-verify", null, null),
       receipt("u2", "dev2", "cmd-cycle-verify", "VERIFY_TICKET", "t-cycle-001", now + 10)
     ], [1, 1, 1, 1]);
 
@@ -826,7 +827,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const finalBatches = await db.prepare("SELECT status FROM mobilization_batches WHERE batch_id IN ('batch-cycle-001','batch-cycle-002') ORDER BY batch_id").all();
     const activeExecutions = await db.prepare("SELECT COUNT(*) AS n FROM ticket_executions WHERE ticket_id='t-cycle-001' AND ended_at IS NULL").first();
     expect(finalTicket.status).toBe("CLOSED");
-    expect(finalTicket.version).toBe(7);
+    expect(finalTicket.version).toBe(6);
     expect(finalTicket.closed_at).toBe(now + 10);
     expect(finalClaim.state).toBe("RELEASED");
     expect(finalBatches.results.map(row => row.status)).toEqual(["CLOSED", "CLOSED"]);
