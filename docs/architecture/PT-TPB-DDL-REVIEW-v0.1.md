@@ -66,9 +66,9 @@ The SQL file includes a deliberately small set of access-path indexes. Each non-
 
 `ix_user_skills_claim_eligibility(user_id, skill_id, verification_status)` is retained in this review draft after a local synthetic benchmark with 1,000 unrelated user-skill rows:
 
-- Eight claim attempts before index: 5,129 Rows Read; query plan `SCAN us`.
-- Same attempts with index: 45 Rows Read; query plan `SEARCH us USING INDEX`.
-- Measured Rows Read reduction: 99.12%.
+- Nine claim attempts before index: 5,149 Rows Read; query plan `SCAN us`.
+- Same attempts with index: 60 Rows Read; query plan `SEARCH us USING INDEX`.
+- Measured Rows Read reduction: 98.83%.
 - One user-skill insert increased from 2 to 3 Rows Written in the local D1-compatible runtime.
 
 The index is a measured candidate, not proof of hosted D1 cost. It is included in the draft because the read reduction is substantial and the measured incremental cost is one extra row write per user-skill mutation. Reassess using actual credential-change volume and the complete operational workload before deployment.
@@ -92,16 +92,16 @@ Partial unique indexes that enforce business invariants are not optional perform
 
 ## 6. Current validation status
 
-Latest full local validation: GitHub Actions Run #118 (run ID `51201884761`) — **54 automated tests passed and 4 real-Chromium browser checks passed**.
+Latest full local validation: GitHub Actions Run #122 (run ID `51202642615`) — **54 automated tests passed and 6 real-Chromium browser checks passed**.
 
 - Existing POC-01 local Workers D1-compatible suite: 17/17.
 - PT TPB DDL and command-receipt suites: 28/28 (16 DDL tests + 12 receipt/idempotency tests).
 - IndexedDB outbox suite: 9/9, including schema v1-to-v2 migration, bounded keyset paging, conflict reconciliation, and multi-connection duplicate-enqueue behavior.
-- Real Chromium: 4/4 offline storage checks passed.
+- Real Chromium: 6/6 offline storage checks passed, including full page reload persistence and atomic rollback when evidence insertion fails.
 - Ten independent Ticket lifecycles were executed concurrently by ten synthetic Technician actors. The local simulation recorded 665 Rows Read and 970 Rows Written across 70 commands and 300 SQL statements.
 - Authorization SQL tests reject expired/future Work Location scopes, expired Team membership, inactive users, wrong roles, wrong Teams, and missing scope.
 - Competency SQL tests reject missing, pending, rejected, expired, insufficient-level, and inactive-skill credentials. Expired and optional competency policies do not block claims.
-- The competency index benchmark reduced Rows Read from 5,129 to 45 (99.12%) in the synthetic fixture, with one extra Rows Written per user-skill insert.
+- The competency index benchmark reduced Rows Read from 5,149 to 60 (98.83%) in the synthetic fixture, with one extra Rows Written per user-skill insert. The eligibility predicate also rejects a verified user-skill record when its Skill master is inactive.
 
 All these measurements are local Workers D1-compatible or real-browser test results. They do **not** establish hosted Cloudflare D1 quota use, production Worker handler correctness, or full-system daily capacity. The latest DDL structural audit and query-budget plan remain the governing design records.
 
