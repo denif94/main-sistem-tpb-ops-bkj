@@ -2,12 +2,15 @@
   "name": "pttpb-poc-01-d1-atomicity",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.19.0" },
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "test:remote": "node scripts/remote-run.mjs",
-    "deploy:test-worker": "wrangler deploy --env test --config wrangler.local.jsonc"
+    "deploy:test-worker": "wrangler deploy --env test --config wrangler.local.jsonc",
+    "test:ddl": "vitest run --config vitest.ddl.config.js"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
