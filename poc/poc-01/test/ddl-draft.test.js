@@ -1302,6 +1302,9 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const afterRowsRead = afterResults.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
     expect(afterResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1]);
 
+    const readReduction = beforeRowsRead > 0
+      ? Number(((beforeRowsRead - afterRowsRead) / beforeRowsRead * 100).toFixed(2))
+      : 0;
     expect(afterRowsRead).toBeLessThan(beforeRowsRead);
     expect(readReduction).toBeGreaterThan(90);
     expect(Number(afterProbe.meta?.rows_written ?? 0)).toBeGreaterThan(Number(baselineProbe.meta?.rows_written ?? 0));
@@ -1312,9 +1315,6 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     ).first();
     expect(Number(denied.n)).toBe(0);
 
-    const readReduction = beforeRowsRead > 0
-      ? Number(((beforeRowsRead - afterRowsRead) / beforeRowsRead * 100).toFixed(2))
-      : 0;
     console.log(JSON.stringify({
       simulation: "local Workers D1-compatible competency claim predicate; synthetic data only; not hosted D1",
       cases: actors.map((actor, i) => ({
