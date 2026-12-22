@@ -30,6 +30,7 @@ Repository dokumentasi, spesifikasi, dan pengembangan sistem operasional PT Tris
 
 - [Implementation Plan](docs/implementation/IMPLEMENTATION-PLAN.md)
 - [Technical Proof of Concept](docs/technical/TECHNICAL-PROOF-OF-CONCEPT.md)
+- [POC-01 D1 Atomicity & Concurrency Harness](poc/poc-01/README.md)
 
 ## Development Rule
 
