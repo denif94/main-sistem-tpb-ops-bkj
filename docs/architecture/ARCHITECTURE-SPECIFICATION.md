@@ -4,13 +4,13 @@
 |---|---|
 | Document ID | PTTPB-ARCH-001 |
 | Version | 0.2 |
-| Status | Technical design baseline — Cloudflare preferred, subject to proof-of-concept gates |
+| Status | Cloudflare ecosystem selected by owner; D1 correctness subject to POC gates |
 | Depends on | `/PRD.md` v1.1; `FREE-TIER-COST-CONSTRAINTS.md` v1.0 |
 | Scope | Phase 1: Master Data; Ticketing & Monitoring |
 
 ## 1. Purpose
 
-Define the logical architecture and technical constraints required to implement the approved Phase 1 product requirements. This is a technology-neutral design baseline. Product commitments in PRD are binding; technology selections below are recommendations pending a proof of concept and cost/capacity review.
+Define the logical architecture and technical constraints required to implement the approved Phase 1 product requirements. The owner has selected the Cloudflare ecosystem for this system, consistent with the existing KKH implementation experience. The Phase 1 platform baseline is Cloudflare Pages, Workers, D1, and R2. This is a locked platform-family decision. D1 remains the selected relational database, but its critical transaction patterns, concurrency behavior, capacity, and free-tier suitability must pass the documented POC gates before production use. If a D1 pattern fails, first evaluate a corrected D1-native design; if that is insufficient, prepare an RFC for a Cloudflare-native alternative that preserves Rp0 and all data-integrity rules. Do not silently weaken business rules or move outside the Cloudflare ecosystem.
 
 ## 2. Architecture Principles
 
@@ -78,7 +78,7 @@ KKH remains a separate live system during Phase 1. No Phase 1 deployment may req
 Modules may share one deployable backend but must not bypass domain services to mutate another module's state.
 
 ### 4.3 Data Stores
-- **Transactional database:** authoritative structured records and state.
+- **Transactional database:** Cloudflare D1 is the selected authoritative relational store, subject to POC proof for all critical transaction patterns.
 - **Object storage:** photo/evidence bytes and archive objects.
 - **Local client store:** encrypted temporary offline records, never the authoritative server database.
 - **Backup locations:** independent copies for recovery, separated from primary storage.
