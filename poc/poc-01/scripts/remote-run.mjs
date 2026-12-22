@@ -150,19 +150,49 @@ try {
   const groupNumbers = groups.map(x => x.data.ticket_group_number);
   assert(new Set(groupNumbers).size === 2000, "D duplicate Group reference detected");
 
-  const ticketIds = Array.from({ length: 10000 }, () => uid("ticket"));
-  const tickets = await mapLimit(ticketIds, 50, ticketId =>
+  const firstTickets = await mapLimit(groupIds, 50, groupId =>
+    post("/poc/ticket/allocate", { ticketId: uid("ticket"), groupId })
+  );
+  const extraTicketIds = Array.from({ length: 8000 }, () => uid("ticket"));
+  const extraTickets = await mapLimit(extraTicketIds, 50, ticketId =>
     post("/poc/ticket/allocate", { ticketId, groupId: groupIds[0] })
   );
+  const tickets = [...firstTickets, ...extraTickets];
   assert(tickets.every(x => x.status === 201), "D one or more Ticket reference allocations failed");
   const ticketNumbers = tickets.map(x => x.data.ticket_number);
   assert(new Set(ticketNumbers).size === 10000, "D duplicate Ticket reference detected");
+  const sampleTicket = tickets[0].data;
+  const resolution = await post("/poc/ticket/resolve-provisional", {
+    ticketId: sampleTicket.ticket_id,
+    provisionalInput: "Legacy Customer Input",
+    customerId: "customer-resolved-1",
+    locationId: "location-resolved-1"
+  });
+  assert(resolution.status === 200 && resolution.data.changes === 1,
+    "D provisional reference resolution failed");
+  const resolvedTicket = await post("/poc/inspect/ticket", { ticketId: sampleTicket.ticket_id });
+  assert(resolvedTicket.data.ticket_number === sampleTicket.ticket_number,
+    "D Ticket reference changed after provisional resolution");
+
+  const beforeFailure = await post("/poc/inspect/sequences", {});
+  const ticketSequenceBefore = beforeFailure.data.find(x => x.sequence_name === "TICKET").next_value;
+  const failedAllocation = await post("/poc/ticket/allocate", {
+    ticketId: uid("orphan-ticket"), groupId: "missing-group"
+  });
+  assert(failedAllocation.status === 409, "D invalid foreign key allocation unexpectedly succeeded");
+  const afterFailure = await post("/poc/inspect/sequences", {});
+  const ticketSequenceAfter = afterFailure.data.find(x => x.sequence_name === "TICKET").next_value;
+  assert(ticketSequenceAfter === ticketSequenceBefore,
+    "D failed Ticket allocation consumed a reference sequence");
+
   summary.experiments.D = {
     result: "PASS",
     groupReferences: 2000,
     uniqueGroupReferences: new Set(groupNumbers).size,
     ticketReferences: 10000,
     uniqueTicketReferences: new Set(ticketNumbers).size,
+    provisionalResolutionKeepsReference: true,
+    failedAllocationDoesNotConsumeSequence: true,
     maxInFlightRequests: 50
   };
 
