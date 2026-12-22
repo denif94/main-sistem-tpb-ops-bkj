@@ -2,7 +2,9 @@
 
 **Status:** Draft for architecture review; not approved for deployment  
 **Branch:** `architecture/pttpb-redesign-stage-1`  
-**DDL source:** [PT-TPB-DDL-DRAFT-v0.1.sql](./PT-TPB-DDL-DRAFT-v0.1.sql)
+**DDL source:** [PT-TPB-DDL-DRAFT-v0.1.sql](./PT-TPB-DDL-DRAFT-v0.1.sql)  
+**Structural audit:** [PT-TPB-DDL-STRUCTURAL-AUDIT.md](./PT-TPB-DDL-STRUCTURAL-AUDIT.md)  
+**Query budget/simulation plan:** [PT-TPB-D1-QUERY-BUDGET-SIMULATION-PLAN-v0.1.md](./PT-TPB-D1-QUERY-BUDGET-SIMULATION-PLAN-v0.1.md)
 
 ## 1. Scope
 
@@ -84,8 +86,9 @@ No queue counters, summary tables, global sequence rows, or global sync-sequence
 
 - GitHub Actions run #13 (run ID `51085648215`) successfully executed the DDL script through SQLite schema creation, then stopped at the first fixture insert because the test supplied 11 values to the 10-column `user_location_scopes` table.
 - The fixture was corrected in a later commit. A successful rerun has not yet been observed, so constraint smoke tests are **not yet counted as passing**.
-- The DDL has since been revised for Batch membership end-state and competency evidence attachment ownership; the current revision still requires a fresh smoke run.
+- The DDL has since been revised for Batch membership end-state, competency evidence attachment ownership, explicit fixture column lists, and nullable server-assigned `due_at`; the current revision still requires a fresh smoke run.
 - No Workers D1-compatible host simulation or Rows Read/Rows Written workload simulation has been completed for this DDL revision.
+- The latest DDL structural audit and query-budget test plan are documented in the linked reports above.
 
 ## 7. Validation gates
 
