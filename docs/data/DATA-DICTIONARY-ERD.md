@@ -79,7 +79,7 @@ erDiagram
 - `permissions(permission_id, permission_code, description, module, action)`; examples: ticket.create, ticket.view, ticket.claim, ticket.manage, ticket.verify, master.customer.validate, master.device.update, account.manage, report.export.
 - `role_permissions(role_id, permission_id, effect)`; default deny.
 - `user_role_assignments(assignment_id, user_id, role_id, effective_from, effective_to, assigned_by)`.
-- `user_permission_overrides(override_id, user_id, permission_id, effect, effective_from, effective_to, reason, approved_by)` is a recommended design feature; confirm during implementation without weakening role/location scope.
+- Permission grants are configured through role_permissions with default deny. Per-user permission override records are not part of the MVP baseline. Effective-dated user location/assignment scope is stored separately in user_assignment_history.
 
 ### 3.3 `user_assignment_history`
 Fields: `assignment_history_id PK, user_id FK, position_id FK, location_id FK nullable, effective_from, effective_to, changed_by FK, reason, created_at`. Preserve every old/new assignment period.
