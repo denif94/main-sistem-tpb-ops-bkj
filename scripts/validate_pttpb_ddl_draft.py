@@ -63,6 +63,10 @@ def main():
         ("exec-wrong", "claim1", "t1", "u2", "u2", 1, None, None, 1)))
     db.execute("INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
                ("exec1", "claim1", "t1", "u1", "u1", 1, None, None, 1))
+    must_fail("Claim assignee identity is immutable", lambda: db.execute(
+        "UPDATE ticket_claims SET assigned_to='u2' WHERE claim_id='claim1'"))
+    must_fail("Execution owner identity is immutable", lambda: db.execute(
+        "UPDATE ticket_executions SET technician_id='u2' WHERE execution_id='exec1'"))
     must_fail("duplicate active execution", lambda: db.execute(
         "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
         ("exec2", "claim1", "t1", "u1", "u1", 2, None, None, 1)))
