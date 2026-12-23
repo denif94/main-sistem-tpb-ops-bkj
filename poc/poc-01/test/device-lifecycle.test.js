@@ -103,6 +103,31 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     expect(receipt).toEqual({ outcome: "ACCEPTED", command_type: "REGISTER_DEVICE" });
   });
 
+  it("rolls back a registration if the receipt insert fails", async () => {
+    const user = await seedUser("register-atomic-rollback");
+    const command = await registrationCommand();
+    await db.prepare(`
+      CREATE TRIGGER test_fail_device_register_receipt
+      BEFORE INSERT ON command_receipts
+      WHEN NEW.command_type = 'REGISTER_DEVICE'
+      BEGIN SELECT RAISE(ABORT, 'INJECT_DEVICE_RECEIPT_FAILURE'); END
+    `).run();
+    let response;
+    try {
+      response = await request("/api/v1/devices/register", user.subject, command);
+    } finally {
+      await db.prepare("DROP TRIGGER IF EXISTS test_fail_device_register_receipt").run();
+    }
+    expect(response.status).toBe(409);
+    const device = await db.prepare("SELECT COUNT(*) AS n FROM devices WHERE device_id=?")
+      .bind(command.deviceId).first();
+    const events = await db.prepare("SELECT COUNT(*) AS n FROM device_events WHERE device_id=?")
+      .bind(command.deviceId).first();
+    const receipts = await db.prepare("SELECT COUNT(*) AS n FROM command_receipts WHERE device_id=?")
+      .bind(command.deviceId).first();
+    expect([device.n, events.n, receipts.n]).toEqual([0, 0, 0]);
+  });
+
   it("replays an identical registration without duplicate audit or receipt writes", async () => {
     const user = await seedUser("register-replay");
     const command = await registrationCommand();
@@ -196,6 +221,37 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     const blocked = await request("/api/v1/sync/commands", target.subject, { commands: [] }, targetDevice);
     expect(blocked.status).toBe(403);
     expect((await blocked.json()).code).toBe("DEVICE_OR_USER_INACTIVE");
+  });
+
+  it("rolls back device revocation if its receipt insert fails", async () => {
+    const admin = await seedUser("revoke-atomic-admin", "SUPERUSER");
+    const adminDevice = await seedDevice(admin.userId);
+    const target = await seedUser("revoke-atomic-target");
+    const targetDevice = await seedDevice(target.userId);
+    const command = await revocationCommand(targetDevice);
+    await db.prepare(`
+      CREATE TRIGGER test_fail_device_revoke_receipt
+      BEFORE INSERT ON command_receipts
+      WHEN NEW.command_type = 'REVOKE_DEVICE'
+      BEGIN SELECT RAISE(ABORT, 'INJECT_DEVICE_REVOKE_RECEIPT_FAILURE'); END
+    `).run();
+    let response;
+    try {
+      response = await request("/api/v1/devices/revoke", admin.subject, command, adminDevice);
+    } finally {
+      await db.prepare("DROP TRIGGER IF EXISTS test_fail_device_revoke_receipt").run();
+    }
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("DEVICE_REVOCATION_CONFLICT");
+    const targetState = await db.prepare("SELECT status FROM devices WHERE device_id=?")
+      .bind(targetDevice).first();
+    const events = await db.prepare("SELECT COUNT(*) AS n FROM device_events WHERE device_id=?")
+      .bind(targetDevice).first();
+    const receipts = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE actor_user_id=? AND device_id=? AND command_id=?"
+    ).bind(admin.userId, adminDevice, command.commandId).first();
+    expect(targetState.status).toBe("ACTIVE");
+    expect([events.n, receipts.n]).toEqual([0, 0]);
   });
 
   it("does not allow a Technician to revoke devices", async () => {

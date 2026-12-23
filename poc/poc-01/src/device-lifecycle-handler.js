@@ -53,7 +53,7 @@ async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 10
       !isUuid(body.commandId) || !isUuid(body.deviceId) ||
       !(body.deviceLabel === undefined || body.deviceLabel === null ||
         (typeof body.deviceLabel === "string" && body.deviceLabel.trim().length <= 64 &&
-         !/[\\u0000-\\u001f\\u007f]/.test(body.deviceLabel))) ||
+         !Array.from(body.deviceLabel).some(char => { const code = char.charCodeAt(0); return code < 32 || code === 127; }))) ||
       !validHash(body.payloadSha256)) {
     return result(400, { ok: false, code: "INVALID_DEVICE_REGISTRATION" });
   }
@@ -131,6 +131,8 @@ async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 10
         FROM devices d
         WHERE d.device_id = ? AND d.user_id = ? AND d.status = 'ACTIVE'
           AND d.registered_at = ? AND changes() = 1
+        UNION ALL
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE changes() <> 1
       `).bind(eventId, now, body.commandId,
         JSON.stringify({ deviceLabel }), body.deviceId, user.user_id, now),
 
@@ -143,6 +145,8 @@ async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 10
         FROM devices d
         WHERE d.device_id = ? AND d.user_id = ? AND d.status = 'ACTIVE'
           AND d.registered_at = ? AND changes() = 1
+        UNION ALL
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE changes() <> 1
       `).bind(receiptId, body.commandId, commandType, payloadHash,
         JSON.stringify(responseBody), now, body.deviceId, user.user_id, now)
     ]);
@@ -168,11 +172,20 @@ async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 10
   } catch {
     const racedReceipt = await readReceipt(db, user.user_id, body.deviceId, body.commandId);
     if (racedReceipt) return replayOrConflict(racedReceipt, commandType, payloadHash);
+    const currentUser = await db.prepare(
+      "SELECT status FROM users WHERE user_id = ?"
+    ).bind(user.user_id).first();
+    if (!currentUser || currentUser.status !== "ACTIVE") {
+      return result(403, { ok: false, code: "USER_INACTIVE" });
+    }
     const racedDevice = await db.prepare(
       "SELECT user_id, status FROM devices WHERE device_id = ?"
     ).bind(body.deviceId).first();
-    if (racedDevice?.status === "REVOKED") {
-      return result(409, { ok: false, code: "DEVICE_REVOKED" });
+    if (racedDevice) {
+      return result(409, {
+        ok: false,
+        code: racedDevice.status === "REVOKED" ? "DEVICE_REVOKED" : "DEVICE_ID_ALREADY_USED"
+      });
     }
     const racedActive = await db.prepare(
       "SELECT device_id FROM devices WHERE user_id = ? AND status = 'ACTIVE'"
@@ -242,6 +255,8 @@ async function revokeDevice(db, actor, actorDeviceId, body, now = Math.floor(Dat
         FROM devices d
         WHERE d.device_id = ? AND d.status = 'REVOKED'
           AND d.revoked_by = ? AND d.revoked_at = ? AND changes() = 1
+        UNION ALL
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE changes() <> 1
       `).bind(eventId, actor.user_id, now, body.reasonCode, body.commandId,
         body.targetDeviceId, actor.user_id, now),
 
@@ -267,7 +282,19 @@ async function revokeDevice(db, actor, actorDeviceId, body, now = Math.floor(Dat
   } catch {
     const racedReceipt = await readReceipt(db, actor.user_id, actorDeviceId, body.commandId);
     if (racedReceipt) return replayOrConflict(racedReceipt, commandType, payloadHash);
-    return result(409, { ok: false, code: "DEVICE_ALREADY_REVOKED" });
+    const currentActorDevice = await db.prepare(
+      "SELECT status FROM devices WHERE device_id = ? AND user_id = ?"
+    ).bind(actorDeviceId, actor.user_id).first();
+    if (!currentActorDevice || currentActorDevice.status !== "ACTIVE") {
+      return result(403, { ok: false, code: "DEVICE_OR_USER_INACTIVE" });
+    }
+    const currentTarget = await db.prepare(
+      "SELECT status FROM devices WHERE device_id = ?"
+    ).bind(body.targetDeviceId).first();
+    if (currentTarget?.status === "REVOKED") {
+      return result(409, { ok: false, code: "DEVICE_ALREADY_REVOKED" });
+    }
+    return result(409, { ok: false, code: "DEVICE_REVOCATION_CONFLICT" });
   }
 }
 
