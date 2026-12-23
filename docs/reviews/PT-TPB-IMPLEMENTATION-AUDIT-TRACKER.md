@@ -17,9 +17,9 @@ A local Workers D1-compatible pass is not hosted Cloudflare D1 evidence. A local
 
 **Result: Mitigated; no deployment performed.**
 
-- The default poc/poc-01/wrangler.jsonc points to the historical Group-centric src/index.js Worker. It is not the Ticket-centric Stage 1 Worker.
-- The legacy config is now explicitly labelled as Group-centric and not suitable for the Ticket-centric Worker.
-- The package deployment script was renamed to deploy:legacy-group-test-worker to avoid presenting it as the current deployment command.
+- The historical Group-centric config originally occupied Wrangler's default filename and pointed to src/index.js. That created a real risk that a generic deploy command could target the wrong Worker.
+- The config is now named wrangler.legacy-group.jsonc and explicitly labelled Group-centric. The ambiguous default wrangler.jsonc was removed, so a generic deploy command from this folder no longer silently selects the legacy Worker.
+- The legacy Vitest suite, legacy hosted workflow, generated local config, .gitignore, and deployment script now refer to the explicit legacy filename. The deployment script is named deploy:legacy-group-test-worker.
 - Ticket-centric sync tests use wrangler.sync-test.jsonc and src/architecture-sync-worker.js.
 - The architecture hosted-smoke workflow uses the Ticket-centric config, not the legacy default.
 - The hosted-smoke cleanup step previously deleted a hardcoded list of old database names and only ran after a Worker URL existed. It now records the current run's unique D1 name immediately, attempts to disable test-only sync/diagnostic routes after any deployment attempt (even if URL extraction fails), and deletes the current run's isolated D1 database on every exit path.
