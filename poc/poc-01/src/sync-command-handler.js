@@ -299,10 +299,11 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
       FROM (SELECT 1) seed
       LEFT JOIN tickets t ON t.ticket_id = ?
     `).bind(receiptId, actor.user_id, deviceId, command.commandId,
-      command.commandType, payloadHash, expectedNextVersion, reasonCode,
+      command.commandType, payloadHash,
+      command.commandId, expectedNextVersion, reasonCode,
       now, actor.user_id, now, actor.user_id, command.ticketId,
       command.commandId, expectedNextVersion, reasonCode,
-      command.commandId, expectedNextVersion, reasonCode,
+      command.commandId, command.ticketId,
       command.commandId, expectedNextVersion, reasonCode,
       command.commandId, expectedNextVersion, reasonCode,
       now, command.ticketId)
