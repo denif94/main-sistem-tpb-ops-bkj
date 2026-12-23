@@ -38,7 +38,7 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
       user: id("daily-user", i + 1),
       device: id("daily-device", i + 1)
     }));
-    const ticketIds = Array.from({ length: 150 }, (_, i) => id("daily-ticket", i + 1));
+    const supervisor = { user: "daily-supervisor", device: "daily-supervisor-device" };\n    const ticketIds = Array.from({ length: 150 }, (_, i) => id("daily-ticket", i + 1));
     const batchIds = Array.from({ length: 150 }, (_, i) => id("daily-batch", i + 1));
     const commandNo = (ticketNo, step) => ticketNo * 10 + step;
     const insert = async (sql, values) => addMetrics(totals, await run(sql, values));
@@ -179,13 +179,13 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
     expect(finalCounts[0].n).toBe(150);
     expect(finalCounts[1].n).toBe(0);
     expect(finalCounts[2].n).toBe(0);
-    expect(finalCounts[3].n).toBe(900);
+    expect(finalCounts[3].n).toBe(1050);
     expect(finalCounts[4].n).toBe(300);
 
     const report = {
       mode: "local Workers D1-compatible synthetic replay; not hosted D1 or production",
       workload: { ticketsPerDay: 150, concurrentActors: 10, waves: 15, operationalAndReportMixed: true, batchPerTicket: true, evidenceMetadataPerTicket: 2, replayLookups: 15, queueAndRecommendationReaders: 10 },
-      results: { ...totals, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, evidenceMetadata: finalCounts[4].n },
+      results: { ...totals, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, verifier: "separate SUPERVISOR actor", evidenceMetadata: finalCounts[4].n },
       limits: { rowsRead: 3500000, rowsWritten: 70000 },
       pass: totals.rowsRead <= 3500000 && totals.rowsWritten <= 70000,
       caveats: ["Work Packet/checklist/finding schema is not in the primary DDL.", "Report Ticket-specific verification and recurring schedule logic are not implemented.", "Attachment rows model metadata only; no binary upload, R2, or transfer metering.", "No actual Worker handler, IndexedDB sync transport, KKH, SK24J, P2H, or other module daily activity is included.", "D1-compatible local metadata is not hosted D1 billing evidence."]
