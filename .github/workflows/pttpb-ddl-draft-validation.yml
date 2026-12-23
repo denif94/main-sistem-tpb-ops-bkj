@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - architecture/pttpb-redesign-stage-1
+      - consolidation/pttpb-mainline-2026-12-23
+      - main
     paths:
       - 'docs/architecture/PT-TPB-DDL-DRAFT-v0.1.sql'
       - 'scripts/validate_pttpb_ddl_draft.py'
