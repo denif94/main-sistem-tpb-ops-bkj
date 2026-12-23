@@ -85,6 +85,32 @@ try {
     const failedEvidence = await getEvidence(db, "duplicate-evidence");
     if (failedCommand || failedEvidence) throw new Error("BROWSER_COMMAND_EVIDENCE_PARTIAL_COMMIT");
     results.push("duplicate evidence failure rolled back the command and all evidence atomically");
+    const originalAdd = IDBObjectStore.prototype.add;
+    let quotaFaultInjected = false;
+    IDBObjectStore.prototype.add = function(value, key) {
+      if (this.name === "evidence" && value?.localId === "quota-photo") {
+        quotaFaultInjected = true;
+        throw new DOMException("Synthetic browser quota exhaustion", "QuotaExceededError");
+      }
+      return originalAdd.call(this, value, key);
+    };
+    let quotaError = null;
+    try {
+      await enqueueCommand(db, {
+        commandId:"quota-command", ticketId:"quota-ticket", commandType:"SAVE_DRAFT",
+        expectedVersion:1, payloadSha256:"q".repeat(64), payload:{draft:true}, createdAt:21,
+        evidence:[{localId:"quota-photo", sha256:"r".repeat(64), blob:new Blob(["quota bytes"])}]
+      });
+    } catch (error) {
+      quotaError = error.message;
+    } finally {
+      IDBObjectStore.prototype.add = originalAdd;
+    }
+    if (!quotaFaultInjected || quotaError !== "OFFLINE_STORAGE_QUOTA_EXCEEDED" ||
+        await getCommand(db, "quota-command") || await getEvidence(db, "quota-photo")) {
+      throw new Error("BROWSER_QUOTA_FAILURE_ROLLBACK_FAILED");
+    }
+    results.push("injected storage-quota failure returned a stable error and rolled back command/evidence atomically");
 
     const page1 = await listReadyCommands(db, {limit:1});
     const page2 = await listReadyCommands(db, {limit:1, after:page1.nextCursor});
