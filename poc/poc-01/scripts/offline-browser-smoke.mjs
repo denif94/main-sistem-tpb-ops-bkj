@@ -28,7 +28,7 @@ try {
     } = window.__pttpbOfflineStore;
 
     const name = "pttpb-real-browser-" + crypto.randomUUID();
-    const db = await openOfflineStore(name);
+    let db = await openOfflineStore(name);
     const results = [];
 
     await new Promise((resolve, reject) => {
@@ -111,6 +111,35 @@ try {
       throw new Error("BROWSER_QUOTA_FAILURE_ROLLBACK_FAILED");
     }
     results.push("injected storage-quota failure returned a stable error and rolled back command/evidence atomically");
+    const quotaRecoveryAdd = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function(value, key) {
+      if (this.name === "evidence" && value?.localId === "abort-photo") {
+        throw new DOMException("Synthetic interrupted transaction", "AbortError");
+      }
+      return quotaRecoveryAdd.call(this, value, key);
+    };
+    let abortError = null;
+    try {
+      await enqueueCommand(db, {
+        commandId:"abort-command", ticketId:"abort-ticket", commandType:"SAVE_DRAFT",
+        expectedVersion:1, payloadSha256:"s".repeat(64), payload:{draft:true}, createdAt:22,
+        evidence:[{localId:"abort-photo", sha256:"t".repeat(64), blob:new Blob(["abort bytes"])}]
+      });
+    } catch (error) {
+      abortError = error.message;
+    } finally {
+      IDBObjectStore.prototype.add = quotaRecoveryAdd;
+    }
+    if (abortError !== "OFFLINE_STORAGE_TRANSACTION_ABORTED" ||
+        await getCommand(db, "abort-command") || await getEvidence(db, "abort-photo")) {
+      throw new Error("BROWSER_INTERRUPTED_TRANSACTION_ROLLBACK_FAILED");
+    }
+    closeOfflineStore(db);
+    db = await openOfflineStore(name);
+    if (await getCommand(db, "abort-command") || await getEvidence(db, "abort-photo")) {
+      throw new Error("BROWSER_INTERRUPTED_TRANSACTION_REOPEN_RECOVERY_FAILED");
+    }
+    results.push("injected interrupted write aborted atomically; database reopened without partial records");
 
     const page1 = await listReadyCommands(db, {limit:1});
     const page2 = await listReadyCommands(db, {limit:1, after:page1.nextCursor});
