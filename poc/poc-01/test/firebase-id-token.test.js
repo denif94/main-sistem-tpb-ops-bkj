@@ -59,7 +59,7 @@ describe("Firebase ID token verifier — RS256/JWKS", () => {
   it("rejects a modified signature", async () => {
     const token = await createFirebaseTestToken("firebase-user-6", { nowSeconds: now });
     const parts = token.split(".");
-    parts[1] = parts[1].slice(0, -2) + "aa";
+    parts[2] = parts[2].slice(0, -2) + "aa";
     await expect(verifyFirebaseIdToken(parts.join("."), {
       projectId: firebaseTestProjectId, jwks, nowSeconds: now
     })).rejects.toThrow("INVALID_TOKEN_SIGNATURE");
