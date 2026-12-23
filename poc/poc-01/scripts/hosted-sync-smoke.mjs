@@ -87,8 +87,9 @@ try {
   summary.checks.health = "PASS";
 
   const authDiagnostic = await request("/api/v1/test/auth");
-  assert(authDiagnostic.status === 200 && authDiagnostic.data.valid === true,
-    "Hosted auth diagnostic failed: " + JSON.stringify(authDiagnostic));
+  const runnerSecretFingerprint = crypto.createHash("sha256").update(secret).digest("hex");
+  assert(authDiagnostic.status === 200 && authDiagnostic.data.secretFingerprint === runnerSecretFingerprint && authDiagnostic.data.valid === true,
+    "Hosted auth diagnostic failed (worker/runner secret fingerprint and signature check): " + JSON.stringify({ ...authDiagnostic, runnerSecretFingerprint }));
   summary.checks.sessionAuthentication = authDiagnostic.data.reason;
 
   const accepted = makeCommand("smoke-command-accepted", "smoke-ticket-accepted", 1, "WAITING_PARTS");
