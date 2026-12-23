@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeOfflineStore, enqueueCommand, getCommand, getEvidence, openOfflineStore } from "../offline/outbox-store.js";
+import { closeOfflineStore, enqueueCommand, getCommand, getEvidence, listReadyCommands, openOfflineStore } from "../offline/outbox-store.js";
 import {
   createOfflineEncryptionKey,
   decryptOfflineCommand,
