@@ -111,7 +111,32 @@ The next simulation must vary:
 
 Report D1 rows read/written per accepted Ticket and per conflict separately. Include indexes, command receipts, audit, and attachment metadata. Recalculate the 80–150 Tickets/day workload and whole-system 3.5M/70K internal ceilings. Do not extrapolate the old per-Ticket cost.
 
-## 8. Inputs intentionally not invented
+## 8. Local DDL experiment evidence
+
+The candidate schema extension is isolated in `docs/architecture/PT-TPB-WORK-PACKET-DDL-EXPERIMENT-v0.1.sql`. It is loaded only into a separate local Workers D1-compatible test database; the base DDL v0.1 file is unchanged.
+
+GitHub Actions Run #221 passed:
+- Existing POC suite: 33/33.
+- Base DDL/command/R2 suite: 34/34.
+- Work Packet schema experiment: 6/6.
+- Offline IndexedDB/encryption/key-vault/sync suite: 27/27.
+- Real Chromium checks: 10/10.
+- Total: 100 automated tests plus 10 browser checks.
+
+Measured local D1-compatible row accounting for a minimal 76-byte packet and one synthetic evidence item:
+
+| Operation | Rows Read | Rows Written |
+|---|---:|---:|
+| Insert Work Packet row | 0 | 5 |
+| Insert attachment metadata | 1 | 6 |
+| Link attachment to Work Packet | 2 | 4 |
+| **Combined** | **3** | **15** |
+
+This is an isolated schema experiment, not a hosted D1 measurement. It excludes command receipt, Ticket event/audit, template lookup/validation, R2 operations, and verification. The evidence count is configurable; a simple local estimate for one packet with (p) evidence items is (3p) Rows Read and (5+10p) Rows Written for these three operations only. Real payload bytes, indexes, concurrency, and full lifecycle must be measured before using this formula in the daily workload model.
+
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51229097623
+
+## 9. Inputs intentionally not invented
 
 - Approved Ticket Type catalogue and template ownership.
 - Actual GPS, Dashcam, AC, CCTV and other checklist content.
@@ -123,7 +148,7 @@ Report D1 rows read/written per accepted Ticket and per conflict separately. Inc
 
 No active template data should be created until the applicable SOP and operational workflow are approved.
 
-## 9. Decision
+## 10. Decision
 
 **Recommendation:** adopt the versioned Work Packet snapshot + separate attachment link design for the MVP, then test its D1 row cost locally before updating the DDL. Do not implement a Worker sync endpoint against the current DDL until this missing data model is resolved.
 
