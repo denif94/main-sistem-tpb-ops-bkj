@@ -69,7 +69,7 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 4. Define device replacement, shared-device cleanup, and key rotation/recovery.
 5. Define retention and secure deletion behavior, including evidence after successful R2 verification.
 6. Add XSS/CSP/dependency security controls and test them.
-7. Benchmark PBKDF2 unlock latency on supported physical Android devices and test storage quota/crash recovery.
+7. Benchmark PBKDF2 unlock latency on supported physical Android devices; validate quota-failure rollback and interrupted-write recovery. Current quota test uses an injected browser storage fault, not actual device quota exhaustion.
 8. Integrate with Worker command authentication and R2 attachment upload only after local protocol tests and quota simulation pass.
 
 ## 7. Local validation evidence
@@ -83,7 +83,7 @@ GitHub Actions run #182 on the architecture branch:
 - Run: https://github.com/denif94/app-development-roadmap/actions/runs/51225180913
 - Evidence artifact: https://github.com/denif94/app-development-roadmap/actions/runs/51225180913/artifacts/17618500826
 
-The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key.
+The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key. A quota-fault injection test verifies stable error mapping and atomic rollback, but does not reproduce real browser quota exhaustion.
 
 This evidence is from local CI/Chromium and fake IndexedDB. It is not hosted Cloudflare D1/R2, production Worker integration, or physical-device validation. The key-vault and 600,000-iteration PBKDF2 setting still require performance and usability validation on supported Android devices.
 
