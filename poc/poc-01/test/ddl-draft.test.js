@@ -249,6 +249,64 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     await run(attachmentSql, ["att-valid-hash", "t0001", null, "u1", "WORK_EVIDENCE", null, "b".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 77, null]);
   });
 
+  it("rejects Batch membership when Customer or exact Work Location differs", async () => {
+    await run(
+      "INSERT INTO customers (customer_id, customer_code, customer_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+      ["c2", "C-002", "Other Synthetic Customer", "ACTIVE", 1, 1]
+    );
+    await run(
+      "INSERT INTO work_locations (work_location_id, customer_id, location_code, location_name, site_name, area_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["loc-c2", "c2", "LOC-C2", "Other Customer Location", "Site C2", "Area C2", "ACTIVE", 1, 1]
+    );
+    const ticketSql = "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+    await run(ticketSql, ["t-other-location", null, "c1", "loc02", "type1", "NORMAL", "QUEUED", "Other location", "u1", 90, 90, null, 1, null, null, null, null]);
+    await run(ticketSql, ["t-other-customer", null, "c2", "loc-c2", "type1", "NORMAL", "QUEUED", "Other customer", "u1", 91, 91, null, 1, null, null, null, null]);
+    await run(
+      "INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      ["b-compat", null, "c1", "loc01", "team1", "u1", "OPEN", "BASE", "BASE", "u1", 92, 92, 1, null, null]
+    );
+    const membershipSql = "INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?)";
+    await expect(run(membershipSql, ["m-other-location", "b-compat", "t-other-location", "u1", 93, null, null, null, null, 1])).rejects.toThrow();
+    await expect(run(membershipSql, ["m-other-customer", "b-compat", "t-other-customer", "u1", 94, null, null, null, null, 1])).rejects.toThrow();
+  });
+
+  it("requires all Batch memberships to end before close or cancellation", async () => {
+    const ticketSql = "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+    const batchSql = "INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+    const membershipSql = "INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?)";
+    await run(ticketSql, ["t-close-guard", null, "c1", "loc01", "type1", "NORMAL", "QUEUED", "Close guard", "u1", 95, 95, null, 1, null, null, null, null]);
+    await run(ticketSql, ["t-cancel-guard", null, "c1", "loc01", "type1", "NORMAL", "QUEUED", "Cancel guard", "u1", 96, 96, null, 1, null, null, null, null]);
+    await run(batchSql, ["b-close-guard", null, "c1", "loc01", "team1", "u1", "IN_PROGRESS", "BASE", "BASE", "u1", 95, 95, 1, null, null]);
+    await run(batchSql, ["b-cancel-guard", null, "c1", "loc01", "team1", "u1", "IN_PROGRESS", "BASE", "BASE", "u1", 96, 96, 1, null, null]);
+    await run(membershipSql, ["m-close-guard", "b-close-guard", "t-close-guard", "u1", 97, null, null, null, null, 1]);
+    await run(membershipSql, ["m-cancel-guard", "b-cancel-guard", "t-cancel-guard", "u1", 98, null, null, null, null, 1]);
+    await expect(run(
+      "UPDATE mobilization_batches SET status='CLOSED', closed_at=?, version=version+1 WHERE batch_id=?",
+      [99, "b-close-guard"]
+    )).rejects.toThrow();
+    await expect(run(
+      "UPDATE mobilization_batches SET status='CANCELLED', cancelled_at=?, version=version+1 WHERE batch_id=?",
+      [100, "b-cancel-guard"]
+    )).rejects.toThrow();
+    await run(
+      "UPDATE mobilization_ticket_memberships SET ended_by=?, ended_at=?, end_type=?, end_reason_code=?, version=version+1 WHERE membership_id=?",
+      ["u1", 101, "BATCH_CLOSED", "BATCH_CLOSED", "m-close-guard"]
+    );
+    await run(
+      "UPDATE mobilization_batches SET status='CLOSED', closed_at=?, version=version+1 WHERE batch_id=?",
+      [102, "b-close-guard"]
+    );
+    await run(
+      "UPDATE mobilization_ticket_memberships SET ended_by=?, ended_at=?, end_type=?, end_reason_code=?, version=version+1 WHERE membership_id=?",
+      ["u1", 103, "BATCH_CANCELLED", "BATCH_CANCELLED", "m-cancel-guard"]
+    );
+    await run(
+      "UPDATE mobilization_batches SET status='CANCELLED', cancelled_at=?, version=version+1 WHERE batch_id=?",
+      [104, "b-cancel-guard"]
+    );
+    await expect(run(membershipSql, ["m-closed-batch", "b-close-guard", "t-close-guard", "u1", 105, null, null, null, null, 1])).rejects.toThrow();
+  });
+
   it("allows only one concurrent Ticket transition for the same expected version", async () => {
     const ticketId = "t-version-race";
     await run(
