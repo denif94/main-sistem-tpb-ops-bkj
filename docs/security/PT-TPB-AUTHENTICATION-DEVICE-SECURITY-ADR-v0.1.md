@@ -14,7 +14,7 @@ Use **Firebase Authentication on the no-cost Spark plan** as the initial identit
 - No paid fallback, automatic upgrade, or billing-based overage is permitted.
 - D1 remains the application account, role, authorization, device, and audit source of truth. Firebase is identity proof only.
 
-This is preferred over Cloudflare Access as the default employee login dependency because Cloudflare Zero Trust Free currently has a 50-user limit; the paid tier is listed at US$7/user/month. PT TPB's eventual active employee count has not been confirmed to remain below 50, and the project has a hard Rp0 recurring-cost rule. Firebase's standard Authentication options are listed as no-cost on Spark without requiring a payment method. The Identity Platform upgrade has separate usage/pricing rules and is explicitly excluded.
+This is preferred over Cloudflare Access as the default employee login dependency because Cloudflare Zero Trust Free currently has a 50-user limit; the paid tier is listed at US$7/user/month. PT TPB's eventual active employee count has not been confirmed to remain below 50, and the project has a hard Rp0 recurring-cost rule. Firebase Authentication's standard Email/Password and social sign-in options are no-cost on Spark and do not require a payment method. Current Firebase documentation specifies a 3,000 daily-active-user (DAU) limit for most Spark sign-in providers; exceeding a no-cost quota shuts that product off for the remainder of the month rather than creating a paid overage. This is an operational outage risk, not a reason to upgrade. The Identity Platform upgrade has separate usage/pricing rules and is explicitly excluded. Do not link Cloud Billing because that can move the project to Blaze.
 
 ## 2. Identity contract
 
@@ -68,7 +68,8 @@ Production/default Worker behavior is Firebase RS256 verification. The test-mode
 
 | Risk | Control / limitation |
 |---|---|
-| Firebase project upgraded to a billable plan | Keep Spark; no billing account; owner approval required for any plan change |
+| Firebase Spark reaches 3,000 DAU for most providers | Monitor sign-in DAU; if exceeded, authentication may be unavailable for the rest of the month. Do not upgrade automatically. |
+| Firebase project upgraded to a billable plan | Keep Spark; do not link Cloud Billing; owner approval required for any plan change |
 | Identity exists but employee is not authorized | Require a matching ACTIVE D1 user row and server-side role/scope checks |
 | Second device signs into same account | D1 partial unique index; explicit revoke-before-replace |
 | Stolen Firebase ID token and device ID | Bearer-token risk remains; HTTPS, short token lifetime, D1 revocation, future device proof-of-possession |
@@ -80,21 +81,22 @@ Production/default Worker behavior is Firebase RS256 verification. The test-mode
 ## 8. Not implemented / production gates
 
 1. Firebase project creation/configuration and approved sign-in provider setup.
-2. Device registration/replacement API with audited transaction.
+2. Device registration and Superuser revocation endpoints now exist as a local Worker prototype, including append-only device events, idempotent receipts, one-active-device enforcement, and injected rollback tests. They are not enabled in production configuration and have no user interface.
 3. Account provisioning and first-Superuser bootstrap.
 4. Per-device cryptographic proof-of-possession and lost-device response.
 5. Maximum offline unlock/authorization duration and key recovery.
 6. Security headers, CSP, XSS controls, dependency review, and token-storage review.
-7. Real Firebase token integration test in an isolated test project.
+7. Real Firebase token/JWKS integration test in an isolated Firebase project; current tests use synthetic RS256 keys and injected JWKS.
 8. Physical Android/browser validation.
 9. Full-system D1 quota simulation within 3.5M Rows Read and 70K Rows Written/day.
 
-No Firebase project was created, no real user identity was accessed, no Cloudflare resource was changed, no hosted test was run, and no production deployment was performed.
+No Firebase project was created and no real user identity was accessed. Device endpoints were tested only in the local Workers D1-compatible runtime. No Cloudflare resource was changed, no hosted test was run, and no production deployment was performed. Local evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51257257268.
 
 ## 9. References
 
 - Firebase Authentication: https://firebase.google.com/docs/auth
 - Firebase pricing plans (Spark and no-cost products): https://firebase.google.com/docs/projects/billing/firebase-pricing-plans
+- Firebase Authentication usage limits: https://firebase.google.com/docs/auth
 - Firebase Authentication limits: https://firebase.google.com/docs/auth/limits
 - Firebase ID token verification: https://firebase.google.com/docs/auth/admin/verify-id-tokens
 - Cloudflare Zero Trust pricing: https://www.cloudflare.com/plans/zero-trust-services/

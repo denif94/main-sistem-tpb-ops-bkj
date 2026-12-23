@@ -8,7 +8,7 @@
 
 The DDL remains a useful core-schema draft, but it is **not ready for implementation or hosted D1 testing**. The central Ticket/Claim/Execution/Batch separation is consistent with the approved business rules. Several operational details still require query-level validation and policy configuration.
 
-Current structure contains 20 tables, 21 indexes (9 unique/partial-unique and 12 non-unique), and 4 append-only event triggers. The DDL is kept under `docs/architecture/`; it is not a migration and has not been applied to any database.
+Current structure contains 21 tables, 24 indexes (10 unique/partial-unique and 14 non-unique), and 6 append-only event triggers. The DDL is kept under `docs/architecture/`; it is not a migration and has only been loaded in the isolated local D1-compatible test runtime, never in hosted or production D1.
 
 ## 2. Findings and required treatment
 
@@ -90,6 +90,26 @@ The next validation must continue in a local Workers D1-compatible runtime and i
 - realistic queue, recommendation, competency, and Batch lookups;
 - Rows Read and Rows Written including index maintenance.
 
+### DDL-A09 — Device registration and revocation now have an audited local prototype
+
+**Severity:** High for access control; local prototype implemented, production gates remain.
+
+The DDL now includes:
+- `ux_devices_one_active_per_user`, enforcing at most one ACTIVE device per user;
+- `device_events`, with append-only UPDATE/DELETE rejection triggers;
+- `ix_device_events_user_occurred` for bounded device history lookup.
+
+The local Worker prototype provides:
+- Firebase UID to ACTIVE D1 user resolution for first-device registration;
+- `POST /api/v1/devices/register`, rejecting a second active device and preventing reuse of a revoked device ID;
+- `POST /api/v1/devices/revoke`, restricted to SUPERUSER and blocking self-revocation;
+- idempotent command receipts and atomic device + audit + receipt writes;
+- injected receipt-insert failures proving rollback for both registration and revocation.
+
+Local D1-compatible test run #282 passed 11/11 device lifecycle tests. The API is disabled unless `DEVICE_API_ENABLED=true`.
+
+Limitations: tests use synthetic RS256 keys/JWKS, not a live Firebase project; there is no browser device-management UI, cryptographic device proof-of-possession, all-Superuser-lost recovery, or whole-system row-cost measurement. This is not production approval.
+
 ## 3. Index inventory and provisional query paths
 
 The indexes in the draft are candidates, not approved final indexes. The current set covers:
@@ -99,7 +119,8 @@ The indexes in the draft are candidates, not approved final indexes. The current
 - execution lookup by Technician/active state;
 - active Batch membership lookup;
 - Team Membership and Location Scope authorization lookup;
-- Ticket and Batch event history;
+- one ACTIVE device per user;
+- Ticket, Batch, and Device event history;
 - attachment state lookup;
 - receipt time-based retention/archival lookup.
 
@@ -113,8 +134,10 @@ Competency lookup, active Batch discovery, and exact recommendation ordering sti
 - 100,000-Ticket recommendation scale test: **PASS as a test**, run #37 (8/8 DDL tests); 9,996 Rows Read for 20 returned rows, with temporary B-tree sort.
 - Detailed benchmark: `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
 - Workers D1-compatible simulation: **executed for schema constraints and query-scale experiments**; it is not hosted D1 evidence.
-- Full command-cycle Rows Read/Rows Written simulation: **not run**.
-- Atomic rollback injection for every future command boundary, duplicate command replay/payload mismatch, stale version/device revocation, competency eligibility, and full module workload: **not yet tested**.
+- Full whole-system Rows Read/Rows Written workload simulation: **not run**.
+- Local device lifecycle prototype: **11/11 tests PASS** in run #282, including idempotent replay, second-device rejection, revoked-device rejection, Superuser-only revocation, self-revocation guard, immediate online rejection after revocation, and injected rollback.
+- Local test run #282: POC 42/42; DDL/command/Worker/device suite 61/61; Work Packet 6/6; IndexedDB 27/27; real Chromium 10/10.
+- Firebase verifier tests use synthetic RS256 keys and injected JWKS. Live Google JWKS retrieval and a real Firebase project were **not tested**.
 - Hosted Cloudflare D1: **not run and remains blocked**.
 
 No KKH, production database, live PT TPB data, paid service, or hosted D1 resource was touched by these tests.

@@ -1,6 +1,6 @@
 # PT TPB Device Lifecycle Specification — v0.1
 
-**Status:** Draft implementation contract; not production approval.  
+**Status:** Local Worker prototype implemented and tested; not production approval.  
 **Date:** 2026-12-23  
 **Branch:** `architecture/pttpb-redesign-stage-1`  
 **Related:** `PT-TPB-AUTHENTICATION-DEVICE-SECURITY-ADR-v0.1.md`
@@ -92,7 +92,7 @@ After revocation, the target device's next API request must fail with `DEVICE_OR
 
 ## 5. Audit model
 
-Introduce an append-only `device_events` table before implementing these endpoints.
+`device_events` is now present in the DDL draft with append-only UPDATE/DELETE rejection triggers.
 
 Minimum fields:
 - `device_event_id` primary key.
@@ -124,12 +124,23 @@ Enforce append-only behavior with UPDATE and DELETE rejection triggers. Do not s
 - A future device proof-of-possession design should bind a public key to the device record and require signed request proofs. It must be benchmarked and threat-modeled before adoption.
 - Offline maximum unlock duration, key recovery, and local data wipe behavior are not decided here.
 
-## 8. Implementation sequence
+## 8. Implementation status
 
-1. Add `device_events` DDL and append-only triggers.
-2. Implement and locally test registration transaction and idempotent replay.
-3. Implement and locally test Superuser revocation transaction and self-revocation guard.
-4. Add negative tests for inactive users, duplicate active device, revoked device, missing device header, wrong role, and command ID reuse.
-5. Add the two operations to the local D1 row-cost report.
-6. Only after local tests pass, connect the browser's registration and recovery UI.
-7. Do not run a new hosted test or production deployment as part of this specification.
+<badge>Local prototype PASS</badge>
+
+- [x] `device_events` table and append-only triggers added to the DDL draft.
+- [x] One ACTIVE device per user enforced by a partial unique index.
+- [x] `POST /api/v1/devices/register` implemented behind `DEVICE_API_ENABLED=true`.
+- [x] `POST /api/v1/devices/revoke` implemented for Superuser only, with self-revocation blocked.
+- [x] Idempotent receipts and append-only audit events.
+- [x] Injected receipt-failure rollback tests for both operations.
+- [x] Local D1-compatible Worker tests: 11/11 passed in run #282.
+- [ ] Measure Rows Read/Rows Written for registration and revocation and include them in the whole-system budget.
+- [ ] Add a Superuser device-list/recovery UI and user registration UI.
+- [ ] Test missing device header, real Firebase JWKS retrieval, and actual Firebase account provisioning.
+- [ ] Define lost-all-Superuser-device recovery and per-device proof-of-possession.
+- [ ] Physical Android validation.
+
+Run #282: https://github.com/denif94/app-development-roadmap/actions/runs/51257257268
+
+The device routes are disabled unless `DEVICE_API_ENABLED=true`. No hosted D1 test or production deployment was run.
