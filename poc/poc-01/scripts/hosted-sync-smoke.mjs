@@ -86,12 +86,8 @@ try {
   assert(health.status === 200 && health.data.service === "pttpb-architecture-sync", "Worker health check failed");
   summary.checks.health = "PASS";
 
-  const authDiagnostic = await request("/api/v1/test/auth");
-  const runnerSecretFingerprint = crypto.createHash("sha256").update(secret).digest("hex");
-  assert(authDiagnostic.status === 200 && authDiagnostic.data.secretFingerprint === runnerSecretFingerprint && authDiagnostic.data.valid === true,
-    "Hosted auth diagnostic failed (worker/runner secret fingerprint and signature check): " + JSON.stringify({ ...authDiagnostic, runnerSecretFingerprint }));
-  summary.checks.sessionAuthentication = authDiagnostic.data.reason;
-
+  // The authenticated SUBMIT_PENDING command below proves test-session authentication.
+  // Do not expose or compare secret fingerprints through an HTTP diagnostic route.
   const accepted = makeCommand("smoke-command-accepted", "smoke-ticket-accepted", 1, "WAITING_PARTS");
   const conflict = makeCommand("smoke-command-conflict", "smoke-ticket-conflict", 9, "WAITING_PARTS");
   const firstBatch = await request("/api/v1/sync/commands", { commands: [accepted, conflict] });
