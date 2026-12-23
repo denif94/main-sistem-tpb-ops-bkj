@@ -1,3 +1,5 @@
+> **HISTORICAL POC README — NOT THE CURRENT TARGET MODEL.** This original harness documents Group Claim and Processor Lock tests. Keep it only as historical test evidence. Do not use it to define current Ticketing behavior or rerun its old hosted stress workload. See [the Consolidated Engineering Baseline](../../docs/architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md).
+
 # POC-01 — Cloudflare D1 Atomicity & Concurrency
 
 **Status: Efficiency-branch local tests passed (9/9, including the full Group Claim query-plan assertion); hosted Cloudflare D1 before/after measurement remains blocked pending a quota-safe plan.**
