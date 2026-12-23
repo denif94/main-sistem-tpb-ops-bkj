@@ -1,4 +1,4 @@
-import { getCommand, getEvidence, markCommandConflictEnvelope, acknowledgeAcceptedCommandEnvelope } from "./outbox-store.js";
+import { getCommand, markCommandConflictEnvelope, acknowledgeAcceptedCommandEnvelope } from "./outbox-store.js";
 // AES-GCM envelope for offline data. The CryptoKey is supplied by the authenticated
 // application session and is deliberately never written to IndexedDB by this module.
 const encoder = new TextEncoder();
@@ -196,31 +196,13 @@ export async function acknowledgeEncryptedAcceptedCommand(db, commandId, serverR
   const current = await getCommand(db, commandId);
   if (!current) throw new Error("COMMAND_NOT_FOUND");
   const safe = minimalAcceptedForEncryption(serverResponse);
-  const evidenceIds = current.evidenceIds ?? [];
-  const envelopes = await Promise.all(evidenceIds.map(async localId => {
-    const evidence = await getEvidence(db, localId);
-    if (!evidence || evidence.commandId !== commandId || evidence.ticketId !== current.ticketId) {
-      throw new Error("COMMAND_EVIDENCE_MISSING");
-    }
-    const additionalData = responseAad("ack", commandId, current.ticketId, null, localId);
-    return encryptBytes(encoder.encode(JSON.stringify(safe)), key, additionalData);
-  }));
-  // The outbox command has one response shared by its evidence records; each copy is
-  // independently authenticated to the evidence identity to prevent record swapping.
-  if (envelopes.length === 0) {
-    await acknowledgeAcceptedCommandEnvelope(db, commandId, await encryptBytes(
-      encoder.encode(JSON.stringify(safe)), key,
-      responseAad("ack", commandId, current.ticketId)
-    ));
-    return;
-  }
-  // The storage API accepts one envelope, so use a command-bound envelope and bind
-  // each evidence copy again when reading it.
-  const sharedEnvelope = await encryptBytes(
+  // One command-bound envelope is copied to the command's evidence rows.
+  // The command ID and Ticket ID are authenticated as AAD during decryption.
+  const envelope = await encryptBytes(
     encoder.encode(JSON.stringify(safe)), key,
     responseAad("ack", commandId, current.ticketId)
   );
-  await acknowledgeAcceptedCommandEnvelope(db, commandId, sharedEnvelope);
+  await acknowledgeAcceptedCommandEnvelope(db, commandId, envelope);
 }
 
 export async function decryptStoredAcknowledgement(record, key) {
