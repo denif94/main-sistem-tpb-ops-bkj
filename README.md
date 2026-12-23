@@ -22,6 +22,7 @@ Repository dokumentasi, spesifikasi, dan pengembangan sistem operasional PT Tris
 - [Stage Dictionary](docs/workflow/STAGE-DICTIONARY.md)
 - [API Target Contract — Ticket-Centric](docs/api/API-TARGET-CONTRACT-TICKET-CENTRIC-v0.1.md)
 - [Offline Sync Protocol v0.2](docs/architecture/PT-TPB-OFFLINE-SYNC-PROTOCOL-v0.2.md)
+- [Ticket Work Packet Data Model v0.1](docs/architecture/PT-TPB-WORK-PACKET-DATA-MODEL-v0.1.md)
 - [Legacy API Specification v1.0 — Historical](docs/api/API-SPECIFICATION.md)
 
 ## Migration, Testing and Operations
