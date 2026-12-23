@@ -10,6 +10,9 @@ CREATE UNIQUE INDEX ux_ticket_executions_pair
 CREATE UNIQUE INDEX ux_attachments_id_ticket
   ON attachments(attachment_id, ticket_id);
 
+CREATE UNIQUE INDEX ux_tickets_id_type
+  ON tickets(ticket_id, ticket_type_id);
+
 CREATE TABLE ticket_work_packet_templates (
   template_id       TEXT PRIMARY KEY,
   ticket_type_id    TEXT NOT NULL,
@@ -28,6 +31,7 @@ CREATE TABLE ticket_work_packet_templates (
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   UNIQUE (ticket_type_id, template_code, template_version),
   UNIQUE (template_id, template_version),
+  UNIQUE (template_id, template_version, ticket_type_id),
   CHECK (length(trim(template_code)) > 0),
   CHECK (
     (status = 'DRAFT' AND activated_at IS NULL AND retired_at IS NULL)
@@ -45,6 +49,7 @@ CREATE UNIQUE INDEX ux_work_packet_template_one_active
 CREATE TABLE ticket_work_packets (
   work_packet_id    TEXT PRIMARY KEY,
   ticket_id         TEXT NOT NULL,
+  ticket_type_id    TEXT NOT NULL,
   execution_id      TEXT NOT NULL,
   template_id       TEXT NOT NULL,
   template_version  INTEGER NOT NULL,
@@ -58,11 +63,14 @@ CREATE TABLE ticket_work_packets (
   updated_at        INTEGER NOT NULL,
   submitted_at      INTEGER,
   version           INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  FOREIGN KEY (ticket_id, ticket_type_id)
+    REFERENCES tickets(ticket_id, ticket_type_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (execution_id, ticket_id)
     REFERENCES ticket_executions(execution_id, ticket_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (template_id, template_version)
-    REFERENCES ticket_work_packet_templates(template_id, template_version)
+  FOREIGN KEY (template_id, template_version, ticket_type_id)
+    REFERENCES ticket_work_packet_templates(template_id, template_version, ticket_type_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (created_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
