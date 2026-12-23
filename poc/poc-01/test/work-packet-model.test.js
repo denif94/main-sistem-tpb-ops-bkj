@@ -32,7 +32,7 @@ async function insertPacket({
   return run(packetSql, [
     id, ticketId, ticketTypeId, executionId, templateId, templateVersion,
     typeof payload === "string" ? payload : JSON.stringify(payload),
-    "b".repeat(64), status, "wp-u1", 100, 100, submittedAt, 1
+    "b".repeat(64), status, createdBy, 100, 100, submittedAt, 1
   ]);
 }
 
