@@ -95,7 +95,7 @@ The R2 emulator suite passes locally, but it is not yet orchestrated through the
 
 Latest complete local CI run before the hosted follow-up:
 
-- GitHub Actions Run #257: [local architecture validation](https://github.com/denif94/app-development-roadmap/actions/runs/51244465321).
+- GitHub Actions Run #263: [local architecture validation](https://github.com/denif94/app-development-roadmap/actions/runs/51244852334).
 - Existing POC-01 local Workers D1-compatible tests: 33/33.
 - PT TPB DDL, command protocol, local R2 emulator, and architecture sync Worker tests: 40/40.
 - Work Packet schema experiment tests: 6/6.
@@ -114,7 +114,7 @@ The architecture Worker tests cover:
 
 The browser and sync coordinator tests separately cover encrypted local command/evidence storage, wrapped-key unlock, conflict/rejection/acknowledgement encryption, lost-ack retry, bounded pages, quota-fault rollback, and interrupted-transaction recovery.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51244465321
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51244852334
 
 ## 7. Hosted integration smoke evidence
 
