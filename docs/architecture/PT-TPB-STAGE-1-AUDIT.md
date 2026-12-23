@@ -33,7 +33,7 @@ The audit found several incomplete mappings and one important lifecycle ambiguit
 - Offline client data is retained until acknowledgement; stale submissions become conflicts rather than overwriting newer state.
 - Candidate indexes are not blanket-approved; each must pass local query-plan and Rows Read/Written measurement.
 - No Customer/Site summary counters are introduced without measured net savings.
-- No hosted D1 test is allowed until full local simulation meets the quota target with reserve.
+- Broad hosted stress/capacity testing remains blocked until full local simulation meets the quota target with reserve. A separate two-Ticket hosted integration smoke was later run with strict limits; it does not satisfy the capacity gate.
 
 ## 4. Remaining design risks (not blockers for the next document)
 
