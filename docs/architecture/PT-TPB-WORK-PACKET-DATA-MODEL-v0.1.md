@@ -130,9 +130,9 @@ Measured local D1-compatible row accounting for a minimal 76-byte packet and one
 | Insert Work Packet row | 0 | 5 |
 | Insert attachment metadata | 1 | 6 |
 | Link attachment to Work Packet | 2 | 4 |
-| **Combined** | **3** | **15** |
+| **Combined** | **6** | **15** |
 
-This is an isolated schema experiment, not a hosted D1 measurement. It excludes command receipt, Ticket event/audit, template lookup/validation, R2 operations, and verification. The evidence count is configurable; a simple local estimate for one packet with (p) evidence items is (3p) Rows Read and (5+10p) Rows Written for these three operations only. Real payload bytes, indexes, concurrency, and full lifecycle must be measured before using this formula in the daily workload model.
+This is an isolated schema experiment, not a hosted D1 measurement. It excludes command receipt, Ticket event/audit, template lookup/validation, R2 operations, and verification. The evidence count is configurable; based on the measured statements, a simple local estimate for one packet with (p) evidence items is (3 + 3p) Rows Read and (5 + 10p) Rows Written for these three operations only. For one evidence item this is 6 Rows Read and 15 Rows Written. Real payload bytes, indexes, concurrency, and full lifecycle must be measured before using this formula in the daily workload model.
 
 CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51229097623
 
