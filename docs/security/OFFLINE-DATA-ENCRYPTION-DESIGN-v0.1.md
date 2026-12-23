@@ -21,7 +21,7 @@ File: `poc/poc-01/offline/secure-outbox.js`
 - Unit tests reject wrong keys and detect evidence-byte tampering and evidence-identity mismatch.
 - `decryptOfflineCommand` and `decryptOfflineEvidence` require the caller to supply the session key.
 - The module does not store the CryptoKey in IndexedDB, localStorage, or sessionStorage.
-- Conflict responses and acknowledgement payloads are allowlisted to minimal fields before IndexedDB persistence; arbitrary server response fields are discarded. These response fields are still plaintext metadata and must not contain sensitive business details.
+- Conflict responses and acknowledgement payloads are allowlisted to minimal fields, encrypted with AES-GCM, and stored as ciphertext in IndexedDB. Arbitrary server response fields are discarded. Only sync/conflict state flags remain visible for local indexing.
 - Wrong-key, ciphertext-tampering, and AAD identity-mismatch cases fail closed.
 
 ## 3. Key lifecycle boundary
@@ -29,7 +29,7 @@ File: `poc/poc-01/offline/secure-outbox.js`
 The key-vault prototype restores the per-device data key after a page reload by deriving a wrapping key from a user-held secret and unwrapping the stored envelope. The raw data key and passphrase are not persisted.
 
 Important unresolved policy:
-- The secret must be high entropy and generated/issued securely. A short PIN or ordinary weak password is not acceptable.
+- The prototype rejects secrets shorter than 20 characters. This is only a minimum-length guard, not an entropy measurement. The production secret must be high entropy and generated/issued securely. A short PIN or ordinary weak password is not acceptable.
 - There is no recovery/escrow mechanism. If the secret is lost, the encrypted local work is unrecoverable.
 - Device revocation cannot immediately erase or disable a device that is offline. A revoked device can still unlock its locally wrapped key until it reconnects or the local key material is removed.
 - No maximum offline unlock/authorization lease has been approved.
@@ -43,7 +43,7 @@ This is not full-database encryption. The following fields remain visible to sup
 - command ID, Ticket ID, command type, expected version, creation timestamp, sync state;
 - evidence local ID and association IDs;
 - evidence SHA-256 and payload SHA-256;
-- conflict and acknowledgement state flags remain visible for indexing; only allowlisted response fields are retained, and those fields are not encrypted yet. Evidence integrity hashes and storage state remain visible.
+- conflict and acknowledgement state flags remain visible for indexing; response bodies are AES-GCM ciphertext. Evidence integrity hashes and storage state remain visible.
 
 Use opaque identifiers where possible. Do not put names, phone numbers, customer contact details, GPS coordinates, or sensitive work descriptions into visible metadata. Conflict and acknowledgement payloads must be constrained to minimal non-sensitive fields or encrypted in a subsequent implementation pass.
 
@@ -65,7 +65,7 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 1. Approve how high-entropy unlock secrets are generated, issued, stored by users, and recovered.
 2. Define the maximum offline unlock window and how server revocation takes effect after reconnection.
-3. Encrypt or further minimize the remaining conflict/acknowledgement metadata.
+3. Ensure all production callers use the encrypted conflict/acknowledgement APIs; legacy plaintext helpers are retained only for compatibility tests and must not be used by production clients.
 4. Define device replacement, shared-device cleanup, and key rotation/recovery.
 5. Define retention and secure deletion behavior, including evidence after successful R2 verification.
 6. Add XSS/CSP/dependency security controls and test them.
@@ -74,14 +74,16 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #175 on the architecture branch:
-- 27 legacy POC tests passed.
+GitHub Actions run #182 on the architecture branch:
+- 28 POC tests passed.
 - 34 DDL/command-protocol tests passed.
-- 19 IndexedDB tests passed, including AES-GCM and five offline key-vault tests.
-- 7 Chromium browser checks passed, including offline key unlock and decryption after a full page reload.
-- Total: 80 automated tests and 7 browser checks passed.
+- 20 offline IndexedDB/key-vault tests passed.
+- 8 Chromium browser checks passed, including offline storage, wrapped-key unlock after reload, and encrypted conflict/acknowledgement responses.
+- Total: 82 automated tests and 8 browser checks passed (90 checks combined).
+- Run: https://github.com/denif94/app-development-roadmap/actions/runs/51225180913
+- Evidence artifact: https://github.com/denif94/app-development-roadmap/actions/runs/51225180913/artifacts/17618500826
 
-The latest test also verifies that ciphertext is stored only once per evidence item and that a wrong key, altered evidence bytes, or changed evidence identity fails decryption.
+The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key.
 
 This evidence is from local CI/Chromium and fake IndexedDB. It is not hosted Cloudflare D1/R2, production Worker integration, or physical-device validation. The key-vault and 600,000-iteration PBKDF2 setting still require performance and usability validation on supported Android devices.
 
