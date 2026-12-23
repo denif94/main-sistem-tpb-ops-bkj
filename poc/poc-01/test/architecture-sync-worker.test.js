@@ -59,7 +59,7 @@ async function send(identity, commands) {
     method: "POST",
     headers: {
       authorization: "Bearer " + token,
-      "x-pttpb-device-id": identity.deviceId,
+      "x-device-id": identity.deviceId,
       "content-type": "application/json"
     },
     body: JSON.stringify({ commands })
@@ -162,7 +162,7 @@ describe("architecture sync Worker endpoint — local D1-compatible runtime", ()
     const invalid = await syncWorker.fetch(new Request("https://local.test/api/v1/sync/commands", {
       method: "POST", headers: {
         authorization: "Bearer invalid",
-        "x-pttpb-device-id": identity.deviceId,
+        "x-device-id": identity.deviceId,
         "content-type": "application/json"
       },
       body: JSON.stringify({ commands: [cmd] })
