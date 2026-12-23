@@ -17,6 +17,7 @@ try {
 
   await page.evaluate(async () => {
     window.__pttpbOfflineStore = await import("/offline/outbox-store.js");
+    window.__pttpbSecureOutbox = await import("/offline/secure-outbox.js");
   });
   await context.setOffline(true);
   const result = await page.evaluate(async () => {
@@ -97,14 +98,43 @@ try {
     }
     results.push("terminal conflict retained command packet and evidence");
 
+    const secureName = "pttpb-secure-browser-" + crypto.randomUUID();
+    const secureDb = await openOfflineStore(secureName);
+    const { createOfflineEncryptionKey, encryptOfflinePacket, decryptOfflineCommand, decryptOfflineEvidence } = window.__pttpbSecureOutbox;
+    window.__pttpbSessionKey = await createOfflineEncryptionKey();
+    const securePacket = await encryptOfflinePacket({
+      commandId:"secure-cmd", ticketId:"secure-ticket", commandType:"SAVE_DRAFT",
+      expectedVersion:1, payloadSha256:"e".repeat(64),
+      payload:{note:"confidential browser-only text"}, createdAt:30,
+      evidence:[{localId:"secure-photo", sha256:"f".repeat(64),
+        fileName:"private-photo.jpg", mediaType:"image/jpeg",
+        blob:new Blob(["private browser photo bytes"],{type:"image/jpeg"})}]
+    }, window.__pttpbSessionKey);
+    await enqueueCommand(secureDb, securePacket);
+    const secureCommand = await getCommand(secureDb, "secure-cmd");
+    const secureEvidence = await getEvidence(secureDb, "secure-photo");
+    if (!secureCommand.payload.encrypted ||
+        JSON.stringify(secureCommand).includes("confidential browser-only text") ||
+        await secureEvidence.blob.text() === "private browser photo bytes") {
+      throw new Error("BROWSER_OFFLINE_ENCRYPTION_FAILED");
+    }
+    const clearCommand = await decryptOfflineCommand(secureCommand, window.__pttpbSessionKey);
+    const clearEvidence = await decryptOfflineEvidence(secureEvidence, window.__pttpbSessionKey);
+    if (clearCommand.note !== "confidential browser-only text" ||
+        await clearEvidence.blob.text() !== "private browser photo bytes") {
+      throw new Error("BROWSER_OFFLINE_DECRYPTION_FAILED");
+    }
+    results.push("AES-GCM encrypted command and photo at rest; authenticated session key decrypted them");
+    closeOfflineStore(secureDb);
+
     closeOfflineStore(db);
     closeOfflineStore(migrated);
-    return { checks: results, databaseName: name, legacyDatabaseName: name + "-legacy" };
+    return { checks: results, databaseName: name, legacyDatabaseName: name + "-legacy", secureDatabaseName: secureName };
   });
 
   await context.setOffline(false);
   await page.reload({ waitUntil: "domcontentloaded" });
-  const persistenceCheck = await page.evaluate(async (databaseName) => {
+  const persistenceCheck = await page.evaluate(async (databaseName, secureDatabaseName) => {
     const { openOfflineStore, closeOfflineStore, getCommand, getEvidence } =
       await import("/offline/outbox-store.js");
     const db = await openOfflineStore(databaseName);
@@ -115,15 +145,30 @@ try {
       evidence && await evidence.blob.text() === "offline photo bytes";
     closeOfflineStore(db);
     if (!persisted) throw new Error("BROWSER_RELOAD_PERSISTENCE_FAILED");
-    for (const dbName of [databaseName, databaseName + "-legacy"]) {
+    const secureDb = await openOfflineStore(secureDatabaseName);
+    const secureCommand = await getCommand(secureDb, "secure-cmd");
+    const secureEvidence = await getEvidence(secureDb, "secure-photo");
+    if (!secureCommand?.payload?.encrypted ||
+        JSON.stringify(secureCommand).includes("confidential browser-only text") ||
+        await secureEvidence.blob.text() === "private browser photo bytes" ||
+        window.__pttpbSessionKey !== undefined) {
+      throw new Error("BROWSER_RELOAD_ENCRYPTION_BOUNDARY_FAILED");
+    }
+    const { decryptOfflineCommand } = await import("/offline/secure-outbox.js");
+    let locked = false;
+    try { await decryptOfflineCommand(secureCommand, window.__pttpbSessionKey); }
+    catch { locked = true; }
+    if (!locked) throw new Error("BROWSER_RELOAD_DID_NOT_LOCK_ENCRYPTED_DATA");
+    closeOfflineStore(secureDb);
+    for (const dbName of [databaseName, databaseName + "-legacy", secureDatabaseName]) {
       await new Promise((resolve, reject) => {
         const request = indexedDB.deleteDatabase(dbName);
         request.onsuccess = () => resolve();
         request.onerror = () => reject(request.error);
       });
     }
-    return "IndexedDB command and Blob survived a full page reload";
-  }, result.databaseName);
+    return "IndexedDB command and Blob survived reload; encrypted records remained ciphertext and locked without the in-memory session key";
+  }, result.databaseName, result.secureDatabaseName);
   result.checks.push(persistenceCheck);
   console.log(JSON.stringify({ browser:"Chromium", environment:"real browser with network emulation", passed:result.checks.length, checks:result.checks }, null, 2));
 } finally {
