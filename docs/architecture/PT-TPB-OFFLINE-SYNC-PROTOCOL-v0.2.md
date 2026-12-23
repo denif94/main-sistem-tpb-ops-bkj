@@ -93,13 +93,13 @@ The R2 emulator suite passes locally, but it is not yet orchestrated through the
 
 ## 6. Local validation evidence
 
-GitHub Actions Run #197 succeeded on the architecture branch:
+GitHub Actions Run #206 succeeded on the architecture branch:
 
-- Existing POC-01 local Workers D1-compatible tests: 32/32.
+- Existing POC-01 local Workers D1-compatible tests: 33/33.
 - PT TPB DDL, command protocol, and local R2 emulator tests: 34/34.
-- Offline IndexedDB, encryption, key-vault, and sync coordinator tests: 26/26.
+- Offline IndexedDB, encryption, key-vault, and sync coordinator tests: 27/27.
 - Real Chromium offline browser checks: 10/10.
-- Total: 92 automated tests plus 10 browser checks passed.
+- Total: 94 automated tests plus 10 browser checks passed.
 
 The sync coordinator tests cover:
 - Independent ACCEPTED, CONFLICT, and REJECTED outcomes across separate Tickets.
@@ -108,7 +108,7 @@ The sync coordinator tests cover:
 - Bounded sync page processing.
 - Unknown/duplicate response rejection before local mutation.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51226153664
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51226708756
 
 ## 7. Explicit limitations
 
