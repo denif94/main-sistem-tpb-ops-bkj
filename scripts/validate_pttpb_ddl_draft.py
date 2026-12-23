@@ -84,6 +84,30 @@ def main():
         "INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?)",
         ("m2", "b1", "t1", "u1", 2, None, None, None, None, 1)))
 
+    # Customer and exact Work Location must match the Batch.
+    db.execute("INSERT INTO work_locations (work_location_id, customer_id, location_code, location_name, site_name, area_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+               ("l2", "c1", "LOC-2", "Location Two", "Site Two", "Area Two",
+                "ACTIVE", 1, 1))
+    db.execute("INSERT INTO customers (customer_id, customer_code, customer_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+               ("c2", "C-002", "Customer Two", "ACTIVE", 1, 1))
+    db.execute("INSERT INTO work_locations (work_location_id, customer_id, location_code, location_name, site_name, area_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+               ("l3", "c2", "LOC-3", "Location Three", "Site Three", "Area Three",
+                "ACTIVE", 1, 1))
+    for ticket_id, customer_id, location_id in [("t2", "c1", "l2"), ("t3", "c2", "l3")]:
+        db.execute("INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (ticket_id, None, customer_id, location_id, "type1", "NORMAL",
+                    "QUEUED", "Batch compatibility test", "u1", 2, 2, None, 1,
+                    None, None, None, None))
+    membership_sql = "INSERT INTO mobilization_ticket_memberships (membership_id, batch_id, ticket_id, attached_by, attached_at, ended_by, ended_at, end_type, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?)"
+    must_fail("Batch rejects Ticket from another Work Location", lambda: db.execute(
+        membership_sql, ("m-location", "b1", "t2", "u1", 2, None, None, None, None, 1)))
+    must_fail("Batch rejects Ticket from another Customer", lambda: db.execute(
+        membership_sql, ("m-customer", "b1", "t3", "u1", 2, None, None, None, None, 1)))
+
+    # A terminal Batch cannot be set while any membership remains active.
+    must_fail("Batch close requires ended memberships", lambda: db.execute(
+        "UPDATE mobilization_batches SET status='CLOSED', closed_at=? WHERE batch_id=?",
+        (3, "b1")))
     # Closing the old Batch ends membership without changing Ticket status,
     # allowing the same Ticket to be attached to a later physical trip.
     db.execute(
@@ -91,6 +115,8 @@ def main():
         "SET ended_by=?, ended_at=?, end_type=?, end_reason_code=? "
         "WHERE membership_id=?",
         ("u1", 3, "BATCH_CLOSED", "BATCH_CLOSED", "m1"))
+    db.execute("UPDATE mobilization_batches SET status='CLOSED', closed_at=? WHERE batch_id=?",
+               (4, "b1"))
     db.execute("INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                ("b2", None, "c1", "l1", "team1", "u1", "OPEN",
                 "BASE", "BASE", "u1", 4, 4, 1, None, None))
