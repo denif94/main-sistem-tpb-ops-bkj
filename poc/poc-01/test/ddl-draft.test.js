@@ -174,6 +174,14 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
       ["exec-binding", "claim-binding", ticketId, "u1", "u1", 63, null, null, 1]
     );
+    await expect(run(
+      "UPDATE ticket_claims SET assigned_to=? WHERE claim_id=?",
+      ["u-claim-binding-other", "claim-binding"]
+    )).rejects.toThrow();
+    await expect(run(
+      "UPDATE ticket_executions SET technician_id=? WHERE execution_id=?",
+      ["u-claim-binding-other", "exec-binding"]
+    )).rejects.toThrow();
   });
 
   it("keeps business event history append-only and permits multiple events per entity version", async () => {
