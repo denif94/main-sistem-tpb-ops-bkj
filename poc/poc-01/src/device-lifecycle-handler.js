@@ -48,7 +48,7 @@ function replayOrConflict(prior, commandType, payloadHash) {
   return result(200, { ...JSON.parse(prior.response_json), replayed: true });
 }
 
-async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 1000)) {
+async function registerDevice(db, claims, body, now = Date.now()) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       !isUuid(body.commandId) || !isUuid(body.deviceId) ||
       !(body.deviceLabel === undefined || body.deviceLabel === null ||
@@ -209,7 +209,7 @@ async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 10
   }
 }
 
-async function revokeDevice(db, actor, actorDeviceId, body, now = Math.floor(Date.now() / 1000)) {
+async function revokeDevice(db, actor, actorDeviceId, body, now = Date.now()) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       !isUuid(body.commandId) || !isUuid(body.targetDeviceId) ||
       typeof body.reasonCode !== "string" ||
