@@ -101,7 +101,11 @@ try {
 
     const secureName = "pttpb-secure-browser-" + crypto.randomUUID();
     const secureDb = await openOfflineStore(secureName);
-    const { encryptOfflinePacket, decryptOfflineCommand, decryptOfflineEvidence } = window.__pttpbSecureOutbox;
+    const {
+      encryptOfflinePacket, decryptOfflineCommand, decryptOfflineEvidence,
+      markEncryptedCommandConflict, decryptStoredConflictResponse,
+      acknowledgeEncryptedAcceptedCommand, decryptStoredAcknowledgement
+    } = window.__pttpbSecureOutbox;
     const { createAndStoreOfflineKey } = window.__pttpbKeyVault;
     const secureContext = { userId: "browser-user-01", deviceId: "browser-device-01" };
     const unlockSecret = "PTTPB-browser-generated-recovery-secret-2026";
@@ -131,6 +135,38 @@ try {
       throw new Error("BROWSER_OFFLINE_DECRYPTION_FAILED");
     }
     results.push("AES-GCM encrypted command and photo at rest; authenticated session key decrypted them");
+
+    await markEncryptedCommandConflict(secureDb, "secure-cmd", {
+      ok:false, code:"STALE_VERSION", currentVersion:2, currentStatus:"IN_PROGRESS",
+      customerName:"PRIVATE CUSTOMER"
+    }, window.__pttpbSessionKey);
+    const secureConflict = await getCommand(secureDb, "secure-cmd");
+    if (!secureConflict.conflictResponse.encrypted ||
+        JSON.stringify(secureConflict).includes("STALE_VERSION") ||
+        JSON.stringify(secureConflict).includes("PRIVATE CUSTOMER") ||
+        (await decryptStoredConflictResponse(secureConflict, window.__pttpbSessionKey)).code !== "STALE_VERSION") {
+      throw new Error("BROWSER_ENCRYPTED_CONFLICT_RESPONSE_FAILED");
+    }
+
+    const ackPacket = await encryptOfflinePacket({
+      commandId:"secure-ack-cmd", ticketId:"secure-ack-ticket", commandType:"SUBMIT_WORK",
+      expectedVersion:1, payloadSha256:"1".repeat(64), payload:{note:"accepted"},
+      createdAt:31, evidence:[{localId:"secure-ack-photo", sha256:"2".repeat(64),
+        fileName:"ack.jpg", mediaType:"image/jpeg", blob:new Blob(["ack evidence"],{type:"image/jpeg"})}]
+    }, window.__pttpbSessionKey);
+    await enqueueCommand(secureDb, ackPacket);
+    await acknowledgeEncryptedAcceptedCommand(secureDb, "secure-ack-cmd", {
+      ok:true, ticketId:"secure-ack-ticket", version:2, status:"AWAITING_VERIFICATION",
+      customerName:"PRIVATE ACK CUSTOMER"
+    }, window.__pttpbSessionKey);
+    const secureAck = await getEvidence(secureDb, "secure-ack-photo");
+    if (!secureAck.commandResponse.encrypted ||
+        JSON.stringify(secureAck).includes("AWAITING_VERIFICATION") ||
+        JSON.stringify(secureAck).includes("PRIVATE ACK CUSTOMER") ||
+        (await decryptStoredAcknowledgement(secureAck, window.__pttpbSessionKey)).version !== 2) {
+      throw new Error("BROWSER_ENCRYPTED_ACK_RESPONSE_FAILED");
+    }
+    results.push("conflict and acknowledgement responses remained ciphertext in IndexedDB and decrypted only with the session key");
     closeOfflineStore(secureDb);
 
     closeOfflineStore(db);
@@ -154,13 +190,21 @@ try {
     const secureDb = await openOfflineStore(secureDatabaseName);
     const secureCommand = await getCommand(secureDb, "secure-cmd");
     const secureEvidence = await getEvidence(secureDb, "secure-photo");
+    const secureAck = await getEvidence(secureDb, "secure-ack-photo");
     if (!secureCommand?.payload?.encrypted ||
         JSON.stringify(secureCommand).includes("confidential browser-only text") ||
+        JSON.stringify(secureCommand).includes("STALE_VERSION") ||
+        !secureCommand.conflictResponse?.encrypted ||
+        JSON.stringify(secureAck).includes("AWAITING_VERIFICATION") ||
+        !secureAck?.commandResponse?.encrypted ||
         await secureEvidence.blob.text() === "private browser photo bytes" ||
         window.__pttpbSessionKey !== undefined) {
       throw new Error("BROWSER_RELOAD_ENCRYPTION_BOUNDARY_FAILED");
     }
-    const { decryptOfflineCommand, decryptOfflineEvidence } = await import("/offline/secure-outbox.js");
+    const {
+      decryptOfflineCommand, decryptOfflineEvidence,
+      decryptStoredConflictResponse, decryptStoredAcknowledgement
+    } = await import("/offline/secure-outbox.js");
     const { unlockOfflineKey } = await import("/offline/key-vault.js");
     let locked = false;
     try { await decryptOfflineCommand(secureCommand, window.__pttpbSessionKey); }
@@ -174,8 +218,11 @@ try {
     );
     const restoredPayload = await decryptOfflineCommand(secureCommand, restoredKey);
     const restoredEvidence = await decryptOfflineEvidence(secureEvidence, restoredKey);
+    const restoredConflict = await decryptStoredConflictResponse(secureCommand, restoredKey);
+    const restoredAck = await decryptStoredAcknowledgement(secureAck, restoredKey);
     if (restoredPayload.note !== "confidential browser-only text" ||
-        await restoredEvidence.blob.text() !== "private browser photo bytes") {
+        await restoredEvidence.blob.text() !== "private browser photo bytes" ||
+        restoredConflict.code !== "STALE_VERSION" || restoredAck.version !== 2) {
       throw new Error("BROWSER_WRAPPED_KEY_RESTORE_FAILED");
     }
     closeOfflineStore(secureDb);
