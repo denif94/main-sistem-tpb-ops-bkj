@@ -49,6 +49,10 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
       ["daily-team", "DAILY-TEAM", "Synthetic Daily Team", "ACTIVE", 1, 1]);
     await run("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
       ["daily-type", "DAILY-GENERAL", "Synthetic Daily Work", "ACTIVE", 1, 1]);
+    await run("INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      [supervisor.user, "auth-" + supervisor.user, "EMP-SUP", "Synthetic Supervisor", "SUPERVISOR", "ACTIVE", 1, 1]);
+    await run("INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)",
+      [supervisor.device, supervisor.user, "Synthetic supervisor device", "ACTIVE", 1, null, null, null, null]);
     for (let i = 1; i <= 10; i++) {
       const actor = actors[i - 1];
       await run("INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
@@ -148,8 +152,8 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
         await batch(totals, [
           ["UPDATE tickets SET status='CLOSED', updated_at=?, version=4, closed_at=? WHERE ticket_id=? AND status='AWAITING_VERIFICATION' AND version=3",
             [baseTime + 8, baseTime + 8, ticket]],
-          ticketEvent(ticket, "VERIFICATION_APPROVED", actor.user, baseTime + 8, "AWAITING_VERIFICATION", "CLOSED", 4, verifyCmd),
-          receipt(actor.user, actor.device, verifyCmd, "VERIFY_TICKET", ticket, baseTime + 8)
+          ticketEvent(ticket, "VERIFICATION_APPROVED", supervisor.user, baseTime + 8, "AWAITING_VERIFICATION", "CLOSED", 4, verifyCmd),
+          receipt(supervisor.user, supervisor.device, verifyCmd, "VERIFY_TICKET", ticket, baseTime + 8)
         ]);
         if (n % 10 === 0) {
           const replay = await db.prepare("SELECT outcome, payload_sha256 FROM command_receipts WHERE actor_user_id=? AND device_id=? AND command_id=?")
