@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import {
   sha256Hex,
@@ -10,6 +10,7 @@ const db = env.DDL_DB;
 const bucket = env.ATTACHMENTS_BUCKET;
 const baseTime = 7000000;
 const objectKeys = new Set();
+const attachmentIds = new Set();
 
 async function seedMaster() {
   await db.batch([
@@ -27,6 +28,7 @@ async function seedMaster() {
 }
 
 async function createLocalAttachment(attachmentId, bytes, mediaType = "image/jpeg") {
+  attachmentIds.add(attachmentId);
   const contentSha256 = await sha256Hex(bytes);
   await db.prepare(
     "INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,? ,NULL,?,?,NULL,?,?,?,?,?,NULL)"
@@ -210,6 +212,10 @@ describe("PT TPB R2 attachment protocol — local binding only", () => {
 });
 
 afterEach(async () => {
+  for (const attachmentId of attachmentIds) {
+    await db.prepare("DELETE FROM attachments WHERE attachment_id=?").bind(attachmentId).run();
+  }
+  attachmentIds.clear();
   for (const key of objectKeys) {
     await bucket.delete(key);
   }
