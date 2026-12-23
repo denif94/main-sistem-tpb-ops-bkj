@@ -56,7 +56,7 @@ The same effective-date rule applies to competency requirements and user skills.
 
 **Severity:** High; represented in the current draft and contracts.
 
-When a Batch is CLOSED or CANCELLED, all remaining active membership rows must be ended in the same `DB.batch()` command using `BATCH_CLOSED` or `BATCH_CANCELLED`. This releases Tickets for later trips without changing their Ticket status. The local validator now includes a regression case for reattaching the same Ticket to a later Batch after membership end.
+When a Batch is CLOSED or CANCELLED, all remaining active membership rows must be ended in the same `DB.batch()` command using `BATCH_CLOSED` or `BATCH_CANCELLED`. This releases Tickets for later trips without changing their Ticket status. A new DDL trigger rejects a terminal Batch transition while any active membership remains. The Worker command must still perform membership-end and Batch-state updates in one atomic `DB.batch()`; the trigger alone cannot prove transaction grouping. Regression tests cover both close and cancellation, and reattachment to a later Batch.
 
 ### DDL-A05 — Event version is descriptive, not unique
 
@@ -102,13 +102,39 @@ The DDL now includes:
 The local Worker prototype provides:
 - Firebase UID to ACTIVE D1 user resolution for first-device registration;
 - `POST /api/v1/devices/register`, rejecting a second active device and preventing reuse of a revoked device ID;
-- `POST /api/v1/devices/revoke`, restricted to SUPERUSER and blocking self-revocation;
+- `POST /api/v1/devices/{device_id}/revoke`, aligned with the target API contract, restricted to SUPERUSER, and blocking self-revocation;
 - idempotent command receipts and atomic device + audit + receipt writes;
 - injected receipt-insert failures proving rollback for both registration and revocation.
 
 Local D1-compatible test run #286 passed 12/12 device lifecycle tests, including a concurrent first-device registration race (one winner, one conflict, one active device, one event, one receipt). The API is disabled unless `DEVICE_API_ENABLED=true`.
 
 Limitations: tests use synthetic RS256 keys/JWKS, not a live Firebase project; there is no browser device-management UI, cryptographic device proof-of-possession, all-Superuser-lost recovery, or whole-system row-cost measurement. This is not production approval.
+
+### DDL-A10 — Execution ownership is bound to an immutable active Claim
+
+**Severity:** High; corrected in the review draft and covered by local regression tests.
+
+The earlier schema stored `technician_id` on an Execution without a declarative relationship to the Claim that authorized the work. The draft now stores `ticket_executions.claim_id` with a foreign key to `ticket_claims` and adds integrity guards that:
+
+- permit Execution creation only when the referenced Claim is ACTIVE and its Ticket and assignee match the new Execution;
+- prevent Claim identity (`claim_id`, `ticket_id`, `assigned_to`) and Execution ownership identity from being rewritten;
+- prevent releasing/superseding a Claim while its Execution is still active.
+
+The Worker must end the Execution before releasing the Claim. This matches the existing pending-command statement order. A redundant composite UNIQUE index was considered and rejected: Claim primary-key lookup plus triggers enforces the same relationship without adding an index write to every Claim mutation. This remains a draft design and must be included in the full D1 workload measurement.
+
+### DDL-A11 — Batch membership enforces exact Customer and Work Location compatibility
+
+**Severity:** High; corrected in the review draft.
+
+Membership INSERT/UPDATE triggers require the Ticket and Batch to have the same Customer and exact Work Location. They also reject adding membership to a Batch outside OPEN/IN_PROGRESS. The guards use existing primary-key lookups and introduce no additional index.
+
+No cross-location exception workflow is implemented. Until an explicitly authorized and audited exception model is designed, the DDL enforces the strict one-Customer/one-Work-Location rule.
+
+### DDL-A12 — Terminal Batch state requires all memberships to be ended
+
+**Severity:** High; corrected in the review draft.
+
+A trigger rejects changing a Batch to CLOSED or CANCELLED while any membership remains active. The command implementation must end memberships with the correct end type and actor, then update Batch state in the same atomic D1 batch. Batch close/cancel still does not close, cancel, or verify member Tickets. Per-Ticket cancellation disposition and checks for unstarted claims remain Worker-command responsibilities and are not fully represented by this DDL.
 
 ## 3. Index inventory and provisional query paths
 
@@ -138,6 +164,7 @@ Competency lookup, active Batch discovery, and exact recommendation ordering sti
 - Local device lifecycle prototype: **11/11 tests PASS** in run #286, including idempotent replay, second-device rejection, revoked-device rejection, Superuser-only revocation, self-revocation guard, immediate online rejection after revocation, and injected rollback.
 - Local test run #286: POC 42/42; DDL/command/Worker/device suite 62/62; Work Packet 6/6; IndexedDB 27/27; real Chromium 10/10.
 - Firebase verifier tests use synthetic RS256 keys and injected JWKS. Live Google JWKS retrieval and a real Firebase project were **not tested**.
+- Latest full local CI on branch `fix/phase-1-timestamp-units`, commit `deab46c`: **SUCCESS**. It passed existing POC-01 tests, the expanded DDL/Claim/Execution/Batch integrity suite, Work Packet schema experiment, browser-local IndexedDB tests, and real Chromium offline-storage tests. See [workflow run #51354791620](https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51354791620).
 - Hosted Cloudflare D1: **not run and remains blocked**.
 
 No KKH, production database, live PT TPB data, paid service, or hosted D1 resource was touched by these tests.
