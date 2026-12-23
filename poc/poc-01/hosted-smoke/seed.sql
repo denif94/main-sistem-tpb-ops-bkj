@@ -26,7 +26,7 @@ VALUES
 ('smoke-claim-accepted','smoke-ticket-accepted','SELF_CLAIM','smoke-user','smoke-user','ACTIVE',1),
 ('smoke-claim-conflict','smoke-ticket-conflict','SELF_CLAIM','smoke-user','smoke-user','ACTIVE',1);
 
-INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at)
+INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at)
 VALUES
-('smoke-exec-accepted','smoke-ticket-accepted','smoke-user','smoke-user',1),
-('smoke-exec-conflict','smoke-ticket-conflict','smoke-user','smoke-user',1);
+('smoke-exec-accepted','smoke-claim-accepted','smoke-ticket-accepted','smoke-user','smoke-user',1),
+('smoke-exec-conflict','smoke-claim-conflict','smoke-ticket-conflict','smoke-user','smoke-user',1);
