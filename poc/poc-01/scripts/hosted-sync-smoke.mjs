@@ -106,10 +106,12 @@ try {
   assert(acceptedCanonicalStateIsValid,
     "Accepted Ticket canonical state mismatch: " + JSON.stringify(acceptedState));
   const conflictState = await request("/api/v1/test/inspect?ticketId=smoke-ticket-conflict");
-  assert(conflictState.status === 200 && conflictState.data.ticket.status === "IN_PROGRESS" &&
+  const conflictCanonicalStateIsValid = conflictState.status === 200 &&
+    conflictState.data.ticket.status === "IN_PROGRESS" &&
     conflictState.data.ticket.version === 1 && conflictState.data.ticket.active_claims === 1 &&
-    conflictState.data.ticket.active_executions === 1 && conflictState.data.ticket.event_count === 0,
-    "Conflict changed canonical Ticket state");
+    conflictState.data.ticket.active_executions === 1 && conflictState.data.ticket.event_count === 0;
+  assert(conflictCanonicalStateIsValid,
+    "Conflict canonical state mismatch: " + JSON.stringify(conflictState));
   summary.checks.canonicalStateAndAtomicity = "PASS";
 
   const replay = await request("/api/v1/sync/commands", { commands: [accepted] });
