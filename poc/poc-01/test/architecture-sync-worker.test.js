@@ -38,8 +38,8 @@ async function seedTicket(ticketId, suffix = ticketId) {
       .bind(ticketId, customerId, locationId, typeId, "NORMAL", "Synthetic Ticket " + suffix, userId),
     db.prepare("INSERT INTO ticket_claims (claim_id, ticket_id, claim_mode, requested_by, assigned_to, state, created_at) VALUES (?,?, 'SELF_CLAIM', ?, ?, 'ACTIVE', 1)")
       .bind("claim-" + suffix, ticketId, userId, userId),
-    db.prepare("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at) VALUES (?,?,?,?,1)")
-      .bind("execution-" + suffix, ticketId, userId, userId)
+    db.prepare("INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at) VALUES (?,?,?,?,?,1)")
+      .bind("execution-" + suffix, "claim-" + suffix, ticketId, userId, userId)
   ]);
   return { userId, deviceId, subject: "subject-" + suffix };
 }
