@@ -26,8 +26,8 @@ export async function syncReadyCommands({ db, key, transport, batchSize }) {
   if (!db || !key || typeof transport?.submitCommands !== "function") {
     throw new Error("SYNC_DATABASE_KEY_AND_TRANSPORT_REQUIRED");
   }
-  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 100) {
-    throw new Error("SYNC_BATCH_SIZE_MUST_BE_1_TO_100");
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 10) {
+    throw new Error("SYNC_BATCH_SIZE_MUST_BE_1_TO_10");
   }
 
   const page = await listReadyCommands(db, { limit: batchSize });
