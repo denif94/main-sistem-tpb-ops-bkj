@@ -46,7 +46,9 @@ Six R2 emulator tests cover:
 5. Reject reuse of an object key for different content.
 6. Refuse to mark D1 `VERIFIED` when the stored bytes fail server-side hash verification.
 
-Latest combined CI run: https://github.com/denif94/app-development-roadmap/actions/runs/51203649215
+Run #139 passed: 60 automated tests and 6 real-Chromium browser checks. The R2 emulator suite passed 6/6 within the 34-test isolated DDL/receipt/R2 group.
+
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51203649215
 
 ## 6. Limitations
 
