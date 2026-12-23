@@ -1,4 +1,4 @@
-import { getCommand, markCommandConflictEnvelope, acknowledgeAcceptedCommandEnvelope } from "./outbox-store.js";
+import { getCommand, markCommandConflictEnvelope, markCommandRejectedEnvelope, acknowledgeAcceptedCommandEnvelope } from "./outbox-store.js";
 // AES-GCM envelope for offline data. The CryptoKey is supplied by the authenticated
 // application session and is deliberately never written to IndexedDB by this module.
 const encoder = new TextEncoder();
@@ -189,6 +189,47 @@ export async function decryptStoredConflictResponse(record, key) {
   if (!record?.conflictResponse?.encrypted) throw new Error("CONFLICT_RESPONSE_IS_NOT_ENCRYPTED");
   const additionalData = responseAad("conflict", record.commandId, record.ticketId, record.expectedVersion);
   const plaintext = await decryptBytes(record.conflictResponse.envelope, key, additionalData);
+  return JSON.parse(decoder.decode(plaintext));
+}
+
+function minimalRejectedForEncryption(response) {
+  if (!response || response.ok !== false ||
+      typeof response.code !== "string" || !response.code.trim()) {
+    throw new Error("INVALID_REJECTED_RESPONSE");
+  }
+  const safe = { ok: false, code: response.code.slice(0, 64) };
+  if (typeof response.reasonCode === "string") safe.reasonCode = response.reasonCode.slice(0, 64);
+  return safe;
+}
+
+export async function markEncryptedCommandRejected(db, commandId, rejectedResponse, key) {
+  const current = await getCommand(db, commandId);
+  if (!current) throw new Error("COMMAND_NOT_FOUND");
+  const safe = minimalRejectedForEncryption(rejectedResponse);
+  const additionalData = responseAad("rejected", commandId, current.ticketId, current.expectedVersion);
+  if (current.syncState === "REJECTED") {
+    const stored = current.rejectionResponse;
+    if (!stored?.encrypted) throw new Error("REJECTION_ALREADY_FINAL");
+    const existing = JSON.parse(decoder.decode(await decryptBytes(stored.envelope, key, additionalData)));
+    if (JSON.stringify(existing) === JSON.stringify(safe)) return;
+    throw new Error("REJECTION_ALREADY_FINAL");
+  }
+  const envelope = await encryptBytes(encoder.encode(JSON.stringify(safe)), key, additionalData);
+  try {
+    await markCommandRejectedEnvelope(db, commandId, envelope);
+  } catch (error) {
+    if (error?.message !== "REJECTION_ALREADY_FINAL") throw error;
+    const latest = await getCommand(db, commandId);
+    if (!latest?.rejectionResponse?.encrypted) throw error;
+    const existing = JSON.parse(decoder.decode(await decryptBytes(latest.rejectionResponse.envelope, key, additionalData)));
+    if (JSON.stringify(existing) !== JSON.stringify(safe)) throw error;
+  }
+}
+
+export async function decryptStoredRejectionResponse(record, key) {
+  if (!record?.rejectionResponse?.encrypted) throw new Error("REJECTION_RESPONSE_IS_NOT_ENCRYPTED");
+  const additionalData = responseAad("rejected", record.commandId, record.ticketId, record.expectedVersion);
+  const plaintext = await decryptBytes(record.rejectionResponse.envelope, key, additionalData);
   return JSON.parse(decoder.decode(plaintext));
 }
 
