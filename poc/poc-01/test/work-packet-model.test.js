@@ -27,7 +27,7 @@ async function insertPacket({
   id = "wp-packet-1", ticketId = "wp-t1", ticketTypeId = "wp-type1",
   executionId = "wp-e1", templateId = "wp-template-1",
   templateVersion = 1, payload = { schemaVersion: 1, stages: [{ code: "INSTALL", responses: { PHOTO: true } }] },
-  status = "DRAFT", submittedAt = null
+  status = "DRAFT", submittedAt = null, createdBy = "wp-u1"
 } = {}) {
   return run(packetSql, [
     id, ticketId, ticketTypeId, executionId, templateId, templateVersion,
@@ -127,6 +127,40 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
     expect(count.n).toBe(3);
   });
 
+  it("keeps activated template schemas immutable and prevents deleting activated versions", async () => {
+    await expect(run(
+      "UPDATE ticket_work_packet_templates SET schema_json=? WHERE template_id=?",
+      [JSON.stringify({ changed: true }), "wp-template-1"]
+    )).rejects.toThrow(/ACTIVE_WORK_PACKET_TEMPLATE_IMMUTABLE/);
+    await expect(run(
+      "DELETE FROM ticket_work_packet_templates WHERE template_id=?",
+      ["wp-template-1"]
+    )).rejects.toThrow(/ACTIVATED_WORK_PACKET_TEMPLATE_CANNOT_BE_DELETED/);
+    await run(
+      "UPDATE ticket_work_packet_templates SET status='RETIRED',retired_at=200 WHERE template_id=?",
+      ["wp-template-1"]
+    );
+    await expect(run(
+      "UPDATE ticket_work_packet_templates SET status='ACTIVE',retired_at=NULL WHERE template_id=?",
+      ["wp-template-1"]
+    )).rejects.toThrow(/RETIRED_WORK_PACKET_TEMPLATE_IMMUTABLE/);
+  });
+
+  it("requires an ACTIVE template, active execution ownership, and DRAFT status when creating a packet", async () => {
+    await expect(insertPacket({
+      id: "wp-packet-draft-template", executionId: "wp-e2", ticketId: "wp-t2",
+      templateId: "wp-template-2", templateVersion: 2
+    })).rejects.toThrow(/WORK_PACKET_EXECUTION_OR_TEMPLATE_NOT_ACTIVE/);
+    await expect(insertPacket({
+      id: "wp-packet-wrong-owner", executionId: "wp-e2", ticketId: "wp-t2",
+      createdBy: "wp-u2"
+    })).rejects.toThrow();
+    await expect(insertPacket({
+      id: "wp-packet-direct-submit", executionId: "wp-e2", ticketId: "wp-t2",
+      status: "SUBMITTED", submittedAt: 120
+    })).rejects.toThrow(/WORK_PACKET_EXECUTION_OR_TEMPLATE_NOT_ACTIVE/);
+  });
+
   it("stores one bounded JSON snapshot per Ticket execution and reports D1 row cost", async () => {
     const result = await insertPacket();
     expect(result.meta?.changes).toBe(1);
@@ -206,5 +240,21 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
       "DELETE FROM ticket_work_packet_attachments WHERE work_packet_attachment_id=?",
       ["wp-link-1"]
     )).rejects.toThrow(/SUBMITTED_WORK_PACKET_ATTACHMENTS_IMMUTABLE/);
+
+    // Updating a link must not bypass the INSERT guard by moving it to a submitted packet.
+    await insertPacket({ id: "wp-packet-submitted-target", executionId: "wp-e3", ticketId: "wp-t3",
+      ticketTypeId: "wp-type2", templateId: "wp-template-3" });
+    await run(
+      "UPDATE ticket_work_packets SET status='SUBMITTED',submitted_at=150,updated_at=150,version=version+1 WHERE work_packet_id=?",
+      ["wp-packet-submitted-target"]
+    );
+    await run(
+      "INSERT INTO ticket_work_packet_attachments (work_packet_attachment_id,work_packet_id,ticket_id,attachment_id,stage_code,item_code,evidence_role,created_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["wp-link-source", "wp-packet-1", "wp-t1", "wp-a1", "INSTALL", "PHOTO", "STEP_PHOTO", 151]
+    );
+    await expect(run(
+      "UPDATE ticket_work_packet_attachments SET work_packet_id=?,ticket_id=?,attachment_id=? WHERE work_packet_attachment_id=?",
+      ["wp-packet-submitted-target", "wp-t3", "wp-a2", "wp-link-source"]
+    )).rejects.toThrow(/WORK_PACKET_ATTACHMENT_UPDATE_REQUIRES_DRAFT_TARGET/);
   });
 });
