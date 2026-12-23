@@ -89,7 +89,7 @@ describe("PT TPB offline key vault prototype", () => {
 
   it("rejects a wrong passphrase and a different user or device identity", async () => {
     await createAndStoreOfflineKey(db, keyId, passphrase, context);
-    await expect(unlockOfflineKey(db, keyId, "wrong-passphrase", context))
+    await expect(unlockOfflineKey(db, keyId, "wrong-random-passphrase-for-testing-2026", context))
       .rejects.toThrow("OFFLINE_KEY_UNLOCK_FAILED");
     await expect(unlockOfflineKey(db, keyId, passphrase, {
       userId: "another-user", deviceId: context.deviceId
