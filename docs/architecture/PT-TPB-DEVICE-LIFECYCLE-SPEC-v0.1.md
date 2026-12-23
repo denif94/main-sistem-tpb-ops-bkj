@@ -134,13 +134,15 @@ Enforce append-only behavior with UPDATE and DELETE rejection triggers. Do not s
 - [x] `POST /api/v1/devices/revoke` implemented for Superuser only, with self-revocation blocked.
 - [x] Idempotent receipts and append-only audit events.
 - [x] Injected receipt-failure rollback tests for both operations.
-- [x] Local D1-compatible Worker tests: 11/11 passed in run #282.
+- [x] Concurrent first-device registration race: one winner, one conflict, no duplicate active device/event/receipt.
+- [x] Local D1-compatible Worker tests: 12/12 passed in run #286, including a concurrent first-device registration race with one winner, one conflict, one active device, one audit event, and one receipt.
 - [ ] Measure Rows Read/Rows Written for registration and revocation and include them in the whole-system budget.
 - [ ] Add a Superuser device-list/recovery UI and user registration UI.
 - [ ] Test missing device header, real Firebase JWKS retrieval, and actual Firebase account provisioning.
+- [x] Sync API now fails closed unless `SYNC_API_ENABLED=true`; device routes remain disabled unless `DEVICE_API_ENABLED=true`.
 - [ ] Define lost-all-Superuser-device recovery and per-device proof-of-possession.
 - [ ] Physical Android validation.
 
-Run #282: https://github.com/denif94/app-development-roadmap/actions/runs/51257257268
+Run #286: https://github.com/denif94/app-development-roadmap/actions/runs/51258294824
 
 The device routes are disabled unless `DEVICE_API_ENABLED=true`. No hosted D1 test or production deployment was run.

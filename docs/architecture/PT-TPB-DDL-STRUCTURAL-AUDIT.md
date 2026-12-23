@@ -106,7 +106,7 @@ The local Worker prototype provides:
 - idempotent command receipts and atomic device + audit + receipt writes;
 - injected receipt-insert failures proving rollback for both registration and revocation.
 
-Local D1-compatible test run #282 passed 11/11 device lifecycle tests. The API is disabled unless `DEVICE_API_ENABLED=true`.
+Local D1-compatible test run #286 passed 12/12 device lifecycle tests, including a concurrent first-device registration race (one winner, one conflict, one active device, one event, one receipt). The API is disabled unless `DEVICE_API_ENABLED=true`.
 
 Limitations: tests use synthetic RS256 keys/JWKS, not a live Firebase project; there is no browser device-management UI, cryptographic device proof-of-possession, all-Superuser-lost recovery, or whole-system row-cost measurement. This is not production approval.
 
@@ -135,8 +135,8 @@ Competency lookup, active Batch discovery, and exact recommendation ordering sti
 - Detailed benchmark: `docs/technical/PT-TPB-DDL-LOCAL-QUERY-SCALE-EXPERIMENT.md`.
 - Workers D1-compatible simulation: **executed for schema constraints and query-scale experiments**; it is not hosted D1 evidence.
 - Full whole-system Rows Read/Rows Written workload simulation: **not run**.
-- Local device lifecycle prototype: **11/11 tests PASS** in run #282, including idempotent replay, second-device rejection, revoked-device rejection, Superuser-only revocation, self-revocation guard, immediate online rejection after revocation, and injected rollback.
-- Local test run #282: POC 42/42; DDL/command/Worker/device suite 61/61; Work Packet 6/6; IndexedDB 27/27; real Chromium 10/10.
+- Local device lifecycle prototype: **11/11 tests PASS** in run #286, including idempotent replay, second-device rejection, revoked-device rejection, Superuser-only revocation, self-revocation guard, immediate online rejection after revocation, and injected rollback.
+- Local test run #286: POC 42/42; DDL/command/Worker/device suite 62/62; Work Packet 6/6; IndexedDB 27/27; real Chromium 10/10.
 - Firebase verifier tests use synthetic RS256 keys and injected JWKS. Live Google JWKS retrieval and a real Firebase project were **not tested**.
 - Hosted Cloudflare D1: **not run and remains blocked**.
 
