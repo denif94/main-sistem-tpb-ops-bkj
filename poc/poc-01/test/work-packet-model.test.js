@@ -81,12 +81,20 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
         "Synthetic Work Packet Ticket", "wp-u1", 10, 10, null, 1, null, null, null, null
       ]);
     }
-    for (const [executionId, ticketId] of [
-      ["wp-e1", "wp-t1"], ["wp-e2", "wp-t2"], ["wp-e3", "wp-t3"]
+    for (const [claimId, ticketId] of [
+      ["wp-c1", "wp-t1"], ["wp-c2", "wp-t2"], ["wp-c3", "wp-t3"]
     ]) {
       await run(
-        "INSERT INTO ticket_executions (execution_id,ticket_id,technician_id,started_by,started_at,ended_at,end_reason_code,version) VALUES (?,?,?,?,?,?,?,?)",
-        [executionId, ticketId, "wp-u1", "wp-u1", 20, null, null, 1]
+        "INSERT INTO ticket_claims (claim_id,ticket_id,claim_mode,requested_by,assigned_to,state,created_at) VALUES (?,?, 'SELF_CLAIM', ?, ?, 'ACTIVE', 19)",
+        [claimId, ticketId, "wp-u1", "wp-u1"]
+      );
+    }
+    for (const [executionId, claimId, ticketId] of [
+      ["wp-e1", "wp-c1", "wp-t1"], ["wp-e2", "wp-c2", "wp-t2"], ["wp-e3", "wp-c3", "wp-t3"]
+    ]) {
+      await run(
+        "INSERT INTO ticket_executions (execution_id,claim_id,ticket_id,technician_id,started_by,started_at,ended_at,end_reason_code,version) VALUES (?,?,?,?,?,?,?,?,?)",
+        [executionId, claimId, ticketId, "wp-u1", "wp-u1", 20, null, null, 1]
       );
     }
     await insertAttachment("wp-a1", "wp-t1");
