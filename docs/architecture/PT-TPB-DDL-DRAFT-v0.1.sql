@@ -274,7 +274,6 @@ CREATE TABLE ticket_claims (
   ended_at        INTEGER,
   end_reason_code TEXT,
   version         INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
-  UNIQUE (claim_id, ticket_id, assigned_to),
   FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (requested_by) REFERENCES users(user_id)
@@ -314,8 +313,7 @@ CREATE TABLE ticket_executions (
   version       INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (claim_id, ticket_id, technician_id)
-    REFERENCES ticket_claims(claim_id, ticket_id, assigned_to)
+  FOREIGN KEY (claim_id) REFERENCES ticket_claims(claim_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (technician_id) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -714,6 +712,12 @@ WHEN NOT EXISTS (
 )
 BEGIN
   SELECT RAISE(ABORT, 'execution requires matching active claim');
+END;
+
+CREATE TRIGGER trg_claim_identity_immutable
+BEFORE UPDATE OF claim_id, ticket_id, assigned_to ON ticket_claims
+BEGIN
+  SELECT RAISE(ABORT, 'Claim ownership identity is immutable');
 END;
 
 CREATE TRIGGER trg_execution_identity_immutable
