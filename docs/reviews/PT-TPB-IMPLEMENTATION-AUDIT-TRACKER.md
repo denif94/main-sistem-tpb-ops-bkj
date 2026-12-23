@@ -22,7 +22,7 @@ A local Workers D1-compatible pass is not hosted Cloudflare D1 evidence. A local
 - The package deployment script was renamed to deploy:legacy-group-test-worker to avoid presenting it as the current deployment command.
 - Ticket-centric sync tests use wrangler.sync-test.jsonc and src/architecture-sync-worker.js.
 - The architecture hosted-smoke workflow uses the Ticket-centric config, not the legacy default.
-- The hosted-smoke cleanup step previously deleted a hardcoded list of old database names and only ran after a Worker URL existed. It now records the current run's unique D1 name immediately and attempts to delete that current run's database on failure, including failures before Worker deployment.
+- The hosted-smoke cleanup step previously deleted a hardcoded list of old database names and only ran after a Worker URL existed. It now records the current run's unique D1 name immediately, attempts to disable test-only sync/diagnostic routes after any deployment attempt (even if URL extraction fails), and deletes the current run's isolated D1 database on every exit path.
 
 **Remaining check:** do not execute a hosted deployment merely to test the config. Any future deployment requires a separate explicit approval and a reviewed isolated environment.
 
