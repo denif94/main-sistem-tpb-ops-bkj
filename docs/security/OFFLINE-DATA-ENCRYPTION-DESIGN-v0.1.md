@@ -45,7 +45,7 @@ This is not full-database encryption. The following fields remain visible to sup
 - evidence SHA-256 and payload SHA-256;
 - conflict, rejected, and acknowledgement state flags remain visible for indexing; response bodies are AES-GCM ciphertext. Evidence integrity hashes and storage state remain visible.
 
-Use opaque identifiers where possible. Do not put names, phone numbers, customer contact details, GPS coordinates, or sensitive work descriptions into visible metadata. Conflict and acknowledgement payloads must be constrained to minimal non-sensitive fields or encrypted in a subsequent implementation pass.
+Use opaque identifiers where possible. Do not put names, phone numbers, customer contact details, GPS coordinates, or sensitive work descriptions into visible metadata. Conflict, terminal rejection, and acknowledgement responses must always use the encrypted APIs.
 
 ## 5. Threat model and limitations
 
@@ -65,7 +65,7 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 1. Approve how high-entropy unlock secrets are generated, issued, stored by users, and recovered.
 2. Define the maximum offline unlock window and how server revocation takes effect after reconnection.
-3. Ensure all production callers use the encrypted conflict/acknowledgement APIs; legacy plaintext helpers are retained only for compatibility tests and must not be used by production clients.
+3. Ensure all production callers use the encrypted conflict/rejection/acknowledgement APIs; legacy plaintext helpers are retained only for compatibility tests and must not be used by production clients.
 4. Define device replacement, shared-device cleanup, and key rotation/recovery.
 5. Define retention and secure deletion behavior, including evidence after successful R2 verification.
 6. Add XSS/CSP/dependency security controls and test them.
