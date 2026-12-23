@@ -67,6 +67,7 @@ async function send(identity, commands) {
     DDL_DB: db,
     ENVIRONMENT: "test",
     ENABLE_TEST_METRICS: "true",
+    SYNC_API_ENABLED: "true",
     FIREBASE_PROJECT_ID: firebaseTestProjectId,
     AUTH_TEST_JWKS: JSON.stringify(testJwks)
   });

@@ -330,7 +330,7 @@ export default {
       return json({ ok: true, service: "pttpb-architecture-sync", version: 1 });
     }
     const isSyncRequest = request.method === "POST" && url.pathname === "/api/v1/sync/commands"
-      && env.SYNC_API_ENABLED !== "false";
+      && env.SYNC_API_ENABLED === "true";
     const isDeviceRegisterRequest = request.method === "POST" && url.pathname === "/api/v1/devices/register"
       && env.DEVICE_API_ENABLED === "true";
     const isDeviceRevokeRequest = request.method === "POST" && url.pathname === "/api/v1/devices/revoke"

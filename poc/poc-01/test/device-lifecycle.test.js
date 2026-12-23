@@ -16,6 +16,7 @@ const workerEnv = {
   FIREBASE_PROJECT_ID: firebaseTestProjectId,
   AUTH_TEST_JWKS: JSON.stringify(testJwks),
   DEVICE_API_ENABLED: "true",
+  SYNC_API_ENABLED: "true",
   ENABLE_TEST_METRICS: "true"
 };
 
