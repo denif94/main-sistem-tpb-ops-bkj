@@ -138,13 +138,19 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
       ok: false,
       code: "STALE_VERSION",
       currentVersion: 4,
-      currentStatus: "IN_PROGRESS"
+      currentStatus: "IN_PROGRESS",
+      customerName: "CONFIDENTIAL CUSTOMER",
+      debugPayload: { privateNote: "must not persist" }
     };
 
     await markCommandConflict(db, "cmd-conflict", conflict);
     expect((await listReadyCommands(db)).items).toHaveLength(0);
     expect((await getCommand(db, "cmd-conflict")).syncState).toBe("CONFLICT");
-    expect((await getCommand(db, "cmd-conflict")).conflictResponse).toEqual(conflict);
+    expect((await getCommand(db, "cmd-conflict")).conflictResponse).toEqual({
+      ok: false, code: "STALE_VERSION", currentVersion: 4, currentStatus: "IN_PROGRESS"
+    });
+    expect(JSON.stringify(await getCommand(db, "cmd-conflict"))).not.toContain("CONFIDENTIAL CUSTOMER");
+    expect(JSON.stringify(await getCommand(db, "cmd-conflict"))).not.toContain("must not persist");
     expect(await (await getEvidence(db, "photo-conflict")).blob.text()).toBe("synthetic-image-bytes");
 
     await markCommandConflict(db, "cmd-conflict", conflict);
@@ -159,13 +165,20 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
     await acknowledgeAcceptedCommand(db, "cmd-accepted", {
       ok: true,
       ticketId: "ticket-accepted",
-      version: 4
+      version: 4,
+      customerName: "CONFIDENTIAL CUSTOMER",
+      privateNotes: "must not persist"
     });
 
     expect(await getCommand(db, "cmd-accepted")).toBeUndefined();
     const evidence = await getEvidence(db, "photo-accepted");
     expect(evidence.commandAcked).toBe(true);
     expect(evidence.uploadState).toBe("LOCAL_ONLY");
+    expect(evidence.commandResponse).toEqual({
+      ok: true, ticketId: "ticket-accepted", version: 4
+    });
+    expect(JSON.stringify(evidence.commandResponse)).not.toContain("CONFIDENTIAL CUSTOMER");
+    expect(JSON.stringify(evidence.commandResponse)).not.toContain("must not persist");
     await expect(purgeVerifiedEvidence(db, "photo-accepted")).rejects.toThrow("EVIDENCE_NOT_VERIFIED");
 
     await expect(markEvidenceVerified(db, "photo-accepted", {
