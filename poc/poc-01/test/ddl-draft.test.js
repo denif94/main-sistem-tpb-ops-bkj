@@ -200,6 +200,13 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const receiptSql = "INSERT INTO command_receipts (receipt_id, actor_user_id, device_id, command_id, command_type, payload_sha256, outcome, entity_type, entity_id, response_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
     await run(receiptSql, ["r1", "u-device-receipt", "dev1", "cmd-unique", "CLAIM", "a".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 71]);
     await expect(run(receiptSql, ["r2", "u-device-receipt", "dev1", "cmd-unique", "CLAIM", "a".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 72])).rejects.toThrow();
+    await expect(run(receiptSql, ["r3", "u-device-receipt", "dev1", "cmd-invalid-hash", "CLAIM", "g".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 73])).rejects.toThrow();
+    await expect(run(receiptSql, ["r4", "u-device-receipt", "dev1", "cmd-uppercase-hash", "CLAIM", "A".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 74])).rejects.toThrow();
+
+    const attachmentSql = "INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
+    await expect(run(attachmentSql, ["att-invalid-hash", "t0001", null, "u1", "WORK_EVIDENCE", null, "z".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 75, null])).rejects.toThrow();
+    await expect(run(attachmentSql, ["att-uppercase-hash", "t0001", null, "u1", "WORK_EVIDENCE", null, "B".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 76, null])).rejects.toThrow();
+    await run(attachmentSql, ["att-valid-hash", "t0001", null, "u1", "WORK_EVIDENCE", null, "b".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 77, null]);
   });
 
   it("allows only one concurrent Ticket transition for the same expected version", async () => {
