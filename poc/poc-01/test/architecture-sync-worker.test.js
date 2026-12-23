@@ -268,3 +268,18 @@ describe("device registration invariant", () => {
     expect(active.results.map(row => row.device_id)).toEqual(["replacement-active-device"]);
   });
 });
+
+
+describe("test-only diagnostic route exposure", () => {
+  it("does not expose authentication diagnostics even when test metrics are enabled", async () => {
+    const response = await syncWorker.fetch(
+      new Request("https://local.test/api/v1/test/auth"),
+      {
+        ENVIRONMENT: "test",
+        AUTH_MODE: "test-hs256",
+        ENABLE_TEST_METRICS: "true"
+      }
+    );
+    expect(response.status).toBe(404);
+  });
+});
