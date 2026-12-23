@@ -1,5 +1,7 @@
 # API Specification — PT TPB Operational Management System
 
+> **LEGACY / SUPERSEDED FOR THE TARGET REDESIGN.** This v1.0 document describes the earlier Ticket Group / Group Claim model. Do not implement its Group-centric Ticket endpoints, Group Claim/Release operations, Group cancellation rules, or offline lock-confirmation flow for the redesigned system. Use the draft `docs/api/API-TARGET-CONTRACT-TICKET-CENTRIC-v0.1.md` for the current Ticket-centric + Mobilization Batch target. Master Data and account sections may be reused only after review against the current architecture, ERD, DDL, and Permission Matrix. This file is retained as historical reference until the replacement API specification is approved.
+
 | Metadata | Value |
 |---|---|
 | Document ID | PTTPB-API-001 |
