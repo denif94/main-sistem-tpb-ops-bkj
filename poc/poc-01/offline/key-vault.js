@@ -23,7 +23,11 @@ function validatePassphrase(passphrase) {
   if (typeof passphrase !== "string" || passphrase.length === 0) {
     throw new Error("OFFLINE_UNLOCK_SECRET_REQUIRED");
   }
-  return passphrase.normalize("NFC");
+  const normalized = passphrase.normalize("NFC");
+  if (Array.from(normalized).length < 20) {
+    throw new Error("OFFLINE_UNLOCK_SECRET_TOO_SHORT");
+  }
+  return normalized;
 }
 
 function keyAad(keyId, context, keyVersion) {
