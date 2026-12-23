@@ -307,7 +307,8 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "pttpb-architecture-sync", version: 1 });
     }
-    const isSyncRequest = request.method === "POST" && url.pathname === "/api/v1/sync/commands";
+    const isSyncRequest = request.method === "POST" && url.pathname === "/api/v1/sync/commands"
+      && env.SYNC_API_ENABLED !== "false";
     const isTestInspect = request.method === "GET" && url.pathname === "/api/v1/test/inspect"
       && env.ENABLE_TEST_METRICS === "true";
     const isAuthDiagnostic = request.method === "GET" && url.pathname === "/api/v1/test/auth"
