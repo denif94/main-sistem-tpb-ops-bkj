@@ -136,6 +136,31 @@ No cross-location exception workflow is implemented. Until an explicitly authori
 
 A trigger rejects changing a Batch to CLOSED or CANCELLED while any membership remains active. The command implementation must end memberships with the correct end type and actor, then update Batch state in the same atomic D1 batch. Batch close/cancel still does not close, cancel, or verify member Tickets. Per-Ticket cancellation disposition and checks for unstarted claims remain Worker-command responsibilities and are not fully represented by this DDL.
 
+### DDL-A13 — Work Packet template and execution ownership guards
+
+**Severity:** High for implementation integrity; added to the isolated Work Packet DDL experiment, not the base DDL.
+
+The separate PT-TPB-WORK-PACKET-DDL-EXPERIMENT-v0.1.sql now enforces:
+- activated template schema/version identity cannot be rewritten;
+- activated templates cannot be deleted; retired versions are immutable;
+- packet creation starts in DRAFT and requires an ACTIVE matching template;
+- packet creator must be the Technician who owns the active Execution for an IN_PROGRESS Ticket;
+- schema and payload SHA-256 fields require 64-character lowercase hexadecimal values.
+
+Local Workers D1-compatible Work Packet tests now pass 8/8, including template immutability, inactive-template rejection, wrong execution owner, and direct-submit rejection. This experiment is not folded into the base DDL and has no production Worker command endpoint. The Worker must still calculate and compare the actual payload/template hashes and validate the payload against the approved template.
+
+### DDL-A14 — Attachment-link UPDATE could bypass submitted-packet immutability
+
+**Severity:** High; corrected in the isolated Work Packet DDL experiment.
+
+The original UPDATE guard checked only whether the old packet was submitted. A link could be moved from a draft packet to a submitted packet by changing its packet/Ticket/attachment references. The trigger now also requires the new target packet to remain DRAFT and match the new Ticket. A regression test covers this bypass; the Work Packet suite passes 8/8.
+
+### DDL-A15 — R2 attachment protocol remains a local helper, not an integrated upload service
+
+**Severity:** High for release readiness; prototype boundary confirmed.
+
+The local R2 emulator tests cover accepted-command gating, server-side SHA-256, metadata read-back, retry reconciliation, object-key collision, and read-back integrity. However, the helper is not connected to an authenticated Worker route or the Work Packet command. Maximum byte size, media allowlist, concurrent upload races, resumable upload, orphan cleanup/retention, and hosted R2 quota/latency remain unimplemented or unmeasured. Do not treat the six local R2 tests as an end-to-end attachment service.
+
 ## 3. Index inventory and provisional query paths
 
 The indexes in the draft are candidates, not approved final indexes. The current set covers:
@@ -168,6 +193,19 @@ Competency lookup, active Batch discovery, and exact recommendation ordering sti
 - Hosted Cloudflare D1: **not run and remains blocked**.
 
 No KKH, production database, live PT TPB data, paid service, or hosted D1 resource was touched by these tests.
+
+### Latest isolated repair-branch validation — Run #343
+
+GitHub Actions Run #343 on branch fix/phase-1-timestamp-units, commit 64d579b, completed successfully:
+- DDL syntax/core validator: PASS.
+- POC-01 local suite: 43/43.
+- Base DDL/command/Worker suite: 69/69.
+- Isolated Work Packet schema experiment: 8/8.
+- IndexedDB/offline suite: 28/28.
+- Real Chromium offline-storage checks: 10/10.
+- Total: 148 automated tests plus 10 browser checks.
+
+The Work Packet experiment measured one minimal packet insert at 3 Rows Read / 5 Rows Written, attachment metadata insert at 1 / 6, and attachment-link insert at 2 / 4. Combined for one packet with one evidence item: 6 Rows Read / 15 Rows Written. This corrects the earlier 3 Rows Read aggregate in the Work Packet proposal. All measurements are local Workers D1-compatible only.
 
 ## 5. Gate decision
 
