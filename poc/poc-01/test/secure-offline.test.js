@@ -5,7 +5,11 @@ import {
   createOfflineEncryptionKey,
   decryptOfflineCommand,
   decryptOfflineEvidence,
-  encryptOfflinePacket
+  encryptOfflinePacket,
+  markEncryptedCommandConflict,
+  decryptStoredConflictResponse,
+  acknowledgeEncryptedAcceptedCommand,
+  decryptStoredAcknowledgement
 } from "../offline/secure-outbox.js";
 
 let db;
@@ -166,4 +170,76 @@ describe("PT TPB encrypted offline outbox prototype", () => {
     expect(commands[0].payload.encrypted).toBe(true);
     expect(key.extractable).toBe(false);
   });
+
+  it("encrypts conflict and acknowledgement responses at rest and decrypts only with the session key", async () => {
+    const key = await createOfflineEncryptionKey();
+    const encrypted = await encryptOfflinePacket({
+      commandId: "secure-response-command",
+      ticketId: "secure-response-ticket",
+      commandType: "SUBMIT_WORK",
+      expectedVersion: 9,
+      payloadSha256: "9".repeat(64),
+      payload: { note: "private work note" },
+      createdAt: 200,
+      evidence: [{
+        localId: "secure-response-photo",
+        sha256: "8".repeat(64),
+        fileName: "private.jpg",
+        mediaType: "image/jpeg",
+        blob: new Blob(["private photo"], { type: "image/jpeg" })
+      }]
+    }, key);
+    await enqueueCommand(db, encrypted);
+
+    const conflict = {
+      ok: false, code: "STALE_VERSION", currentVersion: 10,
+      currentStatus: "IN_PROGRESS", reasonCode: "SUPERVISOR_REASSIGNED",
+      customerName: "CONFIDENTIAL CUSTOMER", debug: "must not be stored"
+    };
+    await markEncryptedCommandConflict(db, "secure-response-command", conflict, key);
+    const conflicted = await getCommand(db, "secure-response-command");
+    expect(conflicted.conflictResponse.encrypted).toBe(true);
+    expect(JSON.stringify(conflicted)).not.toContain("STALE_VERSION");
+    expect(JSON.stringify(conflicted)).not.toContain("CONFIDENTIAL CUSTOMER");
+    expect(await decryptStoredConflictResponse(conflicted, key)).toEqual({
+      ok: false, code: "STALE_VERSION", currentVersion: 10,
+      currentStatus: "IN_PROGRESS", reasonCode: "SUPERVISOR_REASSIGNED"
+    });
+    await markEncryptedCommandConflict(db, "secure-response-command", conflict, key);
+
+    // A fresh command exercises the accepted-response path and retained evidence.
+    const acceptedPacket = await encryptOfflinePacket({
+      commandId: "secure-ack-command",
+      ticketId: "secure-ack-ticket",
+      commandType: "SUBMIT_WORK",
+      expectedVersion: 2,
+      payloadSha256: "7".repeat(64),
+      payload: { note: "accepted work" },
+      createdAt: 201,
+      evidence: [{
+        localId: "secure-ack-photo",
+        sha256: "6".repeat(64),
+        fileName: "ack.jpg",
+        mediaType: "image/jpeg",
+        blob: new Blob(["ack photo"], { type: "image/jpeg" })
+      }]
+    }, key);
+    await enqueueCommand(db, acceptedPacket);
+    await acknowledgeEncryptedAcceptedCommand(db, "secure-ack-command", {
+      ok: true, ticketId: "secure-ack-ticket", version: 3,
+      status: "AWAITING_VERIFICATION", customerName: "PRIVATE"
+    }, key);
+    const acknowledged = await getEvidence(db, "secure-ack-photo");
+    expect(acknowledged.commandAcked).toBe(true);
+    expect(acknowledged.commandResponse.encrypted).toBe(true);
+    expect(JSON.stringify(acknowledged)).not.toContain("AWAITING_VERIFICATION");
+    expect(JSON.stringify(acknowledged)).not.toContain("PRIVATE");
+    expect(await decryptStoredAcknowledgement(acknowledged, key)).toEqual({
+      ok: true, ticketId: "secure-ack-ticket", version: 3,
+      status: "AWAITING_VERIFICATION"
+    });
+    await expect(decryptStoredAcknowledgement(acknowledged, await createOfflineEncryptionKey()))
+      .rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+  });
+
 });
