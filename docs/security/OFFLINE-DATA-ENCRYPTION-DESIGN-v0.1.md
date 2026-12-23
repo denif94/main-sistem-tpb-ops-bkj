@@ -21,7 +21,7 @@ File: `poc/poc-01/offline/secure-outbox.js`
 - Unit tests reject wrong keys and detect evidence-byte tampering and evidence-identity mismatch.
 - `decryptOfflineCommand` and `decryptOfflineEvidence` require the caller to supply the session key.
 - The module does not store the CryptoKey in IndexedDB, localStorage, or sessionStorage.
-- Conflict responses and acknowledgement payloads are allowlisted to minimal fields, encrypted with AES-GCM, and stored as ciphertext in IndexedDB. Arbitrary server response fields are discarded. Only sync/conflict state flags remain visible for local indexing.
+- Conflict, terminal rejection, and acknowledgement response bodies are allowlisted to minimal fields, encrypted with AES-GCM, and stored as ciphertext in IndexedDB. Arbitrary server response fields are discarded. Only sync state flags remain visible for local indexing.
 - Wrong-key, ciphertext-tampering, and AAD identity-mismatch cases fail closed.
 
 ## 3. Key lifecycle boundary
@@ -43,7 +43,7 @@ This is not full-database encryption. The following fields remain visible to sup
 - command ID, Ticket ID, command type, expected version, creation timestamp, sync state;
 - evidence local ID and association IDs;
 - evidence SHA-256 and payload SHA-256;
-- conflict and acknowledgement state flags remain visible for indexing; response bodies are AES-GCM ciphertext. Evidence integrity hashes and storage state remain visible.
+- conflict, rejected, and acknowledgement state flags remain visible for indexing; response bodies are AES-GCM ciphertext. Evidence integrity hashes and storage state remain visible.
 
 Use opaque identifiers where possible. Do not put names, phone numbers, customer contact details, GPS coordinates, or sensitive work descriptions into visible metadata. Conflict and acknowledgement payloads must be constrained to minimal non-sensitive fields or encrypted in a subsequent implementation pass.
 
@@ -74,16 +74,16 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #182 on the architecture branch:
+GitHub Actions run #194 on the architecture branch:
 - 28 POC tests passed.
 - 34 DDL/command-protocol tests passed.
-- 20 offline IndexedDB/key-vault tests passed.
-- 8 Chromium browser checks passed, including offline storage, wrapped-key unlock after reload, and encrypted conflict/acknowledgement responses.
-- Total: 82 automated tests and 8 browser checks passed (90 checks combined).
-- Run: https://github.com/denif94/app-development-roadmap/actions/runs/51225180913
-- Evidence artifact: https://github.com/denif94/app-development-roadmap/actions/runs/51225180913/artifacts/17618500826
+- 22 offline IndexedDB/key-vault tests passed.
+- 10 Chromium browser checks passed, including wrapped-key unlock after reload, encrypted conflict/acknowledgement responses, quota-fault rollback, and interrupted-transaction recovery.
+- Total: 84 automated tests and 10 browser checks passed (94 checks combined).
+- Run: https://github.com/denif94/app-development-roadmap/actions/runs/51226061376
+- Evidence artifact: https://github.com/denif94/app-development-roadmap/actions/runs/51226061376/artifacts/17617363680
 
-The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key. Quota and interrupted-write fault-injection tests verify stable error mapping, atomic rollback, and database reopen without partial records. They do not reproduce actual OS/browser process termination or physical storage exhaustion.
+The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict, terminal rejection, and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key. Quota and interrupted-write fault-injection tests verify stable error mapping, atomic rollback, and database reopen without partial records. They do not reproduce actual OS/browser process termination or physical storage exhaustion.
 
 This evidence is from local CI/Chromium and fake IndexedDB. It is not hosted Cloudflare D1/R2, production Worker integration, or physical-device validation. The key-vault and 600,000-iteration PBKDF2 setting still require performance and usability validation on supported Android devices.
 
