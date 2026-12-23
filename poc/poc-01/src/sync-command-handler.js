@@ -1,3 +1,5 @@
+import { verifyFirebaseIdToken } from "./firebase-id-token.js";
+
 const encoder = new TextEncoder();
 
 function json(data, status = 200) {
@@ -33,13 +35,12 @@ export async function computeCommandHash(command) {
   return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
 }
 
-async function authenticate(request, env) {
+async function authenticateTestHs256(request, env) {
   const authorization = request.headers.get("authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   const parts = token.split(".");
   if (parts.length !== 3 || !env.AUTH_SESSION_SECRET ||
       new TextEncoder().encode(env.AUTH_SESSION_SECRET).length < 32) return null;
-
   try {
     const header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
     const claims = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
@@ -47,9 +48,7 @@ async function authenticate(request, env) {
         claims.iss !== "pttpb-auth" || claims.aud !== "pttpb-api" ||
         typeof claims.sub !== "string" || typeof claims.device_id !== "string" ||
         !Number.isSafeInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000) ||
-        !Number.isSafeInteger(claims.iat) || claims.iat > Math.floor(Date.now() / 1000) + 60) {
-      return null;
-    }
+        !Number.isSafeInteger(claims.iat) || claims.iat > Math.floor(Date.now() / 1000) + 60) return null;
     const key = await crypto.subtle.importKey(
       "raw", encoder.encode(env.AUTH_SESSION_SECRET),
       { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
@@ -59,6 +58,24 @@ async function authenticate(request, env) {
       encoder.encode(parts[0] + "." + parts[1])
     );
     return valid ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+async function authenticate(request, env) {
+  if (env.ENVIRONMENT === "test" && env.AUTH_MODE === "test-hs256") {
+    return authenticateTestHs256(request, env);
+  }
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  try {
+    const testJwks = env.ENVIRONMENT === "test" && env.AUTH_TEST_JWKS
+      ? JSON.parse(env.AUTH_TEST_JWKS) : undefined;
+    return await verifyFirebaseIdToken(token, {
+      projectId: env.FIREBASE_PROJECT_ID,
+      ...(testJwks ? { jwks: testJwks } : {})
+    });
   } catch {
     return null;
   }
@@ -101,7 +118,7 @@ async function diagnoseAuthentication(request, env) {
   }
 }
 
-async function resolveActor(db, claims) {
+async function resolveActor(db, claims, deviceId) {
   return db.prepare(`
     SELECT u.user_id, u.role
     FROM users u
@@ -110,7 +127,7 @@ async function resolveActor(db, claims) {
       AND u.status = 'ACTIVE'
       AND d.device_id = ?
       AND d.status = 'ACTIVE'
-  `).bind(claims.sub, claims.device_id).first();
+  `).bind(claims.sub, deviceId).first();
 }
 
 function validateCommand(command) {
@@ -323,7 +340,12 @@ export default {
 
     const claims = await authenticate(request, env);
     if (!claims) return json({ ok: false, code: "UNAUTHORIZED" }, 401);
-    const actor = await resolveActor(env.DDL_DB, claims);
+    const deviceId = env.ENVIRONMENT === "test" && env.AUTH_MODE === "test-hs256"
+      ? claims.device_id : request.headers.get("x-pttpb-device-id");
+    if (typeof deviceId !== "string" || !deviceId.trim() || deviceId.length > 128) {
+      return json({ ok: false, code: "DEVICE_REQUIRED" }, 403);
+    }
+    const actor = await resolveActor(env.DDL_DB, claims, deviceId);
     if (!actor) return json({ ok: false, code: "DEVICE_OR_USER_INACTIVE" }, 403);
     if (actor.role !== "TECHNICIAN") return json({ ok: false, code: "ROLE_NOT_ALLOWED" }, 403);
 

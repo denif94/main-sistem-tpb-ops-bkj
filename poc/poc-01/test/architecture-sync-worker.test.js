@@ -2,30 +2,17 @@ import { describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import syncWorker from "../src/architecture-sync-worker.js";
 import { computeCommandHash } from "../src/sync-command-handler.js";
+import {
+  createFirebaseTestToken,
+  firebaseTestProjectId,
+  getFirebaseTestJwks
+} from "./helpers/firebase-token.js";
 
 const db = env.DDL_DB;
-const signingSecret = "local-architecture-sync-secret-2026-pttpb";
-const encoder = new TextEncoder();
+const testJwks = await getFirebaseTestJwks();
 
-function toBase64Url(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-}
-
-async function tokenFor(subject, deviceId) {
-  const header = toBase64Url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
-  const now = Math.floor(Date.now() / 1000);
-  const payload = toBase64Url(encoder.encode(JSON.stringify({
-    iss: "pttpb-auth", aud: "pttpb-api", sub: subject,
-    device_id: deviceId, iat: now, exp: now + 600
-  })));
-  const signingInput = header + "." + payload;
-  const key = await crypto.subtle.importKey(
-    "raw", encoder.encode(signingSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(signingInput));
-  return signingInput + "." + toBase64Url(new Uint8Array(signature));
+async function tokenFor(subject) {
+  return createFirebaseTestToken(subject);
 }
 
 async function seedTicket(ticketId, suffix = ticketId) {
@@ -66,16 +53,22 @@ async function command(ticketId, commandId, reasonCode = "WAITING_PARTS", expect
   return value;
 }
 
-async function send(identity, commands, secret = signingSecret) {
-  const token = await tokenFor(identity.subject, identity.deviceId);
+async function send(identity, commands) {
+  const token = await tokenFor(identity.subject);
   return syncWorker.fetch(new Request("https://local.test/api/v1/sync/commands", {
     method: "POST",
     headers: {
       authorization: "Bearer " + token,
+      "x-pttpb-device-id": identity.deviceId,
       "content-type": "application/json"
     },
     body: JSON.stringify({ commands })
-  }), { DDL_DB: db, AUTH_SESSION_SECRET: secret });
+  }), {
+    DDL_DB: db,
+    ENVIRONMENT: "test",
+    FIREBASE_PROJECT_ID: firebaseTestProjectId,
+    AUTH_TEST_JWKS: JSON.stringify(testJwks)
+  });
 }
 
 
@@ -156,9 +149,18 @@ describe("architecture sync Worker endpoint — local D1-compatible runtime", ()
     const revoked = await send(identity, [cmd]);
     expect(revoked.status).toBe(403);
     const invalid = await syncWorker.fetch(new Request("https://local.test/api/v1/sync/commands", {
-      method: "POST", headers: { authorization: "Bearer invalid", "content-type": "application/json" },
+      method: "POST", headers: {
+        authorization: "Bearer invalid",
+        "x-pttpb-device-id": identity.deviceId,
+        "content-type": "application/json"
+      },
       body: JSON.stringify({ commands: [cmd] })
-    }), { DDL_DB: db, AUTH_SESSION_SECRET: signingSecret });
+    }), {
+      DDL_DB: db,
+      ENVIRONMENT: "test",
+      FIREBASE_PROJECT_ID: firebaseTestProjectId,
+      AUTH_TEST_JWKS: JSON.stringify(testJwks)
+    });
     expect(invalid.status).toBe(401);
   });
 
@@ -173,5 +175,28 @@ describe("architecture sync Worker endpoint — local D1-compatible runtime", ()
     const ticketB = await db.prepare("SELECT status FROM tickets WHERE ticket_id = ?").bind("sync-ticket-batch-b").first();
     expect(ticketA.status).toBe("PENDING");
     expect(ticketB.status).toBe("IN_PROGRESS");
+  });
+});
+
+
+describe("device registration invariant", () => {
+  it("allows only one active device per user and requires explicit revocation before replacement", async () => {
+    const identity = await seedTicket("sync-device-single-active");
+    await expect(db.prepare(
+      "INSERT INTO devices (device_id, user_id, status, registered_at) VALUES (?,?,'ACTIVE',3)"
+    ).bind("second-active-device", identity.userId).run()).rejects.toThrow();
+
+    await db.prepare(
+      "UPDATE devices SET status='REVOKED', revoked_at=4, revoked_by=?, revoke_reason_code='DEVICE_REPLACED' WHERE device_id=?"
+    ).bind(identity.userId, identity.deviceId).run();
+
+    await db.prepare(
+      "INSERT INTO devices (device_id, user_id, status, registered_at) VALUES (?,?,'ACTIVE',5)"
+    ).bind("replacement-active-device", identity.userId).run();
+
+    const active = await db.prepare(
+      "SELECT device_id FROM devices WHERE user_id=? AND status='ACTIVE'"
+    ).bind(identity.userId).all();
+    expect(active.results.map(row => row.device_id)).toEqual(["replacement-active-device"]);
   });
 });

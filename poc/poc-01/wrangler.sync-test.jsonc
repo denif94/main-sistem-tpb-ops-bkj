@@ -3,7 +3,7 @@
   "name": "pttpb-stage1-sync-smoke",
   "main": "src/architecture-sync-worker.js",
   "compatibility_date": "2026-12-22",
-  "vars": {
+  "vars": {\n    "ENVIRONMENT": "test",\n    "AUTH_MODE": "test-hs256",
     "ENABLE_TEST_METRICS": "true",
     "SYNC_API_ENABLED": "true"
   },

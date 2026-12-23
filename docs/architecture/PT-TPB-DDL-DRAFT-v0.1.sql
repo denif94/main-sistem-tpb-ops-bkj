@@ -566,7 +566,7 @@ CREATE INDEX ix_tickets_customer_location_status_created
 CREATE INDEX ix_ticket_claims_assignee_state
   ON ticket_claims(assigned_to, state, created_at);
 
-CREATE INDEX ix_ticket_executions_technician_active
+CREATE UNIQUE INDEX ux_devices_one_active_per_user\n  ON devices(user_id) WHERE status = 'ACTIVE';\n\nCREATE INDEX ix_ticket_executions_technician_active
   ON ticket_executions(technician_id, ended_at, started_at);
 
 CREATE INDEX ix_memberships_batch_active
