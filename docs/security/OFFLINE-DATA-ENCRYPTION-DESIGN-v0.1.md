@@ -74,13 +74,13 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #197 on the architecture branch:
-- 32 POC tests passed.
+GitHub Actions run #206 on the architecture branch:
+- 33 POC tests passed.
 - 34 DDL/command-protocol and local R2 emulator tests passed.
-- 26 offline IndexedDB, encryption, key-vault, and sync-coordinator tests passed.
+- 27 offline IndexedDB, encryption, key-vault, and sync-coordinator tests passed.
 - 10 Chromium browser checks passed, including wrapped-key unlock after reload, encrypted conflict/acknowledgement responses, quota-fault rollback, and interrupted-transaction recovery.
-- Total: 92 automated tests and 10 browser checks passed (102 checks combined).
-- Run: https://github.com/denif94/app-development-roadmap/actions/runs/51226153664
+- Total: 94 automated tests and 10 browser checks passed (104 checks combined).
+- Run: https://github.com/denif94/app-development-roadmap/actions/runs/51226708756
 
 The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict, terminal rejection, and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key. The local sync coordinator test covers per-Ticket ACCEPTED/CONFLICT/REJECTED outcomes, bounded pages, lost-ack replay with one simulated server-side effect, and response-ID validation; its transport is a mock adapter, not a production Worker. Quota and interrupted-write fault-injection tests verify stable error mapping, atomic rollback, and database reopen without partial records. They do not reproduce actual OS/browser process termination or physical storage exhaustion.
 
