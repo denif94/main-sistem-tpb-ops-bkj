@@ -1,3 +1,5 @@
+> **SUPERSEDED — HISTORICAL ARCHITECTURE.** This document describes the older Ticket Group / Group Claim / Processor Lock design. Do not implement those concepts. The current authority is [PT TPB Consolidated Engineering Baseline v1.0](PT-TPB-CONSOLIDATED-BASELINE-v1.0.md), which defines independent Tickets and physical-trip Mobilization Batches.
+
 # Architecture Specification — PT TPB Operational Management System
 
 | Metadata | Value |
