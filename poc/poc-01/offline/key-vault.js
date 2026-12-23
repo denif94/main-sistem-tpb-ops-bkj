@@ -111,8 +111,15 @@ export async function createAndStoreOfflineKey(db, keyId, passphrase, context) {
   validateIdentity(keyId, context);
   const secret = validatePassphrase(passphrase);
   const rawKey = cryptoApi().getRandomValues(new Uint8Array(KEY_LENGTH_BYTES));
-  const envelope = await wrapRawKey(rawKey, secret, keyId, context, 1);
-  const key = await importDataKey(rawKey);
+  let envelope;
+  let key;
+  try {
+    envelope = await wrapRawKey(rawKey, secret, keyId, context, 1);
+    key = await importDataKey(rawKey);
+  } catch (error) {
+    rawKey.fill(0);
+    throw error;
+  }
   const entry = {
     keyId,
     userId: context.userId,
@@ -163,10 +170,14 @@ export async function rotateOfflineKeyPassphrase(db, keyId, oldPassphrase, newPa
     entry.envelope, oldPassphrase, keyId, context, entry.keyVersion
   );
   const nextVersion = entry.keyVersion + 1;
-  const envelope = await wrapRawKey(
-    rawKey, newPassphrase, keyId, context, nextVersion
-  );
-  rawKey.fill(0);
+  let envelope;
+  try {
+    envelope = await wrapRawKey(
+      rawKey, newPassphrase, keyId, context, nextVersion
+    );
+  } finally {
+    rawKey.fill(0);
+  }
   const tx = db.transaction("keyVault", "readwrite");
   tx.objectStore("keyVault").put({ ...entry, keyVersion: nextVersion, envelope, rotatedAt: Date.now() });
   await new Promise((resolve, reject) => {
