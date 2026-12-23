@@ -291,7 +291,8 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
       rowsRead: total.rowsRead + Number(result.meta?.rows_read ?? result.meta?.rowsRead ?? 0),
       rowsWritten: total.rowsWritten + Number(result.meta?.rows_written ?? result.meta?.rowsWritten ?? 0)
     }), { rowsRead: 0, rowsWritten: 0 });
-  } catch {
+  } catch (error) {
+    if (includeTestMetrics) console.error("SYNC_TEST_BATCH_ERROR", String(error?.message || error));
     const racedReceipt = await readReceipt(db, actor.user_id, deviceId, command.commandId);
     if (racedReceipt) {
       if (racedReceipt.command_type !== command.commandType || racedReceipt.payload_sha256 !== payloadHash) {
@@ -399,7 +400,8 @@ export default {
           env.DDL_DB, actor, claims.device_id, command, actualHash,
           Math.floor(Date.now() / 1000), env.ENABLE_TEST_METRICS === "true"
         ));
-      } catch {
+      } catch (error) {
+        if (env.ENVIRONMENT === "test") console.error("SYNC_TEST_COMMAND_ERROR", String(error?.message || error));
         results.push({
           ok: false, commandId: command.commandId, ticketId: command.ticketId,
           outcome: "REJECTED", code: "COMMAND_PROCESSING_FAILED", retryable: true
