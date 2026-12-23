@@ -6,7 +6,6 @@ on:
       - architecture/pttpb-redesign-stage-1
     paths:
       - "poc/poc-01/hosted-smoke/trigger.txt"
-      - ".github/workflows/pttpb-architecture-hosted-smoke.yml"
 
 permissions:
   contents: read
