@@ -6,6 +6,7 @@
 **Structural audit:** [PT-TPB-DDL-STRUCTURAL-AUDIT.md](./PT-TPB-DDL-STRUCTURAL-AUDIT.md)  
 **Query budget/simulation plan:** [PT-TPB-D1-QUERY-BUDGET-SIMULATION-PLAN-v0.1.md](./PT-TPB-D1-QUERY-BUDGET-SIMULATION-PLAN-v0.1.md)  
 **Competency benchmark:** [PT-TPB-COMPETENCY-CLAIM-GATE-INDEX-BENCHMARK.md](../technical/PT-TPB-COMPETENCY-CLAIM-GATE-INDEX-BENCHMARK.md)  
+**R2 attachment protocol:** [PT-TPB-R2-ATTACHMENT-PROTOCOL-v0.1.md](./PT-TPB-R2-ATTACHMENT-PROTOCOL-v0.1.md)  
 **Local D1 test:** [ddl-draft.test.js](../../poc/poc-01/test/ddl-draft.test.js) · [Vitest config](../../poc/poc-01/vitest.ddl.config.js)
 
 ## 1. Scope
