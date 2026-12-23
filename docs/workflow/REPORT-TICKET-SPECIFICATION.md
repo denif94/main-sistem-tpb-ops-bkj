@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | PTTPB-REPORT-001 |
 | Version | 1.0 |
-| Status | Discovery baseline — owner accepted recommendations, subject to later clarification |
+| Status | Reconciled discovery draft — not yet approved for implementation |
 | Timezone | Asia/Makassar (WITA) |
 | Cost constraint | Rp0 mandatory recurring service cost |
 
@@ -20,9 +20,7 @@ The MVP manages the request, assignment, work documentation, delivery evidence, 
 
 Ticket Types: Installation, Maintenance, Dismantle, Feature Addition, Report.
 
-Use the existing Ticket and Ticket Group entities and numbering mechanism. Do not create a separate Report Group entity or reference sequence.
-
-Ticket Group is a generic grouping container, not necessarily a Customer request. Customer and Location are optional at Group and Ticket level. A Report Ticket may exist without Customer, Location, Vehicle, or Device. A Group contains one primary workflow type only in MVP; mixed work-type Groups are rejected. Report Tickets may be created singly or in a Report-only Batch.
+Report is a Ticket Type in the common Ticket entity. There is no Ticket Group entity, Report Group, Group Claim, or Group lifecycle in the target architecture. A Report Ticket may exist without Customer, Work Location, Vehicle, Device, or Mobilization Batch. A Mobilization Batch represents a physical trip only and must not be used to group Report Tickets. Report Tickets are created independently through the common Ticket creation command.
 
 ## 3. Report Ticket fields
 
@@ -41,10 +39,10 @@ Ticket Group is a generic grouping container, not necessarily a Customer request
 | Request Date | Server-created timestamp |
 | Target Completion Date | Optional |
 | Creator | Authenticated user snapshot/reference |
-| PIC | Required at Ticket Group level through the common main PIC; inherited by Ticket; effective substitute follows common delegation rules |
+| Verifier | Must be an authorized internal user under the common Ticket verification permission model. Assignment timing and substitute rules remain unresolved; see POL-08 in the Open Policy Decision Register. |
 | Processor | Assigned through common Ticket ownership/claim mechanism |
 
-Requestor is an external request contact, not automatically an application user. PIC is the internal verifier and is not automatically the Requestor. The common Ticket Group main PIC is mandatory and inherited by its Tickets; do not create a second independent PIC field for Report details. Creator may be Technician, Supervisor, Manager, or Superuser.
+Requestor is an external request contact, not automatically an application user. PIC is the internal verifier and is not automatically the Requestor. Do not inherit a verifier from a Ticket Group; no such entity exists. Creator may be Technician, Supervisor, Manager, or Superuser. The Requestor remains an external contact snapshot and is not the verifier.
 
 ## 4. Reporting period rules
 
@@ -57,7 +55,7 @@ Requestor is an external request contact, not automatically an application user.
 
 ## 5. Workflow and output
 
-Report Ticket uses the common Ticket Status lifecycle: Queued, In Progress, Pending, Revision, Awaiting Verification, Closed, Cancelled. It uses exactly three Report work-progress stages:
+Report Ticket uses the common Ticket Status lifecycle: QUEUED, IN_PROGRESS, PENDING, REVISION, AWAITING_VERIFICATION, CLOSED, CANCELLED. It uses exactly three Report work-progress stages:
 
 1. **Start Work** — Processor starts the task under existing claim and lock rules.
 2. **Documentation** — record analysis notes, intermediate work, source references, and supporting files.
@@ -65,20 +63,20 @@ Report Ticket uses the common Ticket Status lifecycle: Queued, In Progress, Pend
 
 Report work stages do not replace or create Ticket Status values. Completion validation requires at least one final output file or external link. Supported output types: XLSX, PDF, DOCX, CSV, image, or link. File uploads use the application's private evidence/storage rules. An external link is only a reference: the application validates its syntax but does not host, secure, or guarantee continued access to the remote resource.
 
-After Complete Work, automatic validation runs before Awaiting Verification. Only an internal PIC or effective substitute verifier with permission may accept and close, or return the Ticket to Revision with reason and rejected item(s). Revision returns work to the Processor flow; Closed remains immutable in normal workflow.
+After Complete Work, automatic validation runs before AWAITING_VERIFICATION. Only an internal user authorized by the common Ticket verification permission model may accept and close, or return the Ticket to REVISION with reason and rejected item(s). The identity and assignment timing of that verifier remain an explicit owner decision (POL-08); do not assume a Group PIC or automatically grant verification to the creator. Revision returns work to the normal claim/execution flow; CLOSED remains immutable in normal workflow.
 
 ## 6. Permissions and scope
 
 - All four active system roles may create a Report Ticket: Technician, Supervisor, Manager, Superuser.
 - Any user with Processor capability and required data/location scope may process a Report Ticket, including Technician.
-- PIC verification is a separate function. PIC must be an internal active user with verify permission. Technician may verify only if the existing permission configuration explicitly grants the PIC/verify function; creation permission alone never grants verification.
+- Verification is a separate permission from creation and processing. Only an internal active user with explicit verify permission may verify. Creation permission alone never grants verification. Whether verifier must differ from executor remains subject to the common separation-of-duty policy.
 - Superuser manages schedules and may cancel a Report Ticket with mandatory reason.
 - Report visibility follows authorized data scope. Location-linked reports follow Location scope. Internal/cross-location reports require explicit scope. Superuser has global scope.
 - Standard report export permission is separate from Report Ticket create/process permission. Technician remains denied standard data exports unless separately authorized by a future owner decision.
 
 ## 7. Manual creation and Batch
 
-A Report Ticket may be created individually or in a Batch. A Batch uses the existing Ticket Group mechanism and contains only Report Tickets. Each Ticket has its own reporting period, requestor snapshot, Processor ownership, documentation, output, and verification. A warning is shown for a matching Report Type and Reporting Period, but a duplicate is not blocked automatically because legitimate duplicate requests may exist.
+A Report Ticket is created independently and is not attached to a Mobilization Batch merely to group reports. Each Ticket has its own reporting period, requestor snapshot, Processor ownership, documentation, output, and verification. A warning is shown for a matching Report Type and Reporting Period, but a duplicate is not blocked automatically because legitimate duplicate requests may exist.
 
 ## 8. Automatic recurring Ticket schedules
 
@@ -101,7 +99,7 @@ In-app notifications are MVP. Notify PIC and Superuser when a scheduled Ticket i
 ## 9. Data and integrity rules
 
 - Requestor fields are immutable snapshots for the issued Ticket; later schedule edits do not change them.
-- PIC changes use the common controlled PIC change mechanism and audit.
+- Verifier changes, if supported, must use a common authorized assignment/change command with reason and audit; exact assignment policy remains open (POL-08).
 - Report Ticket cancellation is Superuser-only with mandatory reason.
 - Ticket, Group, and schedule references are stable and globally unique under common reference rules.
 - Report Ticket status, ownership, verification, and audit changes use common atomic transaction/idempotency requirements.
@@ -111,7 +109,7 @@ In-app notifications are MVP. Notify PIC and Superuser when a scheduled Ticket i
 
 ## 10. MVP scope
 
-**Included:** manual Report Ticket, Batch creation, four report categories, three Report progress stages, documentation, final output file/link, PIC verification, daily/weekly/monthly recurring schedules, weekday selection for Daily, schedule version history, catch-up/retry/idempotency, audit, and in-app notifications.
+**Included in the reconciled discovery scope:** independent manual Report Ticket, four report categories, three Report progress stages, documentation, final output file/link, authorized Ticket verification, daily/weekly/monthly recurring schedules, weekday selection for Daily, schedule version history, catch-up/retry/idempotency, audit, and in-app notifications. No Report-only Mobilization Batch.
 
 **Excluded:** automatic report authoring/analytics, WhatsApp/email delivery automation, Customer PIC Master Data integration for Requestor, Custom recurring schedules, AI report writing, and a dedicated Report analytics dashboard.
 
@@ -119,13 +117,13 @@ In-app notifications are MVP. Notify PIC and Superuser when a scheduled Ticket i
 
 1. Each of the four roles can create a Report Ticket online; API authorization matches UI.
 2. A Report Ticket can exist without Customer, Location, Vehicle, or Device.
-3. Report Group cannot contain non-Report Tickets; mixed primary workflow type is rejected.
+3. Report Tickets are independent Ticket records and are never grouped through a Ticket Group or a Report-only Mobilization Batch.
 4. Request Source and Report Type accept only enumerated values.
 5. Daily, Weekly, Monthly, and Custom period validation follows Section 4.
 6. Only Start Work, Documentation, Complete Work are available as Report progress stages.
 7. Completion without at least one final file or link is rejected.
 8. Invalid external link format is rejected; valid link is stored as a reference only.
-9. Automatic validation precedes Awaiting Verification; PIC accept closes and PIC return creates Revision with reason.
+9. Automatic validation precedes AWAITING_VERIFICATION; an authorized verifier approval closes and rejection creates REVISION with reason. Verifier assignment must follow POL-08.
 10. Daily schedules generate only on selected weekdays, including arbitrary subsets and all seven days.
 11. Weekly and Monthly schedules create exactly one Ticket per calendar reporting period.
 12. Repeated scheduler execution, retry, and catch-up never create duplicate schedule-period Tickets.
