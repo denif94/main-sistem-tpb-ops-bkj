@@ -1,3 +1,5 @@
+> **HISTORICAL DISCOVERY DOCUMENT — NOT THE CURRENT ARCHITECTURE OR IMPLEMENTATION AUTHORITY.** This PRD v1.1 predates the Ticket-centric redesign and still contains Ticket Group, Group Claim, and Processor Lock requirements. Those requirements are superseded. Use [the Consolidated Engineering Baseline v1.0](docs/architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md) as the current architecture authority. Reconcile product details against the baseline before implementation.
+
 # Product Requirements Document (PRD)
 # PT TPB Operational Management System
 
