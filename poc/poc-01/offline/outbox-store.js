@@ -6,11 +6,22 @@ function requestResult(request) {
   });
 }
 
+function normalizeOfflineStorageError(error) {
+  const candidate = error?.target?.error || error?.error || error;
+  if (candidate?.name === "QuotaExceededError") {
+    return new Error("OFFLINE_STORAGE_QUOTA_EXCEEDED");
+  }
+  if (candidate?.name === "AbortError") {
+    return new Error("OFFLINE_STORAGE_TRANSACTION_ABORTED");
+  }
+  return candidate instanceof Error ? candidate : new Error("OFFLINE_STORAGE_FAILED");
+}
+
 function transactionDone(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error || new Error("IndexedDB transaction aborted"));
-    transaction.onerror = () => reject(transaction.error || new Error("IndexedDB transaction failed"));
+    transaction.onabort = () => reject(normalizeOfflineStorageError(transaction.error || new Error("IndexedDB transaction aborted")));
+    transaction.onerror = () => reject(normalizeOfflineStorageError(transaction.error || new Error("IndexedDB transaction failed")));
   });
 }
 
@@ -64,37 +75,43 @@ export async function enqueueCommand(db, packet) {
     throw new Error("createdAt must be a non-negative safe integer");
   }
   const evidence = packet.evidence || [];
+  if (!Array.isArray(evidence) || evidence.some(item => !item?.localId || !item.blob || !item.sha256)) {
+    throw new Error("Each evidence item requires localId, blob, and sha256");
+  }
   const tx = db.transaction(["commands", "evidence"], "readwrite");
+  const completion = transactionDone(tx);
   const commands = tx.objectStore("commands");
   const evidenceStore = tx.objectStore("evidence");
-  commands.add({
-    commandId: packet.commandId,
-    ticketId: packet.ticketId,
-    commandType: packet.commandType,
-    expectedVersion: packet.expectedVersion,
-    payloadSha256: packet.payloadSha256,
-    payload: packet.payload,
-    evidenceIds: evidence.map(item => item.localId),
-    createdAt: packet.createdAt,
-    syncState: "READY",
-    conflictResponse: null
-  });
-  for (const item of evidence) {
-    if (!item.localId || !item.blob || !item.sha256) {
-      tx.abort();
-      throw new Error("Each evidence item requires localId, blob, and sha256");
-    }
-    evidenceStore.add({
-      ...item,
-      ticketId: packet.ticketId,
+  try {
+    commands.add({
       commandId: packet.commandId,
-      uploadState: "LOCAL_ONLY",
-      commandAcked: false,
-      objectKey: null,
-      serverSha256: null
+      ticketId: packet.ticketId,
+      commandType: packet.commandType,
+      expectedVersion: packet.expectedVersion,
+      payloadSha256: packet.payloadSha256,
+      payload: packet.payload,
+      evidenceIds: evidence.map(item => item.localId),
+      createdAt: packet.createdAt,
+      syncState: "READY",
+      conflictResponse: null
     });
+    for (const item of evidence) {
+      evidenceStore.add({
+        ...item,
+        ticketId: packet.ticketId,
+        commandId: packet.commandId,
+        uploadState: "LOCAL_ONLY",
+        commandAcked: false,
+        objectKey: null,
+        serverSha256: null
+      });
+    }
+    await completion;
+  } catch (error) {
+    try { tx.abort(); } catch {}
+    await completion.catch(() => {});
+    throw normalizeOfflineStorageError(error);
   }
-  await transactionDone(tx);
 }
 
 export async function getCommand(db, commandId) {
