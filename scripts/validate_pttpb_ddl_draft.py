@@ -54,12 +54,25 @@ def main():
         ("claim2", "t1", "SELF_CLAIM", "u1", "u1", None,
          "ACTIVE", 2, None, None, 1)))
 
-    # Exactly one active execution per Ticket.
-    db.execute("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?)",
-               ("exec1", "t1", "u1", "u1", 1, None, None, 1))
+    # Execution identity must match the exact active Claim and assignee.
+    db.execute("INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+               ("u2", "auth-u2", "EMP-002", "Technician Two", "TECHNICIAN",
+                "ACTIVE", 1, 1))
+    must_fail("execution cannot use another Claim assignee", lambda: db.execute(
+        "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("exec-wrong", "claim1", "t1", "u2", "u2", 1, None, None, 1)))
+    db.execute("INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+               ("exec1", "claim1", "t1", "u1", "u1", 1, None, None, 1))
     must_fail("duplicate active execution", lambda: db.execute(
-        "INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?)",
-        ("exec2", "t1", "u1", "u1", 2, None, None, 1)))
+        "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("exec2", "claim1", "t1", "u1", "u1", 2, None, None, 1)))
+    must_fail("cannot release Claim with active Execution", lambda: db.execute(
+        "UPDATE ticket_claims SET state='RELEASED', ended_at=?, end_reason_code=? WHERE claim_id=?",
+        (2, "TEST_RELEASE", "claim1")))
+    db.execute("UPDATE ticket_executions SET ended_at=?, end_reason_code=? WHERE execution_id=?",
+               (3, "TEST_END", "exec1"))
+    db.execute("UPDATE ticket_claims SET state='RELEASED', ended_at=?, end_reason_code=? WHERE claim_id=?",
+               (4, "TEST_RELEASE", "claim1"))
 
     # One active Batch membership per Ticket.
     db.execute("INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
