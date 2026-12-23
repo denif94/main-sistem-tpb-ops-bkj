@@ -54,6 +54,10 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
       ["wp-u1", "wp-auth-u1", "WP-EMP-1", "Work Packet Tester", "TECHNICIAN", "ACTIVE", 1, 1]
     );
     await run(
+      "INSERT INTO users (user_id,auth_subject,employee_number,display_name,role,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["wp-u2", "wp-auth-u2", "WP-EMP-2", "Other Technician", "TECHNICIAN", "ACTIVE", 1, 1]
+    );
+    await run(
       "INSERT INTO work_locations (work_location_id,customer_id,location_code,location_name,site_name,area_name,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
       ["wp-l1", "wp-c1", "WP-L1", "WP Location 1", "WP Site", "WP Area", "ACTIVE", 1, 1]
     );
@@ -128,6 +132,7 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
   });
 
   it("keeps activated template schemas immutable and prevents deleting activated versions", async () => {
+    await insertTemplate("wp-template-archive", "wp-type2", 2, "ACTIVE", "CCTV-ARCHIVE");
     await expect(run(
       "UPDATE ticket_work_packet_templates SET schema_json=? WHERE template_id=?",
       [JSON.stringify({ changed: true }), "wp-template-1"]
@@ -138,11 +143,11 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
     )).rejects.toThrow(/ACTIVATED_WORK_PACKET_TEMPLATE_CANNOT_BE_DELETED/);
     await run(
       "UPDATE ticket_work_packet_templates SET status='RETIRED',retired_at=200 WHERE template_id=?",
-      ["wp-template-1"]
+      ["wp-template-archive"]
     );
     await expect(run(
       "UPDATE ticket_work_packet_templates SET status='ACTIVE',retired_at=NULL WHERE template_id=?",
-      ["wp-template-1"]
+      ["wp-template-archive"]
     )).rejects.toThrow(/RETIRED_WORK_PACKET_TEMPLATE_IMMUTABLE/);
   });
 
