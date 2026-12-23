@@ -282,4 +282,40 @@ describe("test-only diagnostic route exposure", () => {
     );
     expect(response.status).toBe(404);
   });
+
+  it("exposes only minimal canonical Ticket state through authenticated test-only inspection", async () => {
+    const identity = await seedTicket("sync-ticket-test-inspect");
+    const token = await tokenFor(identity.subject);
+    const response = await syncWorker.fetch(new Request(
+      "https://local.test/api/v1/test/inspect?ticketId=sync-ticket-test-inspect",
+      { headers: { authorization: "Bearer " + token, "x-device-id": identity.deviceId } }
+    ), {
+      DDL_DB: db,
+      ENVIRONMENT: "test",
+      ENABLE_TEST_METRICS: "true",
+      FIREBASE_PROJECT_ID: firebaseTestProjectId,
+      AUTH_TEST_JWKS: JSON.stringify(testJwks)
+    });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.ticket).toEqual({
+      ticket_id: "sync-ticket-test-inspect",
+      status: "IN_PROGRESS",
+      version: 1,
+      active_claims: 1,
+      active_executions: 1,
+      event_count: 0
+    });
+    expect(Object.keys(body.ticket).sort()).toEqual([
+      "active_claims", "active_executions", "event_count", "status", "ticket_id", "version"
+    ]);
+  });
+
+  it("keeps test-only Ticket inspection disabled outside test environment", async () => {
+    const response = await syncWorker.fetch(
+      new Request("https://local.test/api/v1/test/inspect?ticketId=any"),
+      { ENVIRONMENT: "production", ENABLE_TEST_METRICS: "true" }
+    );
+    expect(response.status).toBe(404);
+  });
 });
