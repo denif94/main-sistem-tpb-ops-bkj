@@ -273,6 +273,71 @@ export async function acknowledgeAcceptedCommand(db, commandId, serverResponse) 
   await transactionDone(tx);
 }
 
+
+function validEncryptedResponse(envelope) {
+  if (envelope?.algorithm !== "AES-GCM" || envelope?.version !== 1 ||
+      !(envelope.iv instanceof Uint8Array) || envelope.iv.length !== 12 ||
+      !(envelope.ciphertext instanceof Uint8Array) || envelope.ciphertext.length < 16) {
+    throw new Error("INVALID_ENCRYPTED_RESPONSE_ENVELOPE");
+  }
+}
+
+export async function markCommandConflictEnvelope(db, commandId, envelope) {
+  validEncryptedResponse(envelope);
+  const stored = { encrypted: true, envelope };
+  const tx = db.transaction("commands", "readwrite");
+  const store = tx.objectStore("commands");
+  const current = await requestResult(store.get(commandId));
+  if (!current) {
+    tx.abort();
+    throw new Error("COMMAND_NOT_FOUND");
+  }
+  if (current.syncState === "CONFLICT") {
+    if (JSON.stringify(current.conflictResponse) !== JSON.stringify(stored)) {
+      tx.abort();
+      throw new Error("CONFLICT_ALREADY_FINAL");
+    }
+    await transactionDone(tx);
+    return;
+  }
+  if (current.syncState !== "READY") {
+    tx.abort();
+    throw new Error("COMMAND_NOT_READY");
+  }
+  store.put({ ...current, syncState: "CONFLICT", conflictResponse: stored });
+  await transactionDone(tx);
+}
+
+export async function acknowledgeAcceptedCommandEnvelope(db, commandId, envelope) {
+  validEncryptedResponse(envelope);
+  const tx = db.transaction(["commands", "evidence"], "readwrite");
+  const commands = tx.objectStore("commands");
+  const evidenceStore = tx.objectStore("evidence");
+  const current = await requestResult(commands.get(commandId));
+  if (!current) {
+    tx.abort();
+    throw new Error("COMMAND_NOT_FOUND");
+  }
+  if (current.syncState !== "READY") {
+    tx.abort();
+    throw new Error("COMMAND_NOT_READY");
+  }
+  commands.delete(commandId);
+  for (const evidenceId of current.evidenceIds) {
+    const item = await requestResult(evidenceStore.get(evidenceId));
+    if (!item) {
+      tx.abort();
+      throw new Error("COMMAND_EVIDENCE_MISSING");
+    }
+    evidenceStore.put({
+      ...item,
+      commandAcked: true,
+      commandResponse: { encrypted: true, envelope }
+    });
+  }
+  await transactionDone(tx);
+}
+
 export async function markEvidenceVerified(db, localId, { objectKey, serverSha256 }) {
   const tx = db.transaction("evidence", "readwrite");
   const store = tx.objectStore("evidence");
