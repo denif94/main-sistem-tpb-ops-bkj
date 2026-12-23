@@ -126,7 +126,7 @@ Enforce append-only behavior with UPDATE and DELETE rejection triggers. Do not s
 
 ## 8. Implementation status
 
-<badge>Local prototype PASS</badge>
+**Local prototype: PASS**
 
 - [x] `device_events` table and append-only triggers added to the DDL draft.
 - [x] One ACTIVE device per user enforced by a partial unique index.
