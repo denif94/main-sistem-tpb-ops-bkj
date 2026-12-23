@@ -20,7 +20,7 @@ CREATE TABLE ticket_work_packet_templates (
   template_version  INTEGER NOT NULL CHECK (template_version >= 1),
   status            TEXT NOT NULL CHECK (status IN ('DRAFT', 'ACTIVE', 'RETIRED')),
   schema_json       TEXT NOT NULL CHECK (json_valid(schema_json)),
-  schema_sha256     TEXT NOT NULL CHECK (length(schema_sha256) = 64),
+  schema_sha256     TEXT NOT NULL CHECK (length(schema_sha256) = 64 AND schema_sha256 NOT GLOB '*[^0-9a-f]*'),
   created_by        TEXT NOT NULL,
   created_at        INTEGER NOT NULL,
   activated_at      INTEGER,
@@ -56,7 +56,7 @@ CREATE TABLE ticket_work_packets (
   payload_json      TEXT NOT NULL
                     CHECK (json_valid(payload_json))
                     CHECK (length(CAST(payload_json AS BLOB)) <= 262144),
-  payload_sha256    TEXT NOT NULL CHECK (length(payload_sha256) = 64),
+  payload_sha256    TEXT NOT NULL CHECK (length(payload_sha256) = 64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*'),
   status            TEXT NOT NULL CHECK (status IN ('DRAFT', 'SUBMITTED')),
   created_by        TEXT NOT NULL,
   created_at        INTEGER NOT NULL,
@@ -86,6 +86,69 @@ CREATE TABLE ticket_work_packets (
 
 CREATE INDEX ix_work_packets_ticket_created
   ON ticket_work_packets(ticket_id, created_at DESC, work_packet_id);
+
+-- Activated template versions are immutable; retirement preserves their schema history.
+CREATE TRIGGER trg_work_packet_template_identity_immutable
+BEFORE UPDATE ON ticket_work_packet_templates
+WHEN NEW.template_id IS NOT OLD.template_id
+  OR NEW.ticket_type_id IS NOT OLD.ticket_type_id
+  OR NEW.template_code IS NOT OLD.template_code
+  OR NEW.template_version IS NOT OLD.template_version
+  OR NEW.created_by IS NOT OLD.created_by
+  OR NEW.created_at IS NOT OLD.created_at
+BEGIN
+  SELECT RAISE(ABORT, 'WORK_PACKET_TEMPLATE_IDENTITY_IMMUTABLE');
+END;
+
+CREATE TRIGGER trg_work_packet_active_template_schema_immutable
+BEFORE UPDATE ON ticket_work_packet_templates
+WHEN OLD.status IN ('ACTIVE', 'RETIRED')
+  AND (NEW.schema_json IS NOT OLD.schema_json
+    OR NEW.schema_sha256 IS NOT OLD.schema_sha256
+    OR NEW.activated_at IS NOT OLD.activated_at)
+BEGIN
+  SELECT RAISE(ABORT, 'ACTIVE_WORK_PACKET_TEMPLATE_IMMUTABLE');
+END;
+
+CREATE TRIGGER trg_work_packet_retired_template_immutable
+BEFORE UPDATE ON ticket_work_packet_templates
+WHEN OLD.status = 'RETIRED'
+BEGIN
+  SELECT RAISE(ABORT, 'RETIRED_WORK_PACKET_TEMPLATE_IMMUTABLE');
+END;
+
+CREATE TRIGGER trg_work_packet_activated_template_no_delete
+BEFORE DELETE ON ticket_work_packet_templates
+WHEN OLD.status IN ('ACTIVE', 'RETIRED')
+BEGIN
+  SELECT RAISE(ABORT, 'ACTIVATED_WORK_PACKET_TEMPLATE_CANNOT_BE_DELETED');
+END;
+
+-- Packet creation is permitted only for the active execution owner and active template.
+CREATE TRIGGER trg_work_packet_insert_authorized
+BEFORE INSERT ON ticket_work_packets
+WHEN NEW.status <> 'DRAFT'
+  OR NOT EXISTS (
+    SELECT 1
+    FROM ticket_work_packet_templates tpl
+    WHERE tpl.template_id = NEW.template_id
+      AND tpl.template_version = NEW.template_version
+      AND tpl.ticket_type_id = NEW.ticket_type_id
+      AND tpl.status = 'ACTIVE'
+  )
+  OR NOT EXISTS (
+    SELECT 1
+    FROM ticket_executions ex
+    JOIN tickets t ON t.ticket_id = ex.ticket_id
+    WHERE ex.execution_id = NEW.execution_id
+      AND ex.ticket_id = NEW.ticket_id
+      AND ex.technician_id = NEW.created_by
+      AND ex.ended_at IS NULL
+      AND t.status = 'IN_PROGRESS'
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'WORK_PACKET_EXECUTION_OR_TEMPLATE_NOT_ACTIVE');
+END;
 
 CREATE TABLE ticket_work_packet_attachments (
   work_packet_attachment_id TEXT PRIMARY KEY,
@@ -141,8 +204,14 @@ WHEN EXISTS (
   WHERE work_packet_id = OLD.work_packet_id
     AND status = 'SUBMITTED'
 )
+OR NOT EXISTS (
+  SELECT 1 FROM ticket_work_packets
+  WHERE work_packet_id = NEW.work_packet_id
+    AND ticket_id = NEW.ticket_id
+    AND status = 'DRAFT'
+)
 BEGIN
-  SELECT RAISE(ABORT, 'SUBMITTED_WORK_PACKET_ATTACHMENTS_IMMUTABLE');
+  SELECT RAISE(ABORT, 'WORK_PACKET_ATTACHMENT_UPDATE_REQUIRES_DRAFT_TARGET');
 END;
 
 CREATE TRIGGER trg_work_packet_attachment_delete_draft
