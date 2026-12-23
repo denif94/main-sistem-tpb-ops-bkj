@@ -150,7 +150,37 @@ export async function listReadyCommands(db, { limit = 20, after = null } = {}) {
   };
 }
 
+function minimalConflictResponse(response) {
+  if (!response || response.ok !== false ||
+      typeof response.code !== "string" || !response.code.trim()) {
+    throw new Error("INVALID_CONFLICT_RESPONSE");
+  }
+  const safe = { ok: false, code: response.code.slice(0, 64) };
+  if (Number.isSafeInteger(response.currentVersion) && response.currentVersion >= 0) {
+    safe.currentVersion = response.currentVersion;
+  }
+  if (typeof response.currentStatus === "string") {
+    safe.currentStatus = response.currentStatus.slice(0, 40);
+  }
+  if (typeof response.reasonCode === "string") {
+    safe.reasonCode = response.reasonCode.slice(0, 64);
+  }
+  return safe;
+}
+
+function minimalAcceptedResponse(response) {
+  if (!response || response.ok !== true ||
+      typeof response.ticketId !== "string" || !response.ticketId ||
+      !Number.isSafeInteger(response.version) || response.version < 0) {
+    throw new Error("INVALID_ACCEPTED_RESPONSE");
+  }
+  const safe = { ok: true, ticketId: response.ticketId, version: response.version };
+  if (typeof response.status === "string") safe.status = response.status.slice(0, 40);
+  return safe;
+}
+
 export async function markCommandConflict(db, commandId, conflictResponse) {
+  const safeConflict = minimalConflictResponse(conflictResponse);
   const tx = db.transaction("commands", "readwrite");
   const store = tx.objectStore("commands");
   const current = await requestResult(store.get(commandId));
@@ -159,7 +189,7 @@ export async function markCommandConflict(db, commandId, conflictResponse) {
     throw new Error("COMMAND_NOT_FOUND");
   }
   if (current.syncState === "CONFLICT") {
-    if (JSON.stringify(current.conflictResponse) !== JSON.stringify(conflictResponse)) {
+    if (JSON.stringify(current.conflictResponse) !== JSON.stringify(safeConflict)) {
       tx.abort();
       throw new Error("CONFLICT_ALREADY_FINAL");
     }
@@ -170,7 +200,7 @@ export async function markCommandConflict(db, commandId, conflictResponse) {
     tx.abort();
     throw new Error("COMMAND_NOT_READY");
   }
-  store.put({ ...current, syncState: "CONFLICT", conflictResponse });
+  store.put({ ...current, syncState: "CONFLICT", conflictResponse: safeConflict });
   await transactionDone(tx);
 }
 
@@ -215,6 +245,7 @@ export async function reconcileConflict(db, oldCommandId, packet) {
 }
 
 export async function acknowledgeAcceptedCommand(db, commandId, serverResponse) {
+  const safeResponse = minimalAcceptedResponse(serverResponse);
   const tx = db.transaction(["commands", "evidence"], "readwrite");
   const commands = tx.objectStore("commands");
   const evidenceStore = tx.objectStore("evidence");
@@ -234,7 +265,7 @@ export async function acknowledgeAcceptedCommand(db, commandId, serverResponse) 
       tx.abort();
       throw new Error("COMMAND_EVIDENCE_MISSING");
     }
-    evidenceStore.put({ ...item, commandAcked: true, commandResponse: serverResponse });
+    evidenceStore.put({ ...item, commandAcked: true, commandResponse: safeResponse });
   }
   await transactionDone(tx);
 }
