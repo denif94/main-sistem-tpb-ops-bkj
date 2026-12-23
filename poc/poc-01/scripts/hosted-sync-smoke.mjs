@@ -99,10 +99,12 @@ try {
   summary.checks.independentTicketOutcomes = "PASS";
 
   const acceptedState = await request("/api/v1/test/inspect?ticketId=smoke-ticket-accepted");
-  assert(acceptedState.status === 200 && acceptedState.data.ticket.status === "PENDING" &&
+  const acceptedCanonicalStateIsValid = acceptedState.status === 200 &&
+    acceptedState.data.ticket.status === "PENDING" &&
     acceptedState.data.ticket.version === 2 && acceptedState.data.ticket.active_claims === 0 &&
-    acceptedState.data.ticket.active_executions === 0 && acceptedState.data.ticket.event_count === 1,
-    "Accepted Ticket did not atomically release claim/execution and record one event");
+    acceptedState.data.ticket.active_executions === 0 && acceptedState.data.ticket.event_count === 1;
+  assert(acceptedCanonicalStateIsValid,
+    "Accepted Ticket canonical state mismatch: " + JSON.stringify(acceptedState));
   const conflictState = await request("/api/v1/test/inspect?ticketId=smoke-ticket-conflict");
   assert(conflictState.status === 200 && conflictState.data.ticket.status === "IN_PROGRESS" &&
     conflictState.data.ticket.version === 1 && conflictState.data.ticket.active_claims === 1 &&
