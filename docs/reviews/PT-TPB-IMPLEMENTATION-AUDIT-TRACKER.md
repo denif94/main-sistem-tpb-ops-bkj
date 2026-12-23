@@ -148,3 +148,88 @@ The discovery specification has been revised to remove operative Ticket Group, G
 **Not yet implementation-ready:** the current ERD/DDL and Ticket-centric API contract do not define the complete Report-specific request fields, normalized reporting period, versioned schedule, idempotent schedule-period generation, or report-output evidence validation contract. The revised document is therefore a reconciled discovery draft only—not a complete schema/API design or approval to implement. These must be designed and tested as a separate work packet after owner decisions on verifier assignment, schedule ownership, catch-up limits, and retention.
 
 The prior Report discovery acceptance criteria that imply Ticket Group or PIC verification are superseded by the reconciled specification. Do not implement the old acceptance criteria.
+
+
+## Three-area deep audit — 2026-12-24
+
+### Area A — API / DDL / implementation completeness
+
+**Result: FAIL for implementation readiness; target documents are broadly aligned, but the executable Worker is only a narrow prototype.**
+
+Verified from the current branch source:
+
+1. The Ticket-centric API contract defines Ticket create/queue/claim/dispatch/start/pending/submit/verify/reassign/cancel, Mobilization Batch lifecycle, sync download/conflicts/reconciliation, attachment upload/verification, authentication/session, and device management.
+2. The current Worker router implements only:
+   - `GET /health`
+   - `POST /api/v1/sync/commands` with the single command type `SUBMIT_PENDING`
+   - `POST /api/v1/devices/register`
+   - `POST /api/v1/devices/{device_id}/revoke`
+   - test-only inspection/metrics routes.
+3. The sync Worker currently permits only the `TECHNICIAN` role for sync commands. It does not implement the broader Supervisor/Manager/Superuser Ticket, Batch, verification, recovery, or administration APIs.
+4. The target API's common headers include `X-Request-Id`, `X-Client-Version`, and `Idempotency-Key`; the current prototype command handler relies on the body command ID and does not enforce all three headers.
+5. The base DDL does not contain the complete Work Packet/checklist/finding/repair/parts model. That model is an isolated DDL experiment. Report-specific normalized period/schedule/output evidence structures are also not present in the base DDL.
+6. The target API's incremental change feed, cursor, conflict read/reconciliation, and attachment upload/verification routes have no corresponding executable Worker handlers. R2 helper tests do not establish a deployed Worker-to-R2 service.
+7. The base DDL and local tests cover core Ticket/Claim/Execution/Batch relationships and selected constraints, but do not prove all API contract guards end-to-end. In particular, complete authorization, dispatch/reassignment, verifier separation policy, Batch disposition flows, and the complete work-packet evidence rules remain unimplemented.
+
+**Disposition:** Treat the API specification as a target contract, not a description of current software. Do not call the system end-to-end functional or production-ready. Before implementation, create a route-to-command-to-DDL traceability matrix and close each missing command with local atomicity, authorization, idempotency, and quota tests.
+
+### Area B — D1 / R2 / Workers capacity
+
+**Result: NOT PROVEN; no capacity pass can be claimed.**
+
+Evidence reviewed:
+
+- Local one-Ticket 10-command lifecycle: 78 Rows Read / 155 Rows Written.
+- Local ten-Ticket concurrency simulation: 665 Rows Read / 970 Rows Written. This is a bounded synthetic scenario, not a linear whole-system forecast.
+- Minimal Work Packet plus one evidence item: 6 Rows Read / 15 Rows Written, local D1-compatible only.
+- Queue/keyset and recommendation experiments are separate query tests; they do not combine into a complete daily replay.
+- Local R2 emulator tests do not measure hosted R2 quotas, upload latency, resumable transfer, or cleanup.
+- No end-to-end daily workload replay exists for 150 Tickets/day and 10 concurrent Ticketing users, nor the future 640–2,250 Ticket/day volume scenarios.
+- KKH/SK24J/P2H daily active-user counts are unspecified. No defensible aggregate whole-system D1 projection can be computed without inventing those values or assuming their request mix.
+- The current Worker handles only SUBMIT_PENDING, so a full production-equivalent Ticket/Report/Batch workflow replay cannot yet be executed against the real command handlers.
+- D1 aggregate warning/restriction/kill-switch enforcement is not implemented. Worker request/CPU budgets and R2 Class A/B/size budgets have not been demonstrated by a whole-system replay.
+
+The existing arithmetic sensitivity is not a forecast. It indicates that at future ticket volumes, write usage could become a constraint, but it cannot establish pass/fail for the full system.
+
+**Disposition:** Keep the local-simulation gate open. Do not run hosted D1 load tests. The next valid capacity artifact must be a deterministic local host-like daily replay with measured per-command D1 rows read/written, index/trigger writes, retries/conflicts, Work Packet/evidence, Reports, queue/recommendations, Batch, auth/device, and explicit conservative module-usage scenarios. The replay must show both initial and future ticket-volume cases under 3.5M Rows Read/day and 70K Rows Written/day, with module DAU assumptions clearly labelled. If executable command paths are still missing, the simulation must label those parts as modelled placeholders, not measured Worker costs.
+
+### Area C — Offline / identity / application security
+
+**Result: Core encryption prototype has useful local evidence; production security remains NOT APPROVED.**
+
+Confirmed implementation:
+- AES-GCM 256-bit encryption, fresh 96-bit IV, 128-bit tag, and AAD binding.
+- Per-device wrapped data key using PBKDF2-SHA-256 (600,000 iterations).
+- Encrypted payload/evidence and encrypted conflict/rejection/acknowledgement bodies in IndexedDB.
+- Local tests cover wrong key, ciphertext tampering, AAD mismatch, reload/unlock, and injected storage faults.
+- Device registration/revocation and one-active-device rule have local Worker/DDL tests.
+- Firebase tests use synthetic RS256/JWKS material; no real Firebase project or employee identity is configured.
+
+Additional issue found and mitigated on this branch:
+- The test-only `GET /api/v1/test/auth` route returned authentication diagnostics, including the SHA-256 fingerprint and length of `AUTH_SESSION_SECRET`, before authenticating the request. The hosted smoke configuration enabled `ENABLE_TEST_METRICS=true`, which made that route reachable during the temporary test Worker window.
+- No evidence shows this route was exposed in a production deployment. This was an unnecessary test-surface disclosure, not evidence of a compromised secret.
+- Removed the diagnostic route and its fingerprint-generation code; added a regression test asserting 404 even when test metrics are enabled.
+- Source/test commits: `5e955bd4d1b94d5fa0bab9f6ac928874e8c2dc11` and `5b8b1aa3cef37dbc7d4b0f570a1552e8f732bd20`.
+- CI for these commits was still running at the time of this audit update; do not mark the regression test passed until the run completes successfully.
+
+Remaining security risks/gates, not proven deployed exploits:
+- No recovery process for a lost offline unlock secret; encrypted local work may become unrecoverable.
+- Server-side device revocation cannot immediately prevent local unlock on a disconnected device.
+- No approved offline authorization/unlock lease.
+- Device ID is not cryptographic proof-of-possession.
+- No demonstrated CSP/security headers, XSS controls, dependency audit/SBOM policy, or production token-storage review.
+- PBKDF2 unlock latency has not been tested on physical Android devices; no physical-device storage/eviction/crash testing.
+- No real Firebase/JWKS integration or first-Superuser provisioning test.
+- No complete browser-to-Worker sync, R2 upload, or post-revocation offline behavior test.
+
+**Disposition:** The encryption prototype is not equivalent to a secure production offline application. Do not use real employee/customer information until recovery, lease, XSS/CSP/dependency, identity, device binding/revocation, and physical Android gates are closed.
+
+## Three-area audit conclusion
+
+| Area | Audit disposition | What can be claimed |
+|---|---|---|
+| API / DDL completeness | FAIL — implementation incomplete | Core schema and one sync command/device lifecycle have local tests; target API is not fully implemented |
+| Capacity | NOT PROVEN | Selected local query/command measurements only; no complete daily system replay |
+| Offline/security | HOLD | Encryption and device prototypes have local tests; production controls and physical-device validation are open |
+
+**Overall decision remains HOLD.** No hosted load test, production deployment, migration, employee onboarding, KKH integration, PR merge, or main-branch modification is authorized by this audit.
