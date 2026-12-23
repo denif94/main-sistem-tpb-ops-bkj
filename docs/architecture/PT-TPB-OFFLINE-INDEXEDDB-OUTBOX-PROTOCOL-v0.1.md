@@ -60,14 +60,14 @@ Prototype files:
 - `poc/poc-01/scripts/offline-browser-smoke.mjs`
 - `poc/poc-01/offline-browser-test.html`
 
-Run #122: 54 automated tests passed, plus 6 real-Chromium browser checks:
+Run #139: 60 automated tests passed, plus 6 real-Chromium browser checks:
 
 - Existing POC-01 local Workers D1-compatible suite: 17/17.
 - PT TPB DDL and SQL protocol suite: 25/25.
 - IndexedDB outbox/evidence lifecycle suite: 9/9, including v1-to-v2 migration without losing queued work, bounded keyset paging, conflict reconciliation with a new command ID reusing the same evidence Blob, and duplicate enqueue contention across two database connections.
 - Real Chromium with browser network emulation: 6/6 checks passed — schema migration, IndexedDB command/Blob persistence while offline, atomic rollback on evidence failure, bounded ordered pagination, terminal conflict evidence retention, and command/Blob persistence after a full page reload.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51202642615
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51203649215
 
 ## 6. Explicit limitations
 
