@@ -134,7 +134,7 @@ try {
 
   await context.setOffline(false);
   await page.reload({ waitUntil: "domcontentloaded" });
-  const persistenceCheck = await page.evaluate(async (databaseName, secureDatabaseName) => {
+  const persistenceCheck = await page.evaluate(async ({ databaseName, secureDatabaseName }) => {
     const { openOfflineStore, closeOfflineStore, getCommand, getEvidence } =
       await import("/offline/outbox-store.js");
     const db = await openOfflineStore(databaseName);
@@ -168,7 +168,7 @@ try {
       });
     }
     return "IndexedDB command and Blob survived reload; encrypted records remained ciphertext and locked without the in-memory session key";
-  }, result.databaseName, result.secureDatabaseName);
+  }, { databaseName: result.databaseName, secureDatabaseName: result.secureDatabaseName });
   result.checks.push(persistenceCheck);
   console.log(JSON.stringify({ browser:"Chromium", environment:"real browser with network emulation", passed:result.checks.length, checks:result.checks }, null, 2));
 } finally {
