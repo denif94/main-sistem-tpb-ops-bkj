@@ -130,3 +130,12 @@ This run validates the source snapshot at commit 2a0b359, including the explicit
 The seven audit groups have been reviewed. Some technical gaps were mitigated on the isolated branch; several others are correctly identified as policy inputs or missing integration work and must not be guessed or hidden.
 
 **Production gate: HOLD.** The architecture is not ready for production deployment, DDL migration, employee onboarding, KKH integration, or hosted load testing. Main remains unchanged.
+
+
+## Additional reconciliation finding — Report Ticket and open policy decisions
+
+The Report Ticket discovery document is correctly marked as requiring Ticket-centric reconciliation, but its body still contains Ticket Group, Group PIC, and Report-only Batch requirements. These are not implementable as written under the current baseline. Report is a Ticket Type; a Mobilization Batch represents a physical trip, not a generic report container. Preserve requestor snapshots, reporting periods, three Report work stages, output evidence, and recurring schedule concepts, but define verifier assignment and schedule ownership against the Ticket-centric model before implementation.
+
+An owner-review register has been added at [PT-TPB-OPEN-POLICY-DECISION-REGISTER.md](PT-TPB-OPEN-POLICY-DECISION-REGISTER.md). It records recommendations—not owner approvals—for references, receipt/event retention, offline key recovery and lease, stuck-claim recovery, SLA, competency matrix, and Report Ticket verifier/schedule behavior.
+
+This is an additional cross-document finding beyond the original seven groups. It does not change the production HOLD decision.
