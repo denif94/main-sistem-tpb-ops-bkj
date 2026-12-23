@@ -638,6 +638,69 @@ CREATE INDEX ix_command_receipts_created
 
 -- Audit/event history is append-only. These guards do not add row writes;
 -- they reject accidental mutation/deletion of historical business events.
+-- A Batch may contain only Tickets for the same Customer and exact Work Location.
+CREATE TRIGGER trg_membership_customer_location_insert
+BEFORE INSERT ON mobilization_ticket_memberships
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM mobilization_batches b
+  JOIN tickets t ON t.ticket_id = NEW.ticket_id
+  WHERE b.batch_id = NEW.batch_id
+    AND b.customer_id = t.customer_id
+    AND b.work_location_id = t.work_location_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Batch and Ticket Customer/Work Location must match');
+END;
+
+CREATE TRIGGER trg_membership_customer_location_update
+BEFORE UPDATE OF batch_id, ticket_id ON mobilization_ticket_memberships
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM mobilization_batches b
+  JOIN tickets t ON t.ticket_id = NEW.ticket_id
+  WHERE b.batch_id = NEW.batch_id
+    AND b.customer_id = t.customer_id
+    AND b.work_location_id = t.work_location_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Batch and Ticket Customer/Work Location must match');
+END;
+
+-- Memberships may be added only while a Batch is OPEN or IN_PROGRESS.
+CREATE TRIGGER trg_membership_requires_open_batch_insert
+BEFORE INSERT ON mobilization_ticket_memberships
+WHEN NOT EXISTS (
+  SELECT 1 FROM mobilization_batches b
+  WHERE b.batch_id = NEW.batch_id AND b.status IN ('OPEN', 'IN_PROGRESS')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'cannot attach Ticket to a non-open Batch');
+END;
+
+CREATE TRIGGER trg_membership_requires_open_batch_update
+BEFORE UPDATE OF batch_id ON mobilization_ticket_memberships
+WHEN NOT EXISTS (
+  SELECT 1 FROM mobilization_batches b
+  WHERE b.batch_id = NEW.batch_id AND b.status IN ('OPEN', 'IN_PROGRESS')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'cannot attach Ticket to a non-open Batch');
+END;
+
+-- A terminal Batch cannot retain active memberships. The Worker must end all
+-- memberships first and change Batch state in the same atomic D1 batch.
+CREATE TRIGGER trg_batch_terminal_requires_no_active_memberships
+BEFORE UPDATE OF status ON mobilization_batches
+WHEN NEW.status IN ('CLOSED', 'CANCELLED')
+  AND EXISTS (
+    SELECT 1 FROM mobilization_ticket_memberships m
+    WHERE m.batch_id = OLD.batch_id AND m.ended_at IS NULL
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'end all Batch memberships before closing or cancelling');
+END;
+
 -- An Execution must start under the exact active Claim and assignee.
 -- Claim ownership cannot be released while its Execution remains active.
 CREATE TRIGGER trg_execution_requires_active_claim
