@@ -68,7 +68,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AUTH_SESSION_SECRET: ${{ env.AUTH_SESSION_SECRET }}
         run: |
           deploy_output="$(npx wrangler deploy --config wrangler.sync-test.local.jsonc 2>&1)"
           printf '%s\n' "$deploy_output"
