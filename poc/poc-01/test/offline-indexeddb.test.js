@@ -194,6 +194,32 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
     expect(await getEvidence(db, "photo-accepted")).toBeUndefined();
   });
 
+
+  it("maps an injected quota failure and rolls back command plus evidence without corrupting the store", async () => {
+    const originalAdd = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function(value, key) {
+      if (this.name === "evidence") {
+        throw new DOMException("Synthetic browser quota exhaustion", "QuotaExceededError");
+      }
+      return originalAdd.call(this, value, key);
+    };
+    try {
+      await expect(enqueueCommand(db, packet(
+        "cmd-quota-failure", "ticket-quota-failure", "photo-quota-failure", 50
+      ))).rejects.toThrow("OFFLINE_STORAGE_QUOTA_EXCEEDED");
+    } finally {
+      IDBObjectStore.prototype.add = originalAdd;
+    }
+
+    expect(await getCommand(db, "cmd-quota-failure")).toBeUndefined();
+    expect(await getEvidence(db, "photo-quota-failure")).toBeUndefined();
+
+    await enqueueCommand(db, packet("cmd-after-quota", "ticket-after-quota", "photo-after-quota", 51));
+    expect((await getCommand(db, "cmd-after-quota")).syncState).toBe("READY");
+    expect((await getEvidence(db, "photo-after-quota")).commandId).toBe("cmd-after-quota");
+  });
+
+
   it("rolls back the whole local enqueue when an evidence key collides", async () => {
     await enqueueCommand(db, packet("cmd-original", "ticket-original", "photo-duplicate"));
     await expect(
