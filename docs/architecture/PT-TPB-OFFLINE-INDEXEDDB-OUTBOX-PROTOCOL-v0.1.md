@@ -1,5 +1,7 @@
 # PT TPB Offline IndexedDB Outbox Protocol — Prototype v0.1
 
+> **Historical baseline.** This v0.1 document predates IndexedDB schema v3, AES-GCM encryption, the per-device key vault, terminal REJECTED outcomes, and the local sync coordinator. Use `PT-TPB-OFFLINE-SYNC-PROTOCOL-v0.2.md` as the current prototype description. Retained for historical test context.
+
 **Status:** local prototype and test evidence only. Not approved for production deployment.
 
 ## 1. Purpose
