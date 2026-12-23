@@ -19,7 +19,7 @@ File: `poc/poc-01/offline/secure-outbox.js`
 - Unit tests reject wrong keys and detect evidence-byte tampering and evidence-identity mismatch.
 - `decryptOfflineCommand` and `decryptOfflineEvidence` require the caller to supply the session key.
 - The module does not store the CryptoKey in IndexedDB, localStorage, or sessionStorage.
-- The outbox stores only allowlisted conflict and acknowledgement fields; arbitrary server response fields are discarded to reduce local metadata exposure.
+- Conflict responses and acknowledgement payloads are allowlisted, then encrypted with AES-GCM before IndexedDB persistence; arbitrary server response fields are discarded.
 - Wrong-key, ciphertext-tampering, and AAD identity-mismatch cases fail closed.
 
 ## 3. Key lifecycle boundary
@@ -39,7 +39,7 @@ This is not full-database encryption. The following fields remain visible to sup
 - command ID, Ticket ID, command type, expected version, creation timestamp, sync state;
 - evidence local ID and association IDs;
 - evidence SHA-256 and payload SHA-256;
-- some server conflict/acknowledgement fields and object metadata managed by the existing outbox functions.
+- conflict and acknowledgement state flags remain visible for indexing; response bodies are encrypted. Evidence integrity hashes and storage state remain visible.
 
 Use opaque identifiers where possible. Do not put names, phone numbers, customer contact details, GPS coordinates, or sensitive work descriptions into visible metadata. Conflict and acknowledgement payloads must be constrained to minimal non-sensitive fields or encrypted in a subsequent implementation pass.
 
@@ -60,7 +60,7 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 ## 6. Required before production
 
 1. Approve the user/device authentication and offline key-unlock/recovery model.
-2. Encrypt or strictly minimize conflict responses, acknowledgement payloads, and any other user-controlled local fields.
+2. Confirm all conflict responses and acknowledgement payloads use the encrypted APIs; reject plaintext response persistence in production integration.
 3. Define device revocation behavior and what happens to encrypted data on shared/lost devices.
 4. Define retention and secure deletion behavior, including evidence after successful R2 verification.
 5. Add XSS/CSP/dependency security controls and test them.
@@ -70,7 +70,7 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #160 on the architecture branch:
+GitHub Actions validation for the encrypted offline outbox follow-up (run result to be recorded after CI completes):
 - 21 legacy POC tests passed.
 - 34 DDL/command-protocol tests passed.
 - 13 IndexedDB tests passed, including 4 AES-GCM tests and allowlist checks for conflict/acknowledgement metadata.
