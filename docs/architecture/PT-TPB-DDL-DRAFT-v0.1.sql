@@ -491,7 +491,7 @@ CREATE TABLE attachments (
     (ticket_id IS NULL AND user_skill_id IS NOT NULL)
   ),
   CHECK (length(trim(category)) > 0),
-  CHECK (length(trim(content_sha256)) = 64),
+  CHECK (length(content_sha256) = 64 AND content_sha256 NOT GLOB '*[^0-9a-f]*'),
   CHECK (length(trim(media_type)) > 0),
   CHECK (
     (upload_state IN ('LOCAL_PENDING', 'REJECTED') AND verified_at IS NULL)
@@ -574,7 +574,7 @@ CREATE TABLE command_receipts (
   UNIQUE (actor_user_id, device_id, command_id),
   CHECK (length(trim(command_id)) > 0),
   CHECK (length(trim(command_type)) > 0),
-  CHECK (length(trim(payload_sha256)) = 64)
+  CHECK (length(payload_sha256) = 64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*')
 );
 
 -- ---------------------------------------------------------------------------
