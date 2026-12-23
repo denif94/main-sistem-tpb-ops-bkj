@@ -15,6 +15,8 @@ File: `poc/poc-01/offline/secure-outbox.js`
 - `createOfflineEncryptionKey()` creates a non-extractable AES-GCM session key.
 - `encryptOfflinePacket(packet, key)` encrypts the command payload, evidence Blob bytes, and evidence filename/media-type metadata before passing the packet to the existing IndexedDB outbox.
 - The stored evidence Blob contains ciphertext, not the original file bytes.
+- Ciphertext bytes are stored once in the Blob; the companion envelope stores only algorithm/version/IV metadata, avoiding duplicate local storage.
+- Unit tests reject wrong keys and detect evidence-byte tampering and evidence-identity mismatch.
 - `decryptOfflineCommand` and `decryptOfflineEvidence` require the caller to supply the session key.
 - The module does not store the CryptoKey in IndexedDB, localStorage, or sessionStorage.
 - Wrong-key, ciphertext-tampering, and AAD identity-mismatch cases fail closed.
@@ -67,11 +69,14 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #152 on the architecture branch:
-- 17 legacy POC tests passed.
+GitHub Actions run #156 on the architecture branch:
+- 21 legacy POC tests passed.
 - 34 DDL/command-protocol tests passed.
-- 12 IndexedDB tests passed, including 3 AES-GCM tests.
-- 7 Chromium browser checks passed, including encrypted payload/photo storage, decrypting with the in-memory session key, and locking encrypted records after reload when that key is no longer present.
+- 13 IndexedDB tests passed, including 4 AES-GCM tests.
+- 7 Chromium browser checks passed, including encrypted payload/photo storage, decryption with the in-memory session key, and locking encrypted records after reload when that key is no longer present.
+- Total: 68 automated tests and 7 browser checks passed.
+
+The latest test also verifies that ciphertext is stored only once per evidence item and that a wrong key, altered evidence bytes, or changed evidence identity fails decryption.
 
 This evidence is from local CI/Chromium and fake IndexedDB. It is not hosted Cloudflare D1/R2, production Worker integration, or physical-device validation.
 
