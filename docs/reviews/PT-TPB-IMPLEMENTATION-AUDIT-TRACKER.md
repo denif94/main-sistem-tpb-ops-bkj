@@ -139,3 +139,12 @@ The Report Ticket discovery document is correctly marked as requiring Ticket-cen
 An owner-review register has been added at [PT-TPB-OPEN-POLICY-DECISION-REGISTER.md](PT-TPB-OPEN-POLICY-DECISION-REGISTER.md). It records recommendations—not owner approvals—for references, receipt/event retention, offline key recovery and lease, stuck-claim recovery, SLA, competency matrix, and Report Ticket verifier/schedule behavior.
 
 This is an additional cross-document finding beyond the original seven groups. It does not change the production HOLD decision.
+
+
+## Report Ticket reconciliation progress
+
+The discovery specification has been revised to remove operative Ticket Group, Group PIC inheritance, and Report-only Mobilization Batch assumptions. It now defines Report as an independent Ticket Type, preserves Requestor as an external snapshot, and leaves verifier assignment explicitly open under POL-08. Recurring schedule verifier assignment is also blocked pending that policy decision.
+
+**Not yet implementation-ready:** the current ERD/DDL and Ticket-centric API contract do not define the complete Report-specific request fields, normalized reporting period, versioned schedule, idempotent schedule-period generation, or report-output evidence validation contract. The revised document is therefore a reconciled discovery draft only—not a complete schema/API design or approval to implement. These must be designed and tested as a separate work packet after owner decisions on verifier assignment, schedule ownership, catch-up limits, and retention.
+
+The prior Report discovery acceptance criteria that imply Ticket Group or PIC verification are superseded by the reconciled specification. Do not implement the old acceptance criteria.
