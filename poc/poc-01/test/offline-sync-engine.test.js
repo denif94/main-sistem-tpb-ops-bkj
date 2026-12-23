@@ -51,6 +51,14 @@ afterEach(async () => {
 });
 
 describe("PT TPB local offline sync coordinator", () => {
+  it("rejects a client batch limit above the Worker maximum of 10", async () => {
+    let transportCalled = false;
+    const transport = { async submitCommands() { transportCalled = true; return []; } };
+    await expect(syncReadyCommands({ db, key, transport, batchSize: 11 }))
+      .rejects.toThrow("SYNC_BATCH_SIZE_MUST_BE_1_TO_10");
+    expect(transportCalled).toBe(false);
+  });
+
   it("isolates ACCEPTED, CONFLICT, and REJECTED outcomes per Ticket and encrypts stored responses", async () => {
     await queueCommand("cmd-accepted", "ticket-a", 1);
     await queueCommand("cmd-conflict", "ticket-b", 2);
