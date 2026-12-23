@@ -63,7 +63,7 @@ The HS256 key is generated per test run and masked in Actions logs. It is a test
 
 ## 5. Follow-up failure and post-test containment
 
-A later follow-up run [#7](https://github.com/denif94/app-development-roadmap/actions/runs/51244213994) recreated the isolated D1 schema and fixtures but stopped at the test-only authentication diagnostic with `SIGNATURE_INVALID`. No sync command was submitted in that failed run. The root cause of the Worker/runner signing-secret mismatch is not yet established; the next iteration adds secret fingerprints (not the secret itself) and a propagation delay for diagnosis.
+A later follow-up run [#7](https://github.com/denif94/app-development-roadmap/actions/runs/51244213994) recreated the isolated D1 schema and fixtures but stopped at the test-only authentication diagnostic with `SIGNATURE_INVALID`. No sync command was submitted in that failed run. The root cause of the Worker/runner signing-secret mismatch is not yet established. The current branch now adds a SHA-256 fingerprint comparison (never the secret value) and a five-second post-secret deployment delay for the next hosted attempt. Those diagnostic changes have passed local CI but have not yet been revalidated against hosted Cloudflare.
 
 Despite the test failure, the workflow's post-test lockdown step succeeded. It redeployed the Worker with both `ENABLE_TEST_METRICS=false` and `SYNC_API_ENABLED=false`, disabling test inspection/auth-diagnostic endpoints and the sync API. The current hosted Worker is therefore locked down. The successful Run #6 database and the Run #7 synthetic database remain isolated; earlier failed smoke databases were deleted.
 
