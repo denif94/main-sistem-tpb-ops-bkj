@@ -17,7 +17,7 @@ function transactionDone(transaction) {
 export function openOfflineStore(name, indexedDBFactory = globalThis.indexedDB) {
   if (!indexedDBFactory) throw new Error("IndexedDB is unavailable");
   return new Promise((resolve, reject) => {
-    const request = indexedDBFactory.open(name, 2);
+    const request = indexedDBFactory.open(name, 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       const upgradeTx = request.transaction;
@@ -41,6 +41,9 @@ export function openOfflineStore(name, indexedDBFactory = globalThis.indexedDB) 
       }
       if (!evidence.indexNames.contains("byUploadState")) {
         evidence.createIndex("byUploadState", "uploadState", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("keyVault")) {
+        db.createObjectStore("keyVault", { keyPath: "keyId" });
       }
     };
     request.onsuccess = () => {
