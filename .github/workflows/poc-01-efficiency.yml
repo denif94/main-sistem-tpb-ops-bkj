@@ -37,6 +37,9 @@ jobs:
       - name: Run isolated PT TPB DDL draft local D1 compatibility tests
         run: npm run test:ddl
 
+      - name: Run isolated Work Packet schema experiment tests
+        run: npm run test:workpacket
+
       - name: Run browser-local IndexedDB outbox tests
         run: npm run test:offline
 
