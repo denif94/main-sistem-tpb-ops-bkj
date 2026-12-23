@@ -151,7 +151,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
   it("binds each Execution to the exact Claim and assignee", async () => {
     await run(
       "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
-      ["u2", "auth-u2", "EMP-002", "Synthetic Other Technician", "TECHNICIAN", "ACTIVE", 1, 1]
+      ["u-claim-binding-other", "auth-claim-binding-other", "EMP-CLAIM-BINDING", "Synthetic Other Technician", "TECHNICIAN", "ACTIVE", 1, 1]
     );
     const ticketId = "t-claim-execution-binding";
     await run(
@@ -164,7 +164,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     );
     await expect(run(
       "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
-      ["exec-wrong-assignee", "claim-binding", ticketId, "u2", "u1", 62, null, null, 1]
+      ["exec-wrong-assignee", "claim-binding", ticketId, "u-claim-binding-other", "u1", 62, null, null, 1]
     )).rejects.toThrow();
     await expect(run(
       "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -898,7 +898,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind("be-cycle-start", "batch-cycle-001", "STARTED", "u2", now + 3, 2, null, null),
       db.prepare("UPDATE tickets SET status='IN_PROGRESS', updated_at=?, version=version+1 WHERE ticket_id='t-cycle-001' AND status='QUEUED' AND EXISTS (SELECT 1 FROM ticket_claims c WHERE c.ticket_id=tickets.ticket_id AND c.assigned_to='u1' AND c.state='ACTIVE')")
         .bind(now + 3),
-      db.prepare("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT 'exec-cycle-001', ticket_id, 'u1', 'u1', ?, NULL, NULL, 1 FROM tickets WHERE ticket_id='t-cycle-001' AND status='IN_PROGRESS'")
+      db.prepare("INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT 'exec-cycle-001', 'claim-cycle-001', ticket_id, 'u1', 'u1', ?, NULL, NULL, 1 FROM tickets WHERE ticket_id='t-cycle-001' AND status='IN_PROGRESS'")
         .bind(now + 3),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind("te-cycle-start", "t-cycle-001", "WORK_STARTED", "u1", now + 3, "QUEUED", "IN_PROGRESS", 2, "cmd-cycle-start", null, null),
@@ -942,7 +942,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind("be-cycle-start-2", "batch-cycle-002", "STARTED", "u2", now + 8, 2, null, null),
       db.prepare("UPDATE tickets SET status='IN_PROGRESS', pending_reason_code=NULL, updated_at=?, version=version+1 WHERE ticket_id='t-cycle-001' AND status='PENDING' AND EXISTS (SELECT 1 FROM ticket_claims c WHERE c.ticket_id=tickets.ticket_id AND c.assigned_to='u1' AND c.state='ACTIVE')")
         .bind(now + 8),
-      db.prepare("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT 'exec-cycle-002', ticket_id, 'u1', 'u1', ?, NULL, NULL, 1 FROM tickets WHERE ticket_id='t-cycle-001' AND status='IN_PROGRESS'")
+      db.prepare("INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT 'exec-cycle-002', 'claim-cycle-001', ticket_id, 'u1', 'u1', ?, NULL, NULL, 1 FROM tickets WHERE ticket_id='t-cycle-001' AND status='IN_PROGRESS'")
         .bind(now + 8),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind("te-cycle-resume", "t-cycle-001", "WORK_RESUMED", "u1", now + 8, "PENDING", "IN_PROGRESS", 4, "cmd-cycle-resume", null, null),
@@ -1108,8 +1108,8 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
           .bind("cycle-batch-start-" + n, supervisor, t + 3, batch),
         db.prepare("UPDATE tickets SET status='IN_PROGRESS',updated_at=?,version=version+1 WHERE ticket_id=? AND status='QUEUED' AND EXISTS (SELECT 1 FROM ticket_claims c WHERE c.ticket_id=tickets.ticket_id AND c.assigned_to=? AND c.state='ACTIVE') AND EXISTS (SELECT 1 FROM mobilization_ticket_memberships m WHERE m.ticket_id=tickets.ticket_id AND m.batch_id=? AND m.ended_at IS NULL) AND changes()=1")
           .bind(t + 3, ticket, actor, batch),
-        db.prepare("INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT ?,ticket_id,?,?,?,NULL,NULL,1 FROM tickets WHERE ticket_id=? AND status='IN_PROGRESS' AND changes()=1")
-          .bind(execution, actor, actor, t + 3, ticket),
+        db.prepare("INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) SELECT ?,?,ticket_id,?,?,?,NULL,NULL,1 FROM tickets WHERE ticket_id=? AND status='IN_PROGRESS' AND changes()=1")
+          .bind(execution, claim, actor, actor, t + 3, ticket),
         db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) SELECT ?,ticket_id,'WORK_STARTED',?,?, 'QUEUED','IN_PROGRESS',version,?,NULL,NULL FROM tickets WHERE ticket_id=? AND changes()=1")
           .bind("cycle-event-start-" + n, actor, t + 3, "cycle-start-" + n, ticket),
         receipt(actor, device, "cycle-start-" + n, "START_WORK", ticket, t + 3)
