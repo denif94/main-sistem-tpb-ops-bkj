@@ -201,6 +201,7 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
       UPDATE ticket_executions
       SET ended_at = ?, end_reason_code = 'SUBMIT_PENDING', version = version + 1
       WHERE ticket_id = ? AND technician_id = ? AND ended_at IS NULL
+        AND changes() = 1
         AND EXISTS (
           SELECT 1 FROM tickets t
           WHERE t.ticket_id = ticket_executions.ticket_id
@@ -213,6 +214,7 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
       SET state = 'RELEASED', ended_at = ?, end_reason_code = 'SUBMIT_PENDING',
           version = version + 1
       WHERE ticket_id = ? AND assigned_to = ? AND state = 'ACTIVE'
+        AND changes() = 1
         AND EXISTS (
           SELECT 1 FROM tickets t
           WHERE t.ticket_id = ticket_claims.ticket_id
@@ -228,7 +230,8 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
       SELECT ?, t.ticket_id, 'SUBMIT_PENDING', ?, ?, 'IN_PROGRESS', 'PENDING',
              t.version, ?, ?, '{}'
       FROM tickets t
-      WHERE t.ticket_id = ? AND t.status = 'PENDING' AND t.version = ?
+      WHERE changes() = 1
+        AND t.ticket_id = ? AND t.status = 'PENDING' AND t.version = ?
         AND EXISTS (
           SELECT 1 FROM ticket_executions te
           WHERE te.ticket_id = t.ticket_id AND te.ended_at = ?
@@ -249,7 +252,12 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
         payload_sha256, outcome, entity_type, entity_id, response_json, created_at
       )
       SELECT ?, ?, ?, ?, ?, ?,
-        CASE WHEN t.status = 'PENDING' AND t.version = ?
+        CASE WHEN EXISTS (
+          SELECT 1 FROM ticket_events ev
+          WHERE ev.command_id = ? AND ev.ticket_id = t.ticket_id
+            AND ev.event_type = 'SUBMIT_PENDING' AND ev.ticket_version = t.version
+        )
+          AND t.status = 'PENDING' AND t.version = ?
           AND t.pending_reason_code = ?
           AND EXISTS (
             SELECT 1 FROM ticket_executions te
@@ -266,13 +274,25 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
         THEN 'ACCEPTED' ELSE 'CONFLICT' END,
         'TICKET', ?,
         json_object(
-          'ok', CASE WHEN t.status = 'PENDING' AND t.version = ?
+          'ok', CASE WHEN EXISTS (
+            SELECT 1 FROM ticket_events ev
+            WHERE ev.command_id = ? AND ev.ticket_id = t.ticket_id
+              AND ev.event_type = 'SUBMIT_PENDING' AND ev.ticket_version = t.version
+          ) AND t.status = 'PENDING' AND t.version = ?
             AND t.pending_reason_code = ? THEN 1 ELSE 0 END,
           'commandId', ?, 'ticketId', ?,
-          'outcome', CASE WHEN t.status = 'PENDING' AND t.version = ?
+          'outcome', CASE WHEN EXISTS (
+            SELECT 1 FROM ticket_events ev
+            WHERE ev.command_id = ? AND ev.ticket_id = t.ticket_id
+              AND ev.event_type = 'SUBMIT_PENDING' AND ev.ticket_version = t.version
+          ) AND t.status = 'PENDING' AND t.version = ?
             AND t.pending_reason_code = ? THEN 'ACCEPTED' ELSE 'CONFLICT' END,
           'version', t.version, 'status', t.status,
-          'code', CASE WHEN t.status = 'PENDING' AND t.version = ?
+          'code', CASE WHEN EXISTS (
+            SELECT 1 FROM ticket_events ev
+            WHERE ev.command_id = ? AND ev.ticket_id = t.ticket_id
+              AND ev.event_type = 'SUBMIT_PENDING' AND ev.ticket_version = t.version
+          ) AND t.status = 'PENDING' AND t.version = ?
             AND t.pending_reason_code = ? THEN NULL ELSE 'STALE_VERSION_OR_STATE' END
         ),
         ?
@@ -281,8 +301,10 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
     `).bind(receiptId, actor.user_id, deviceId, command.commandId,
       command.commandType, payloadHash, expectedNextVersion, reasonCode,
       now, actor.user_id, now, actor.user_id, command.ticketId,
-      expectedNextVersion, reasonCode, command.commandId, command.ticketId,
-      expectedNextVersion, reasonCode, expectedNextVersion, reasonCode,
+      command.commandId, expectedNextVersion, reasonCode,
+      command.commandId, expectedNextVersion, reasonCode,
+      command.commandId, expectedNextVersion, reasonCode,
+      command.commandId, expectedNextVersion, reasonCode,
       now, command.ticketId)
   ];
 
