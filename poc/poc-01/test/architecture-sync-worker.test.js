@@ -83,7 +83,7 @@ describe("architecture sync Worker endpoint — local D1-compatible runtime", ()
     const body = await response.json();
     expect(body.results[0].outcome).toBe("ACCEPTED");
     expect(body.results[0].version).toBe(2);
-    const ticket = await db.prepare("SELECT status, version, pending_reason_code FROM tickets WHERE ticket_id = ?")
+    const ticket = await db.prepare("SELECT status, version, pending_reason_code, updated_at FROM tickets WHERE ticket_id = ?")
       .bind("sync-ticket-accepted").first();
     expect(ticket.status).toBe("PENDING");
     expect(ticket.version).toBe(2);
