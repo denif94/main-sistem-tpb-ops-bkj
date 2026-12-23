@@ -63,7 +63,7 @@ Report Ticket uses the common Ticket Status lifecycle: QUEUED, IN_PROGRESS, PEND
 
 Report work stages do not replace or create Ticket Status values. Completion validation requires at least one final output file or external link. Supported output types: XLSX, PDF, DOCX, CSV, image, or link. File uploads use the application's private evidence/storage rules. An external link is only a reference: the application validates its syntax but does not host, secure, or guarantee continued access to the remote resource.
 
-After Complete Work, automatic validation runs before AWAITING_VERIFICATION. Only an internal user authorized by the common Ticket verification permission model may accept and close, or return the Ticket to REVISION with reason and rejected item(s). The identity and assignment timing of that verifier remain an explicit owner decision (POL-08); do not assume a Group PIC or automatically grant verification to the creator. Revision returns work to the normal claim/execution flow; CLOSED remains immutable in normal workflow.
+After Complete Work, automatic validation runs before AWAITING_VERIFICATION. Only an internal user authorized by the common Ticket verification permission model may accept and close, or return the Ticket to REVISION with reason and rejected item(s). The identity and assignment timing of that verifier remain an explicit owner decision (POL-08); do not assume a group-level verifier or automatically grant verification to the creator. Revision returns work to the normal claim/execution flow; CLOSED remains immutable in normal workflow.
 
 ## 6. Permissions and scope
 
@@ -130,6 +130,6 @@ In-app notifications are MVP. Notify the designated authorized verifier (once it
 13. Pausing/deactivating a schedule stops future Tickets and preserves already issued Tickets.
 14. Editing a schedule does not alter previously generated Ticket snapshots.
 15. An unfinished prior-period Ticket does not block the next period's Ticket.
-16. Technician creation permission does not grant standard export or PIC verification permission.
+16. Technician creation permission does not grant standard export or Ticket verification permission.
 17. Every creation, schedule edit, generation, retry, catch-up, verifier assignment/change (if enabled), cancellation, and verification is audited.
 18. All scheduler period calculations use WITA and mandatory recurring service cost remains Rp0.
