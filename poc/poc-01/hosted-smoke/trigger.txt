@@ -1,1 +1,2 @@
 Trigger isolated hosted sync smoke only. Synthetic fixtures, two Tickets maximum, no stress/load test.
+Rerun after linking hosted smoke Execution fixtures to their active Claim IDs.
