@@ -74,6 +74,7 @@ jobs:
           printf '%s\n' "$deploy_output"
           worker_url="$(printf '%s\n' "$deploy_output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n 1)"
           test -n "$worker_url" || { echo "::error::Could not identify isolated Worker URL"; exit 1; }
+          sleep 10
           printf '%s' "$AUTH_SESSION_SECRET" | npx wrangler secret put AUTH_SESSION_SECRET --config wrangler.sync-test.local.jsonc
           sleep 5
           echo "worker_url=$worker_url" >> "$GITHUB_OUTPUT"
