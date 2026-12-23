@@ -9,7 +9,9 @@ import {
   markEncryptedCommandConflict,
   decryptStoredConflictResponse,
   acknowledgeEncryptedAcceptedCommand,
-  decryptStoredAcknowledgement
+  decryptStoredAcknowledgement,
+  markEncryptedCommandRejected,
+  decryptStoredRejectionResponse
 } from "../offline/secure-outbox.js";
 
 let db;
@@ -241,5 +243,45 @@ describe("PT TPB encrypted offline outbox prototype", () => {
     await expect(decryptStoredAcknowledgement(acknowledged, await createOfflineEncryptionKey()))
       .rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
   });
+
+
+  it("stores terminal rejected sync responses encrypted and excludes them from the READY outbox", async () => {
+    const key = await createOfflineEncryptionKey();
+    const encrypted = await encryptOfflinePacket({
+      commandId: "secure-rejected-command",
+      ticketId: "secure-rejected-ticket",
+      commandType: "SUBMIT_WORK",
+      expectedVersion: 5,
+      payloadSha256: "3".repeat(64),
+      payload: { note: "submitted work" },
+      createdAt: 300,
+      evidence: []
+    }, key);
+    await enqueueCommand(db, encrypted);
+    const rejection = {
+      ok: false, code: "VALIDATION_REJECTED",
+      reasonCode: "EVIDENCE_POLICY_FAILED",
+      customerName: "PRIVATE CUSTOMER",
+      serverDebug: "must not persist"
+    };
+    await markEncryptedCommandRejected(db, "secure-rejected-command", rejection, key);
+    const stored = await getCommand(db, "secure-rejected-command");
+    expect(stored.syncState).toBe("REJECTED");
+    expect(stored.rejectionResponse.encrypted).toBe(true);
+    expect(JSON.stringify(stored)).not.toContain("VALIDATION_REJECTED");
+    expect(JSON.stringify(stored)).not.toContain("PRIVATE CUSTOMER");
+    expect((await listReadyCommands(db)).items.map(item => item.commandId))
+      .not.toContain("secure-rejected-command");
+    expect(await decryptStoredRejectionResponse(stored, key)).toEqual({
+      ok: false, code: "VALIDATION_REJECTED", reasonCode: "EVIDENCE_POLICY_FAILED"
+    });
+    await markEncryptedCommandRejected(db, "secure-rejected-command", rejection, key);
+    await expect(markEncryptedCommandRejected(db, "secure-rejected-command", {
+      ok: false, code: "DIFFERENT_FINAL_REJECTION"
+    }, key)).rejects.toThrow("REJECTION_ALREADY_FINAL");
+    await expect(decryptStoredRejectionResponse(stored, await createOfflineEncryptionKey()))
+      .rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+  });
+
 
 });
