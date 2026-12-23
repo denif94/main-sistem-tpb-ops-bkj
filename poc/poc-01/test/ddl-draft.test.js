@@ -736,6 +736,10 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       "INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)",
       ["dev2", "u2", "Synthetic supervisor device", "ACTIVE", now, now, null, null, null]
     );
+    await run(
+      "INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["dev1-cycle", "u1", "Synthetic technician device", "ACTIVE", now, now, null, null, null]
+    );
 
     const metrics = [];
     const receipt = (actor, device, commandId, commandType, entityId, time) =>
@@ -769,7 +773,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind(now + 1, now, now, now, now),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind("te-cycle-claim", "t-cycle-001", "CLAIM_CREATED", "u1", now + 1, null, null, 1, "cmd-cycle-claim", null, null),
-      receipt("u1", "dev1", "cmd-cycle-claim", "SELF_CLAIM", "t-cycle-001", now + 1)
+      receipt("u1", "dev1-cycle", "cmd-cycle-claim", "SELF_CLAIM", "t-cycle-001", now + 1)
     ], [1, 1, 1]);
 
     await executeCommand("CREATE_BATCH_ATTACH", [
@@ -793,7 +797,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind(now + 3),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind("te-cycle-start", "t-cycle-001", "WORK_STARTED", "u1", now + 3, "QUEUED", "IN_PROGRESS", 2, "cmd-cycle-start", null, null),
-      receipt("u1", "dev1", "cmd-cycle-start", "START_WORK", "t-cycle-001", now + 3)
+      receipt("u1", "dev1-cycle", "cmd-cycle-start", "START_WORK", "t-cycle-001", now + 3)
     ], [1, 1, 1, 1, 1, 1]);
 
     await executeCommand("PENDING_AND_END_EXECUTION", [
@@ -803,7 +807,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind(now + 4),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind("te-cycle-pending", "t-cycle-001", "WORK_PENDING", "u1", now + 4, "IN_PROGRESS", "PENDING", 3, "cmd-cycle-pending", "WAITING_PART", null),
-      receipt("u1", "dev1", "cmd-cycle-pending", "MARK_PENDING", "t-cycle-001", now + 4)
+      receipt("u1", "dev1-cycle", "cmd-cycle-pending", "MARK_PENDING", "t-cycle-001", now + 4)
     ], [1, 1, 1, 1]);
 
     await executeCommand("RETURN_AND_CLOSE_FIRST_BATCH", [
@@ -837,7 +841,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind(now + 8),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind("te-cycle-resume", "t-cycle-001", "WORK_RESUMED", "u1", now + 8, "PENDING", "IN_PROGRESS", 4, "cmd-cycle-resume", null, null),
-      receipt("u1", "dev1", "cmd-cycle-resume", "RESUME_WORK", "t-cycle-001", now + 8)
+      receipt("u1", "dev1-cycle", "cmd-cycle-resume", "RESUME_WORK", "t-cycle-001", now + 8)
     ], [1, 1, 1, 1, 1, 1, 1, 1, 1]);
 
     await executeCommand("SUBMIT_FOR_VERIFICATION", [
@@ -847,7 +851,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
         .bind(now + 9),
       db.prepare("INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind("te-cycle-submit", "t-cycle-001", "SUBMITTED_FOR_VERIFICATION", "u1", now + 9, "IN_PROGRESS", "AWAITING_VERIFICATION", 5, "cmd-cycle-submit", null, null),
-      receipt("u1", "dev1", "cmd-cycle-submit", "SUBMIT_FOR_VERIFICATION", "t-cycle-001", now + 9)
+      receipt("u1", "dev1-cycle", "cmd-cycle-submit", "SUBMIT_FOR_VERIFICATION", "t-cycle-001", now + 9)
     ], [1, 1, 1, 1]);
 
     await executeCommand("VERIFY_AND_CLOSE", [
