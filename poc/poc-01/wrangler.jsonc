@@ -1,3 +1,6 @@
+// LEGACY GROUP-CENTRIC POC CONFIG ONLY.
+// Do not use as the Ticket-centric Stage 1 Worker configuration.
+// Ticket-centric sync tests use wrangler.sync-test.jsonc and src/architecture-sync-worker.js.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pttpb-poc-01-d1-atomicity",
