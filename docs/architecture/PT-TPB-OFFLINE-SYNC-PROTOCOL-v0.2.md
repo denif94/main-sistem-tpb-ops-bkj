@@ -93,22 +93,28 @@ The R2 emulator suite passes locally, but it is not yet orchestrated through the
 
 ## 6. Local validation evidence
 
-GitHub Actions Run #206 succeeded on the architecture branch:
+Latest complete local CI run before the hosted follow-up:
 
+- GitHub Actions Run #257: [local architecture validation](https://github.com/denif94/app-development-roadmap/actions/runs/51244465321).
 - Existing POC-01 local Workers D1-compatible tests: 33/33.
-- PT TPB DDL, command protocol, and local R2 emulator tests: 34/34.
+- PT TPB DDL, command protocol, local R2 emulator, and architecture sync Worker tests: 40/40.
+- Work Packet schema experiment tests: 6/6.
 - Offline IndexedDB, encryption, key-vault, and sync coordinator tests: 27/27.
 - Real Chromium offline browser checks: 10/10.
-- Total: 94 automated tests plus 10 browser checks passed.
+- Total: 106 automated tests plus 10 browser checks passed.
 
-The sync coordinator tests cover:
-- Independent ACCEPTED, CONFLICT, and REJECTED outcomes across separate Tickets.
-- Encrypted local storage of terminal server responses.
-- A lost acknowledgement followed by retry using the same command ID, with one simulated server-side business effect.
-- Bounded sync page processing.
-- Unknown/duplicate response rejection before local mutation.
+The architecture Worker tests cover:
+- Authenticated session verification against active user/device records.
+- Valid Submit Pending updates Ticket status/version and atomically ends execution/releases claim, records one event and one receipt.
+- Same command ID + same payload replays the original receipt without duplicate event/receipt.
+- Same command ID + different payload is rejected.
+- Stale version returns CONFLICT without changing Ticket, execution, claim, or event history.
+- Revoked devices and invalid tokens are rejected.
+- Per-Ticket outcomes remain independent inside a bounded command batch.
 
-CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51226708756
+The browser and sync coordinator tests separately cover encrypted local command/evidence storage, wrapped-key unlock, conflict/rejection/acknowledgement encryption, lost-ack retry, bounded pages, quota-fault rollback, and interrupted-transaction recovery.
+
+CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51244465321
 
 ## 7. Hosted integration smoke evidence
 
@@ -137,6 +143,6 @@ The hosted run proves one narrow Worker + D1 command path works on Cloudflare in
 
 ## 9. Production and capacity gate
 
-**Bounded hosted integration smoke: PASS. Production/capacity gate: HOLD.**
+**Bounded hosted integration smoke: PASS on Run #6. Production/capacity gate: HOLD.** A later Run #7 failed its auth diagnostic with SIGNATURE_INVALID, but its post-test lockdown succeeded. Secret fingerprint diagnostics and a propagation delay have since been added; those changes are locally validated but have not yet been proven in another hosted run.
 
 Broad hosted stress/capacity tests remain blocked until local whole-system simulations meet the agreed reserve thresholds. Do not rerun the old A–E stress harness. Do not deploy production, activate paid services, change KKH, or merge PR #1 without explicit approval.
