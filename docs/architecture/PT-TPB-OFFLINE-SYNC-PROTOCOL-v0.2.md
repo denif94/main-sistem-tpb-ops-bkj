@@ -110,19 +110,33 @@ The sync coordinator tests cover:
 
 CI evidence: https://github.com/denif94/app-development-roadmap/actions/runs/51226708756
 
-## 7. Explicit limitations
+## 7. Hosted integration smoke evidence
 
-- The sync transport is a test adapter, not an HTTP client or production Worker route.
-- No actual Worker command handler, authentication middleware, D1 command receipt, or server-side conflict/replay transaction is integrated with this coordinator.
-- Local R2 emulator tests are separate from the coordinator; no real Cloudflare R2 bucket or hosted Worker upload endpoint was used.
+A quota-capped hosted smoke was run after the user reopened the hosted-test option. It used a fresh isolated Cloudflare D1 database and the architecture Worker entrypoint; it did not reuse the older POC database.
+
+- GitHub Actions Run #6: [hosted sync smoke](https://github.com/denif94/app-development-roadmap/actions/runs/51243641791).
+- Evidence artifact: [hosted smoke JSON](https://github.com/denif94/app-development-roadmap/actions/runs/51243641791/artifacts/17626160169).
+- Detailed report: [PT-TPB-ARCHITECTURE-HOSTED-SYNC-SMOKE-REPORT.md](../technical/PT-TPB-ARCHITECTURE-HOSTED-SYNC-SMOKE-REPORT.md).
+- Synthetic scope: two Tickets, one Customer, one Work Location, one Technician, one Device; no stress test.
+- Hosted checks passed: Worker health, test session authentication, unauthenticated rejection, independent ACCEPTED/CONFLICT outcomes, Submit Pending atomic state change, claim/execution release, event/receipt persistence, idempotent replay, and rejection of command-ID reuse with a different payload.
+- D1 metadata for the two command transaction batches: 27 Rows Read and 18 Rows Written. DDL and seed phases separately reported 64/100 and 8/47. These are not the complete daily database meter; lookup and inspection queries are excluded.
+
+The hosted run proves one narrow Worker + D1 command path works on Cloudflare infrastructure. It does not prove production authentication, full command coverage, R2, offline browser-to-Worker integration, concurrent hosted races, or daily quota capacity.
+
+## 8. Explicit limitations
+
+- The current Worker command handler implements only the Submit Pending prototype path; it is not the complete command set.
+- The test HS256 session verifier is not a production identity provider integration. Production should use an approved identity provider and an asymmetric verification model or another formally reviewed trust boundary.
+- Test-only auth diagnostics and inspection endpoints are guarded by `ENABLE_TEST_METRICS`; the sync route is guarded by `SYNC_API_ENABLED`. The hosted workflow must redeploy the test Worker with both flags false after the smoke run.
+- Local R2 emulator tests are separate from the coordinator; no actual Cloudflare R2 upload flow was tested.
 - No production PWA/Service Worker, background sync, real multi-tab production workflow, or Android physical-device test exists.
 - PBKDF2 latency/usability and browser storage behavior require physical Android validation.
-- Device revocation cannot immediately affect an offline device. Maximum offline unlock/authorization duration and recovery grace are still policy decisions.
+- Device revocation cannot immediately affect an offline device. Maximum offline unlock/authorization duration and recovery grace remain policy decisions.
 - Sync batch size, change-feed cursor/retention, payload size, and attachment limits remain unresolved.
-- These tests do not prove the complete daily workload stays within 3.5M D1 Rows Read and 70K Rows Written.
+- The complete daily workload has not been proven to stay within 3.5M D1 Rows Read and 70K Rows Written.
 
-## 8. Production gate
+## 9. Production and capacity gate
 
-Do not deploy this prototype as an operational offline system until the production Worker command handlers, authentication/device revocation, sync receipts, conflict/rejection review, incremental change feed, PWA/Service Worker integration, R2 upload orchestration, storage-failure recovery, Android validation, and full-system quota simulation are implemented and tested.
+**Bounded hosted integration smoke: PASS. Production/capacity gate: HOLD.**
 
-**Gate remains HOLD.** Hosted D1/R2 tests remain blocked until local whole-system simulations meet the agreed reserve thresholds. No production deployment, paid service, KKH change, or PR merge is authorized.
+Broad hosted stress/capacity tests remain blocked until local whole-system simulations meet the agreed reserve thresholds. Do not rerun the old A–E stress harness. Do not deploy production, activate paid services, change KKH, or merge PR #1 without explicit approval.
