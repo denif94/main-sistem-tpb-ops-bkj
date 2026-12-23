@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
-import syncWorker, { } from "../src/architecture-sync-worker.js";
+import syncWorker from "../src/architecture-sync-worker.js";
 import { computeCommandHash } from "../src/sync-command-handler.js";
 
 const db = env.DDL_DB;
@@ -78,10 +78,6 @@ async function send(identity, commands, secret = signingSecret) {
   }), { DDL_DB: db, AUTH_SESSION_SECRET: secret });
 }
 
-beforeEach(async () => {
-  await db.prepare("DELETE FROM command_receipts WHERE command_id LIKE 'test-sync-%'").run();
-  await db.prepare("DELETE FROM ticket_events WHERE command_id LIKE 'test-sync-%'").run();
-});
 
 describe("architecture sync Worker endpoint — local D1-compatible runtime", () => {
   it("accepts one valid pending command and atomically releases execution and claim", async () => {
