@@ -325,6 +325,32 @@ export async function markCommandConflictEnvelope(db, commandId, envelope) {
   await transactionDone(tx);
 }
 
+export async function markCommandRejectedEnvelope(db, commandId, envelope) {
+  validEncryptedResponse(envelope);
+  const stored = { encrypted: true, envelope };
+  const tx = db.transaction("commands", "readwrite");
+  const store = tx.objectStore("commands");
+  const current = await requestResult(store.get(commandId));
+  if (!current) {
+    tx.abort();
+    throw new Error("COMMAND_NOT_FOUND");
+  }
+  if (current.syncState === "REJECTED") {
+    if (JSON.stringify(current.rejectionResponse) !== JSON.stringify(stored)) {
+      tx.abort();
+      throw new Error("REJECTION_ALREADY_FINAL");
+    }
+    await transactionDone(tx);
+    return;
+  }
+  if (current.syncState !== "READY") {
+    tx.abort();
+    throw new Error("COMMAND_NOT_READY");
+  }
+  store.put({ ...current, syncState: "REJECTED", rejectionResponse: stored });
+  await transactionDone(tx);
+}
+
 export async function acknowledgeAcceptedCommandEnvelope(db, commandId, envelope) {
   validEncryptedResponse(envelope);
   const tx = db.transaction(["commands", "evidence"], "readwrite");
