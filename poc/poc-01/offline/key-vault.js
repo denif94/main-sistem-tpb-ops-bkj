@@ -111,14 +111,8 @@ export async function createAndStoreOfflineKey(db, keyId, passphrase, context) {
   validateIdentity(keyId, context);
   const secret = validatePassphrase(passphrase);
   const rawKey = cryptoApi().getRandomValues(new Uint8Array(KEY_LENGTH_BYTES));
+  const envelope = await wrapRawKey(rawKey, secret, keyId, context, 1);
   const key = await importDataKey(rawKey);
-  const envelope = await wrapRawKey(
-    new Uint8Array(await cryptoApi().subtle.exportKey("raw", key)),
-    secret,
-    keyId,
-    context,
-    1
-  );
   const entry = {
     keyId,
     userId: context.userId,
