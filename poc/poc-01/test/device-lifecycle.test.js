@@ -44,7 +44,7 @@ async function request(path, subject, body, deviceId = null) {
     authorization: "Bearer " + token,
     "content-type": "application/json"
   };
-  if (deviceId) headers["x-pttpb-device-id"] = deviceId;
+  if (deviceId) headers["x-device-id"] = deviceId;
   return worker.fetch(new Request("https://local.test" + path, {
     method: "POST", headers, body: JSON.stringify(body)
   }), workerEnv);
