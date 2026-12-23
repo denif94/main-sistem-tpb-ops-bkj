@@ -114,15 +114,16 @@ A local simulation is not proof of actual hosted D1 metering. Hosted testing rem
 
 ## 7. Current status
 
-### Latest validated local snapshot — Run #122
+### Latest validated local snapshot — Run #139
 
-GitHub Actions Run #122 (`51202642615`) completed successfully:
+GitHub Actions Run #139 (`51203649215`) completed successfully:
 
 - Existing POC-01 local Workers D1-compatible tests: 17/17.
-- PT TPB DDL and command receipt/idempotency tests: 28/28 (16 DDL + 12 command receipt).
+- PT TPB DDL, command receipt/idempotency, and local R2 attachment tests: 34/34 (16 DDL + 12 receipt + 6 R2).
 - IndexedDB outbox tests: 9/9.
+- Local R2 attachment protocol tests: 6/6; no hosted R2 calls.
 - Real Chromium offline-storage checks: 6/6.
-- Total: 54 automated tests and 6 browser checks passed.
+- Total: 60 automated tests and 6 browser checks passed.
 
 Key measured paths in the same local D1-compatible environment:
 
@@ -146,7 +147,7 @@ Additional correctness evidence:
 - All measurements above are local Workers D1-compatible or real-browser tests, not hosted D1 metering.
 - Ten-actor lifecycle is a synthetic SQL model, not production Worker handlers or the complete Ticket Report workflow.
 - The complete daily workload across Ticketing/Reports, KKH, SK24J, P2H, and other modules has not been simulated end-to-end.
-- Actual IndexedDB-to-Worker sync, R2 uploads, server-side attachment hash verification, resumable uploads, and orphan cleanup remain unimplemented.
+- Actual IndexedDB-to-Worker sync and production Worker upload endpoints remain unimplemented. R2 upload/hash behavior is only tested against a local R2 emulator; resumable uploads, hosted R2 quotas, and orphan cleanup remain unproven.
 - Full authorization middleware, Supervisor dispatch, competency administration, role/scope changes, and Superuser recovery are not end-to-end tested.
 - Daily aggregate projections against the 3.5M Rows Read / 70K Rows Written ceilings remain pending.
 
