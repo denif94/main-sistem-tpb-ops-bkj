@@ -114,7 +114,7 @@ The initial 80–150 Tickets/day and 8–10 concurrent Ticketing users remain se
 
 ## Latest local CI evidence
 
-GitHub Actions Run #343 on commit 64d579b completed successfully:
+GitHub Actions Run #355 on commit 2a0b359 completed successfully:
 - DDL syntax/core validator: PASS.
 - POC-01 local suite: 43/43.
 - Base DDL/command/Worker suite: 69/69.
@@ -123,7 +123,7 @@ GitHub Actions Run #343 on commit 64d579b completed successfully:
 - Real Chromium offline-storage checks: 10/10.
 - Total: 148 automated tests plus 10 browser checks.
 
-This run validates the source snapshot at commit 64d579b. Later documentation-only audit updates require their own CI run before this tracker is considered the latest tested branch snapshot.
+This run validates the source snapshot at commit 2a0b359, including the explicit legacy Wrangler config filename and removal of the ambiguous default wrangler.jsonc.
 
 ## Overall conclusion
 
