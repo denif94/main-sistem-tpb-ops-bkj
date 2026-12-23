@@ -61,9 +61,11 @@ Not tested:
 
 The HS256 key is generated per test run and masked in Actions logs. It is a test credential, not a production identity architecture.
 
-## 5. Post-test containment
+## 5. Follow-up failure and post-test containment
 
-The hosted workflow must redeploy the test Worker with both `ENABLE_TEST_METRICS=false` and `SYNC_API_ENABLED=false` after the smoke run. This disables test inspection/auth-diagnostic endpoints and the sync API. The isolated D1 database remains available for review; it contains synthetic records only.
+A later follow-up run [#7](https://github.com/denif94/app-development-roadmap/actions/runs/51244213994) recreated the isolated D1 schema and fixtures but stopped at the test-only authentication diagnostic with `SIGNATURE_INVALID`. No sync command was submitted in that failed run. The root cause of the Worker/runner signing-secret mismatch is not yet established; the next iteration adds secret fingerprints (not the secret itself) and a propagation delay for diagnosis.
+
+Despite the test failure, the workflow's post-test lockdown step succeeded. It redeployed the Worker with both `ENABLE_TEST_METRICS=false` and `SYNC_API_ENABLED=false`, disabling test inspection/auth-diagnostic endpoints and the sync API. The current hosted Worker is therefore locked down. The successful Run #6 database and the Run #7 synthetic database remain isolated; earlier failed smoke databases were deleted.
 
 ## 6. Gate decision
 
