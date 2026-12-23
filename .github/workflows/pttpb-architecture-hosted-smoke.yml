@@ -3,7 +3,7 @@ name: PT TPB Architecture Hosted Sync Smoke
 on:
   push:
     branches:
-      - architecture/pttpb-redesign-stage-1
+      - fix/phase-1-timestamp-units
     paths:
       - "poc/poc-01/hosted-smoke/trigger.txt"
 
