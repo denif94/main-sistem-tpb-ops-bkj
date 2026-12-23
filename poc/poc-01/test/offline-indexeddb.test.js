@@ -220,6 +220,35 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
   });
 
 
+
+  it("recovers cleanly after an interrupted IndexedDB write and database reopen", async () => {
+    const originalAdd = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function(value, key) {
+      if (this.name === "evidence") {
+        throw new DOMException("Synthetic interrupted write", "AbortError");
+      }
+      return originalAdd.call(this, value, key);
+    };
+    try {
+      await expect(enqueueCommand(db, packet(
+        "cmd-interrupted", "ticket-interrupted", "photo-interrupted", 60
+      ))).rejects.toThrow("OFFLINE_STORAGE_TRANSACTION_ABORTED");
+    } finally {
+      IDBObjectStore.prototype.add = originalAdd;
+    }
+
+    expect(await getCommand(db, "cmd-interrupted")).toBeUndefined();
+    expect(await getEvidence(db, "photo-interrupted")).toBeUndefined();
+    closeOfflineStore(db);
+    db = await openOfflineStore(dbName);
+    expect(await getCommand(db, "cmd-interrupted")).toBeUndefined();
+    expect(await getEvidence(db, "photo-interrupted")).toBeUndefined();
+
+    await enqueueCommand(db, packet("cmd-after-interruption", "ticket-after-interruption", "photo-after-interruption", 61));
+    expect((await getCommand(db, "cmd-after-interruption")).syncState).toBe("READY");
+  });
+
+
   it("rolls back the whole local enqueue when an evidence key collides", async () => {
     await enqueueCommand(db, packet("cmd-original", "ticket-original", "photo-duplicate"));
     await expect(
