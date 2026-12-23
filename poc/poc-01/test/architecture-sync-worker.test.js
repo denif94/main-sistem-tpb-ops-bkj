@@ -188,6 +188,62 @@ describe("architecture sync Worker endpoint — local D1-compatible runtime", ()
     expect(ticketA.status).toBe("PENDING");
     expect(ticketB.status).toBe("IN_PROGRESS");
   });
+
+  it("allows only one distinct concurrent command to transition the same Ticket version", async () => {
+    const identity = await seedTicket("sync-ticket-concurrent-distinct");
+    const first = await command("sync-ticket-concurrent-distinct", "test-sync-concurrent-a");
+    const second = await command("sync-ticket-concurrent-distinct", "test-sync-concurrent-b");
+    const responses = await Promise.all([
+      send(identity, [first]),
+      send(identity, [second])
+    ]);
+    const bodies = await Promise.all(responses.map(response => response.json()));
+    const outcomes = bodies.map(body => body.results[0].outcome).sort();
+    expect(outcomes).toEqual(["ACCEPTED", "CONFLICT"]);
+
+    const ticket = await db.prepare(
+      "SELECT status, version FROM tickets WHERE ticket_id=?"
+    ).bind("sync-ticket-concurrent-distinct").first();
+    expect(ticket).toEqual({ status: "PENDING", version: 2 });
+
+    const events = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_events WHERE ticket_id=? AND event_type='SUBMIT_PENDING'"
+    ).bind("sync-ticket-concurrent-distinct").first();
+    const receipts = await db.prepare(
+      "SELECT COUNT(*) AS n, SUM(CASE WHEN outcome='ACCEPTED' THEN 1 ELSE 0 END) AS accepted FROM command_receipts WHERE entity_id=?"
+    ).bind("sync-ticket-concurrent-distinct").first();
+    const activeClaims = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_claims WHERE ticket_id=? AND state='ACTIVE'"
+    ).bind("sync-ticket-concurrent-distinct").first();
+    const activeExecutions = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_executions WHERE ticket_id=? AND ended_at IS NULL"
+    ).bind("sync-ticket-concurrent-distinct").first();
+    expect(events.n).toBe(1);
+    expect(receipts).toEqual({ n: 2, accepted: 1 });
+    expect(activeClaims.n).toBe(0);
+    expect(activeExecutions.n).toBe(0);
+  });
+
+  it("replays identical concurrent command IDs without duplicate events or receipts", async () => {
+    const identity = await seedTicket("sync-ticket-concurrent-identical");
+    const cmd = await command("sync-ticket-concurrent-identical", "test-sync-concurrent-identical");
+    const responses = await Promise.all([
+      send(identity, [cmd]),
+      send(identity, [cmd])
+    ]);
+    const bodies = await Promise.all(responses.map(response => response.json()));
+    expect(bodies.every(body => body.results[0].outcome === "ACCEPTED")).toBe(true);
+
+    const events = await db.prepare(
+      "SELECT COUNT(*) AS n FROM ticket_events WHERE command_id=?"
+    ).bind("test-sync-concurrent-identical").first();
+    const receipts = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE command_id=?"
+    ).bind("test-sync-concurrent-identical").first();
+    expect(events.n).toBe(1);
+    expect(receipts.n).toBe(1);
+  });
+
 });
 
 
