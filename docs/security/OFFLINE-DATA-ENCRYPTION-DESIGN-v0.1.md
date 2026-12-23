@@ -74,12 +74,12 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #169 on the architecture branch:
-- 21 legacy POC tests passed.
+GitHub Actions run #175 on the architecture branch:
+- 27 legacy POC tests passed.
 - 34 DDL/command-protocol tests passed.
-- 18 IndexedDB tests passed, including AES-GCM and five offline key-vault tests.
+- 19 IndexedDB tests passed, including AES-GCM and five offline key-vault tests.
 - 7 Chromium browser checks passed, including offline key unlock and decryption after a full page reload.
-- Total: 78 automated tests and 7 browser checks passed.
+- Total: 80 automated tests and 7 browser checks passed.
 
 The latest test also verifies that ciphertext is stored only once per evidence item and that a wrong key, altered evidence bytes, or changed evidence identity fails decryption.
 
