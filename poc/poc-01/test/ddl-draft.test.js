@@ -164,12 +164,16 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     await expect(run("DELETE FROM mobilization_events WHERE mobilization_event_id='be1'")).rejects.toThrow();
 
     await run(
+      "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["u-device-audit", "auth-device-audit", "EMP-AUDIT", "Device Audit User", "TECHNICIAN", "ACTIVE", 1, 1]
+    );
+    await run(
       "INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)",
-      ["dev-audit", "u1", "Audit test device", "ACTIVE", 53, null, null, null, null]
+      ["dev-audit", "u-device-audit", "Audit test device", "ACTIVE", 53, null, null, null, null]
     );
     await run(
       "INSERT INTO device_events (device_event_id, device_id, user_id, event_type, actor_user_id, occurred_at, reason_code, command_id, metadata_json) VALUES (?,?,?,?,?,?,?,?,?)",
-      ["de1", "dev-audit", "u1", "DEVICE_REGISTERED", "u1", 54, null, "cmd-device-register", null]
+      ["de1", "dev-audit", "u-device-audit", "DEVICE_REGISTERED", "u1", 54, null, "cmd-device-register", null]
     );
     await expect(run("UPDATE device_events SET event_type='DEVICE_REVOKED' WHERE device_event_id='de1'")).rejects.toThrow();
     await expect(run("DELETE FROM device_events WHERE device_event_id='de1'")).rejects.toThrow();

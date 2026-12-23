@@ -100,10 +100,12 @@ def main():
     must_fail("Batch event DELETE guard", lambda: db.execute(
         "DELETE FROM mobilization_events WHERE mobilization_event_id='be1'"))
 
+    db.execute("INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+               ("u-device-audit", "auth-device-audit", "EMP-AUDIT", "Device Audit User", "TECHNICIAN", "ACTIVE", 1, 1))
     db.execute("INSERT INTO devices (device_id, user_id, device_label, status, registered_at) VALUES (?,?,?,?,?)",
-               ("dev-audit", "u1", "Audit test device", "ACTIVE", 1))
+               ("dev-audit", "u-device-audit", "Audit test device", "ACTIVE", 1))
     db.execute("INSERT INTO device_events (device_event_id, device_id, user_id, event_type, actor_user_id, occurred_at, reason_code, command_id, metadata_json) VALUES (?,?,?,?,?,?,?,?,?)",
-               ("de1", "dev-audit", "u1", "DEVICE_REGISTERED", "u1", 1, None, "cmd-device-register", None))
+               ("de1", "dev-audit", "u-device-audit", "DEVICE_REGISTERED", "u1", 1, None, "cmd-device-register", None))
     must_fail("Device event UPDATE guard", lambda: db.execute(
         "UPDATE device_events SET event_type='DEVICE_REVOKED' WHERE device_event_id='de1'"))
     must_fail("Device event DELETE guard", lambda: db.execute(

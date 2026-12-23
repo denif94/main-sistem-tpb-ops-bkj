@@ -1,4 +1,5 @@
 import { verifyFirebaseIdToken } from "./firebase-id-token.js";
+import { registerDevice, revokeDevice } from "./device-lifecycle-handler.js";
 
 const encoder = new TextEncoder();
 
@@ -330,17 +331,30 @@ export default {
     }
     const isSyncRequest = request.method === "POST" && url.pathname === "/api/v1/sync/commands"
       && env.SYNC_API_ENABLED !== "false";
+    const isDeviceRegisterRequest = request.method === "POST" && url.pathname === "/api/v1/devices/register"
+      && env.DEVICE_API_ENABLED === "true";
+    const isDeviceRevokeRequest = request.method === "POST" && url.pathname === "/api/v1/devices/revoke"
+      && env.DEVICE_API_ENABLED === "true";
     const isTestInspect = request.method === "GET" && url.pathname === "/api/v1/test/inspect"
       && env.ENABLE_TEST_METRICS === "true";
     const isAuthDiagnostic = request.method === "GET" && url.pathname === "/api/v1/test/auth"
       && env.ENABLE_TEST_METRICS === "true";
     if (isAuthDiagnostic) return json(await diagnoseAuthentication(request, env));
-    if (!isSyncRequest && !isTestInspect) {
+    if (!isSyncRequest && !isDeviceRegisterRequest && !isDeviceRevokeRequest && !isTestInspect) {
       return json({ ok: false, code: "NOT_FOUND" }, 404);
     }
 
     const claims = await authenticate(request, env);
     if (!claims) return json({ ok: false, code: "UNAUTHORIZED" }, 401);
+
+    if (isDeviceRegisterRequest) {
+      let registrationBody;
+      try { registrationBody = await request.json(); }
+      catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+      const registration = await registerDevice(env.DDL_DB, claims, registrationBody);
+      return json(registration.body, registration.status);
+    }
+
     const deviceId = env.ENVIRONMENT === "test" && env.AUTH_MODE === "test-hs256"
       ? claims.device_id : request.headers.get("x-pttpb-device-id");
     if (typeof deviceId !== "string" || !deviceId.trim() || deviceId.length > 128) {
@@ -348,30 +362,16 @@ export default {
     }
     const actor = await resolveActor(env.DDL_DB, claims, deviceId);
     if (!actor) return json({ ok: false, code: "DEVICE_OR_USER_INACTIVE" }, 403);
-    if (actor.role !== "TECHNICIAN") return json({ ok: false, code: "ROLE_NOT_ALLOWED" }, 403);
 
-    if (isTestInspect) {
-      const ticketId = url.searchParams.get("ticketId");
-      if (!ticketId || ticketId.length > 128) return json({ ok: false, code: "INVALID_TICKET_ID" }, 400);
-      const result = await env.DDL_DB.prepare(`
-        SELECT t.ticket_id, t.status, t.version,
-          (SELECT COUNT(*) FROM ticket_claims tc
-            WHERE tc.ticket_id = t.ticket_id AND tc.state = 'ACTIVE') AS active_claims,
-          (SELECT COUNT(*) FROM ticket_executions te
-            WHERE te.ticket_id = t.ticket_id AND te.ended_at IS NULL) AS active_executions,
-          (SELECT COUNT(*) FROM ticket_events ev
-            WHERE ev.ticket_id = t.ticket_id) AS event_count
-        FROM tickets t
-        WHERE t.ticket_id = ?
-          AND EXISTS (
-            SELECT 1 FROM user_location_scopes s
-            WHERE s.user_id = ? AND s.work_location_id = t.work_location_id
-              AND s.status = 'ACTIVE' AND s.valid_from <= ?
-              AND (s.valid_until IS NULL OR s.valid_until > ?)
-          )
-      `).bind(ticketId, actor.user_id, Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000)).first();
-      return result ? json({ ok: true, ticket: result }) : json({ ok: false, code: "NOT_FOUND_OR_FORBIDDEN" }, 404);
+    if (isDeviceRevokeRequest) {
+      let revocationBody;
+      try { revocationBody = await request.json(); }
+      catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+      const revocation = await revokeDevice(env.DDL_DB, actor, deviceId, revocationBody);
+      return json(revocation.body, revocation.status);
     }
+
+    if (actor.role !== "TECHNICIAN") return json({ ok: false, code: "ROLE_NOT_ALLOWED" }, 403);
 
     let body;
     try { body = await request.json(); }
