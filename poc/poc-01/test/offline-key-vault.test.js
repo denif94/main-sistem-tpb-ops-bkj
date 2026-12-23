@@ -60,6 +60,12 @@ afterEach(async () => {
 });
 
 describe("PT TPB offline key vault prototype", () => {
+
+  it("rejects short PIN-like unlock secrets before deriving a wrapping key", async () => {
+    await expect(createAndStoreOfflineKey(db, keyId, "123456", context))
+      .rejects.toThrow("OFFLINE_UNLOCK_SECRET_TOO_SHORT");
+  });
+
   it("stores only a passphrase-wrapped per-device key and restores the same key after database reopen", async () => {
     const originalKey = await createAndStoreOfflineKey(db, keyId, passphrase, context);
     const originalCiphertextProof = await encryptProof(originalKey);
