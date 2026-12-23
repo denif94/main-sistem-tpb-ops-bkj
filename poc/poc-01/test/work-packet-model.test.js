@@ -130,8 +130,7 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
     console.log("WORK_PACKET_DDL_COST", JSON.stringify({
       simulation: "local Workers D1-compatible DDL experiment; not hosted D1",
       packetInsert: { rowsRead: result.meta?.rows_read ?? null, rowsWritten: result.meta?.rows_written ?? null },
-      payloadBytes: new TextEncoder().encode(packet.payload_json).byteLength,
-      attachmentMetadataRows: 3
+      payloadBytes: new TextEncoder().encode(packet.payload_json).byteLength
     }));
   });
 
@@ -161,15 +160,27 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
 
   it("links evidence only to the same Ticket and prevents changes after packet submission", async () => {
     await insertPacket({ id: "wp-packet-link", executionId: "wp-e2", ticketId: "wp-t2" });
+    const attachmentMetadataResult = await insertAttachment("wp-a4", "wp-t2");
     const linkResult = await run(attachmentLinkSql, [
-      "wp-link-1", "wp-packet-link", "wp-t2", "wp-a2", "INSTALL", "PHOTO", "STEP_PHOTO", 120
+      "wp-link-1", "wp-packet-link", "wp-t2", "wp-a4", "INSTALL", "PHOTO", "STEP_PHOTO", 120
     ]);
     expect(linkResult.meta?.changes).toBe(1);
+    console.log("WORK_PACKET_EVIDENCE_DDL_COST", JSON.stringify({
+      simulation: "local Workers D1-compatible DDL experiment; not hosted D1",
+      attachmentMetadataInsert: {
+        rowsRead: attachmentMetadataResult.meta?.rows_read ?? null,
+        rowsWritten: attachmentMetadataResult.meta?.rows_written ?? null
+      },
+      packetAttachmentLinkInsert: {
+        rowsRead: linkResult.meta?.rows_read ?? null,
+        rowsWritten: linkResult.meta?.rows_written ?? null
+      }
+    }));
     await expect(run(attachmentLinkSql, [
       "wp-link-cross-ticket", "wp-packet-link", "wp-t2", "wp-a1", "INSTALL", "PHOTO", "STEP_PHOTO", 121
     ])).rejects.toThrow();
     await expect(run(attachmentLinkSql, [
-      "wp-link-duplicate", "wp-packet-link", "wp-t2", "wp-a2", "INSTALL", "PHOTO", "STEP_PHOTO", 122
+      "wp-link-duplicate", "wp-packet-link", "wp-t2", "wp-a4", "INSTALL", "PHOTO", "STEP_PHOTO", 122
     ])).rejects.toThrow();
 
     await run(
