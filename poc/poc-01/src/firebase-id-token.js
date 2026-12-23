@@ -27,7 +27,7 @@ async function loadJwks(url, fetchImpl, force = false) {
   if (!value || !Array.isArray(value.keys) || value.keys.length < 1) {
     throw new Error("INVALID_JWKS_DOCUMENT");
   }
-  const maxAge = Number(response.headers.get("cache-control")?.match(/max-age=(\\d+)/i)?.[1] ?? 300);
+  const maxAge = Number(response.headers.get("cache-control")?.match(/max-age=([0-9]+)/i)?.[1] ?? 300);
   const ttlMs = Math.max(60, Math.min(Number.isFinite(maxAge) ? maxAge : 300, 3600)) * 1000;
   jwksCache.set(url, { value, expiresAt: now + ttlMs });
   return value;
