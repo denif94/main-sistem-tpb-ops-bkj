@@ -100,6 +100,15 @@ def main():
     must_fail("Batch event DELETE guard", lambda: db.execute(
         "DELETE FROM mobilization_events WHERE mobilization_event_id='be1'"))
 
+    db.execute("INSERT INTO devices (device_id, user_id, device_label, status, registered_at) VALUES (?,?,?,?,?)",
+               ("dev-audit", "u1", "Audit test device", "ACTIVE", 1))
+    db.execute("INSERT INTO device_events (device_event_id, device_id, user_id, event_type, actor_user_id, occurred_at, reason_code, command_id, metadata_json) VALUES (?,?,?,?,?,?,?,?,?)",
+               ("de1", "dev-audit", "u1", "DEVICE_REGISTERED", "u1", 1, None, "cmd-device-register", None))
+    must_fail("Device event UPDATE guard", lambda: db.execute(
+        "UPDATE device_events SET event_type='DEVICE_REVOKED' WHERE device_event_id='de1'"))
+    must_fail("Device event DELETE guard", lambda: db.execute(
+        "DELETE FROM device_events WHERE device_event_id='de1'"))
+
     violations = db.execute("PRAGMA foreign_key_check").fetchall()
     assert not violations, f"foreign key violations: {violations}"
 
@@ -110,14 +119,14 @@ def main():
         "user_location_scopes", "tickets", "ticket_claims", "ticket_executions",
         "mobilization_batches", "mobilization_ticket_memberships",
         "ticket_events", "mobilization_events", "attachments", "devices",
-        "command_receipts",
+        "device_events", "command_receipts",
     }
     assert required <= tables, f"missing tables: {sorted(required - tables)}"
     assert "ticket_groups" not in tables, "legacy Ticket Group table must not return"
 
     print("PASS: DDL parses and all schema objects are created.")
     print("PASS: active claim, execution, and Batch membership uniqueness.")
-    print("PASS: Ticket and Batch event append-only guards.")
+    print("PASS: Ticket, Batch, and Device event append-only guards.")
     print("PASS: foreign_key_check returned no violations.")
     print("LIMIT: stock SQLite only; D1/Workers compatibility and quota costs remain unproven.")
 

@@ -527,6 +527,32 @@ CREATE TABLE devices (
   )
 );
 
+CREATE TABLE device_events (
+  device_event_id TEXT PRIMARY KEY,
+  device_id       TEXT NOT NULL,
+  user_id         TEXT NOT NULL,
+  event_type      TEXT NOT NULL
+                  CHECK (event_type IN ('DEVICE_REGISTERED', 'DEVICE_REVOKED')),
+  actor_user_id   TEXT NOT NULL,
+  occurred_at     INTEGER NOT NULL,
+  reason_code     TEXT,
+  command_id      TEXT NOT NULL,
+  metadata_json   TEXT,
+  FOREIGN KEY (device_id, user_id)
+    REFERENCES devices(device_id, user_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  UNIQUE (device_id, command_id),
+  CHECK (length(trim(command_id)) > 0),
+  CHECK (
+    (event_type = 'DEVICE_REGISTERED' AND reason_code IS NULL)
+    OR
+    (event_type = 'DEVICE_REVOKED' AND reason_code IS NOT NULL
+      AND length(trim(reason_code)) > 0)
+  )
+);
+
 CREATE TABLE command_receipts (
   receipt_id       TEXT PRIMARY KEY,
   actor_user_id    TEXT NOT NULL,
@@ -599,6 +625,9 @@ CREATE INDEX ix_attachments_ticket_state
 CREATE INDEX ix_attachments_user_skill_state
   ON attachments(user_skill_id, upload_state, created_at);
 
+CREATE INDEX ix_device_events_user_occurred
+  ON device_events(user_id, occurred_at DESC, device_event_id);
+
 CREATE INDEX ix_command_receipts_created
   ON command_receipts(created_at);
 
@@ -626,6 +655,18 @@ CREATE TRIGGER trg_mobilization_events_no_delete
 BEFORE DELETE ON mobilization_events
 BEGIN
   SELECT RAISE(ABORT, 'mobilization_events are append-only');
+END;
+
+CREATE TRIGGER trg_device_events_no_update
+BEFORE UPDATE ON device_events
+BEGIN
+  SELECT RAISE(ABORT, 'device_events are append-only');
+END;
+
+CREATE TRIGGER trg_device_events_no_delete
+BEFORE DELETE ON device_events
+BEGIN
+  SELECT RAISE(ABORT, 'device_events are append-only');
 END;
 
 -- ---------------------------------------------------------------------------

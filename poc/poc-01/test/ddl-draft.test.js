@@ -81,7 +81,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       "user_location_scopes", "ticket_types", "skills", "ticket_skill_requirements",
       "user_skills", "tickets", "ticket_claims", "ticket_executions",
       "mobilization_batches", "mobilization_ticket_memberships", "ticket_events",
-      "mobilization_events", "attachments", "devices", "command_receipts"
+      "mobilization_events", "attachments", "devices", "device_events", "command_receipts"
     ]) expect(names.has(name), "missing table " + name).toBe(true);
     expect(names.has("ticket_groups")).toBe(false);
     const count = await db.prepare("SELECT COUNT(*) AS n FROM tickets").first();
@@ -162,6 +162,17 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     )).rejects.toThrow();
     await expect(run("UPDATE mobilization_events SET event_type='ALTERED' WHERE mobilization_event_id='be1'")).rejects.toThrow();
     await expect(run("DELETE FROM mobilization_events WHERE mobilization_event_id='be1'")).rejects.toThrow();
+
+    await run(
+      "INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["dev-audit", "u1", "Audit test device", "ACTIVE", 53, null, null, null, null]
+    );
+    await run(
+      "INSERT INTO device_events (device_event_id, device_id, user_id, event_type, actor_user_id, occurred_at, reason_code, command_id, metadata_json) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["de1", "dev-audit", "u1", "DEVICE_REGISTERED", "u1", 54, null, "cmd-device-register", null]
+    );
+    await expect(run("UPDATE device_events SET event_type='DEVICE_REVOKED' WHERE device_event_id='de1'")).rejects.toThrow();
+    await expect(run("DELETE FROM device_events WHERE device_event_id='de1'")).rejects.toThrow();
   });
 
   it("rejects cross-Customer Work Location references and duplicate idempotency receipts", async () => {
