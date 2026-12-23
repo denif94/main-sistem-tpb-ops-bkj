@@ -34,10 +34,14 @@ function putEntry(entry) {
   });
 }
 
-async function roundTrip(key, value = "encrypted offline payload") {
+async function encryptProof(key, value = "encrypted offline payload") {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(value));
-  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+  return { iv, ciphertext };
+}
+
+async function decryptProof(key, proof) {
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: proof.iv }, key, proof.ciphertext);
   return new TextDecoder().decode(plaintext);
 }
 
@@ -58,7 +62,7 @@ afterEach(async () => {
 describe("PT TPB offline key vault prototype", () => {
   it("stores only a passphrase-wrapped per-device key and restores the same key after database reopen", async () => {
     const originalKey = await createAndStoreOfflineKey(db, keyId, passphrase, context);
-    const originalCiphertextProof = await roundTrip(originalKey);
+    const originalCiphertextProof = await encryptProof(originalKey);
     const entry = await readEntry(keyId);
 
     expect(entry.userId).toBe(context.userId);
@@ -74,7 +78,7 @@ describe("PT TPB offline key vault prototype", () => {
     db = await openOfflineStore(dbName);
     const restoredKey = await unlockOfflineKey(db, keyId, passphrase, context);
     expect(restoredKey.extractable).toBe(false);
-    expect(await roundTrip(restoredKey, originalCiphertextProof)).toBe(originalCiphertextProof);
+    expect(await decryptProof(restoredKey, originalCiphertextProof)).toBe("encrypted offline payload");
   });
 
   it("rejects a wrong passphrase and a different user or device identity", async () => {
@@ -91,13 +95,13 @@ describe("PT TPB offline key vault prototype", () => {
 
   it("rotates the unlock secret without changing the underlying data key", async () => {
     const originalKey = await createAndStoreOfflineKey(db, keyId, passphrase, context);
-    const proof = await roundTrip(originalKey);
+    const proof = await encryptProof(originalKey);
     await rotateOfflineKeyPassphrase(db, keyId, passphrase, nextPassphrase, context);
 
     await expect(unlockOfflineKey(db, keyId, passphrase, context))
       .rejects.toThrow("OFFLINE_KEY_UNLOCK_FAILED");
     const nextKey = await unlockOfflineKey(db, keyId, nextPassphrase, context);
-    expect(await roundTrip(nextKey, proof)).toBe(proof);
+    expect(await decryptProof(nextKey, proof)).toBe("encrypted offline payload");
     expect((await readEntry(keyId)).keyVersion).toBe(2);
   });
 
