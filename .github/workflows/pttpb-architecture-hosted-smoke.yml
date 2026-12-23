@@ -49,7 +49,9 @@ jobs:
               wrangler.sync-test.jsonc > wrangler.sync-test.local.jsonc
           echo "STAGE1_DB_NAME=$DB_NAME" >> "$GITHUB_ENV"
           echo "STAGE1_DB_ID=$DB_ID" >> "$GITHUB_ENV"
-          echo "AUTH_SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          SESSION_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$SESSION_SECRET"
+          echo "AUTH_SESSION_SECRET=$SESSION_SECRET" >> "$GITHUB_ENV"
 
       - name: Apply architecture DDL to isolated remote D1
         env:
