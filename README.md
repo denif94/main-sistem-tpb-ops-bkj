@@ -10,15 +10,19 @@ Repository dokumentasi, spesifikasi, dan pengembangan sistem operasional PT Tris
 ## Architecture and Data
 
 - [Architecture Specification](docs/architecture/ARCHITECTURE-SPECIFICATION.md)
-- [Free-Tier Cost Constraints](docs/architecture/FREE-TIER-COST-CONSTRAINTS.md)
+- [PT TPB Architecture Redesign Stage 1](docs/architecture/PT-TPB-ARCHITECTURE-REDESIGN-STAGE-1.md)
+- [D1 Query Budget and Simulation Plan](docs/architecture/PT-TPB-D1-QUERY-BUDGET-SIMULATION-PLAN-v0.1.md)
 - [Data Dictionary and ERD](docs/data/DATA-DICTIONARY-ERD.md)
 - [Permission Matrix](docs/security/PERMISSION-MATRIX.md)
+- [Offline Data Encryption Design](docs/security/OFFLINE-DATA-ENCRYPTION-DESIGN-v0.1.md)
 
 ## Workflow and API
 
 - [State and Transaction Specification](docs/workflow/STATE-TRANSACTION-SPECIFICATION.md)
 - [Stage Dictionary](docs/workflow/STAGE-DICTIONARY.md)
-- [API Specification](docs/api/API-SPECIFICATION.md)
+- [API Target Contract — Ticket-Centric](docs/api/API-TARGET-CONTRACT-TICKET-CENTRIC-v0.1.md)
+- [Offline Sync Protocol v0.2](docs/architecture/PT-TPB-OFFLINE-SYNC-PROTOCOL-v0.2.md)
+- [Legacy API Specification v1.0 — Historical](docs/api/API-SPECIFICATION.md)
 
 ## Migration, Testing and Operations
 
