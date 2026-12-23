@@ -3,5 +3,5 @@ node_modules/
 .env
 .env.*
 .dev.vars
-wrangler.local.jsonc
+wrangler.legacy-group.local.jsonc
 coverage/
