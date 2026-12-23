@@ -85,8 +85,13 @@ export async function encryptOfflinePacket(packet, key) {
     encryptedEvidence.push({
       localId: item.localId,
       sha256: item.sha256,
+      // Store ciphertext bytes once as Blob; keep only the IV/algorithm envelope metadata.
       blob: new Blob([blobEnvelope.ciphertext], { type: "application/octet-stream" }),
-      encryptedBlob: blobEnvelope,
+      encryptedBlob: {
+        algorithm: blobEnvelope.algorithm,
+        version: blobEnvelope.version,
+        iv: blobEnvelope.iv
+      },
       encryptedMetadata: metadataEnvelope
     });
   }
@@ -111,7 +116,10 @@ export async function decryptOfflineEvidence(record, key) {
   }
   const evidenceAad = `pttpb:offline:v1:evidence:${record.commandId}:${record.ticketId}:${record.localId}`;
   const [blobBytes, metadataBytes] = await Promise.all([
-    decryptBytes(record.encryptedBlob, key, evidenceAad + ":blob"),
+    decryptBytes({
+      ...record.encryptedBlob,
+      ciphertext: new Uint8Array(await record.blob.arrayBuffer())
+    }, key, evidenceAad + ":blob"),
     decryptBytes(record.encryptedMetadata, key, evidenceAad + ":metadata")
   ]);
   const metadata = JSON.parse(decoder.decode(metadataBytes));
