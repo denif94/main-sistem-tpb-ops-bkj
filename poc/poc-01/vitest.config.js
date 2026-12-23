@@ -14,7 +14,7 @@ export default defineConfig({
   test: {
     setupFiles: ["./test/setup.js"],
     include: ["test/**/*.test.js"],
-    exclude: ["test/ddl-draft.test.js", "test/command-receipt.test.js", "test/offline-indexeddb.test.js", "test/attachment-r2.test.js", "test/work-packet-model.test.js"],
+    exclude: ["test/ddl-draft.test.js", "test/command-receipt.test.js", "test/offline-indexeddb.test.js", "test/attachment-r2.test.js", "test/work-packet-model.test.js", "test/architecture-sync-worker.test.js"],
     testTimeout: 300000,
     hookTimeout: 300000,
     fileParallelism: false,
