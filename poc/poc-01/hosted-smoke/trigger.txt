@@ -1,3 +1,4 @@
 Trigger isolated hosted sync smoke only. Synthetic fixtures, two Tickets maximum, no stress/load test.
 Rerun after linking hosted smoke Execution fixtures to their active Claim IDs.
 Retry hosted smoke after local CI passed for corrected claim-linked fixtures.
+Diagnostic rerun after canonical-state assertion instrumentation.
