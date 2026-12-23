@@ -150,6 +150,6 @@ No active template data should be created until the applicable SOP and operation
 
 ## 10. Decision
 
-**Recommendation:** adopt the versioned Work Packet snapshot + separate attachment link design for the MVP, then test its D1 row cost locally before updating the DDL. Do not implement a Worker sync endpoint against the current DDL until this missing data model is resolved.
+**Recommendation:** adopt the versioned Work Packet snapshot + separate attachment link design as the MVP candidate. Keep the extension isolated until Ticket Types, checklist templates, and evidence requirements are approved; then fold it into a reviewed DDL v0.2 and repeat the complete workload simulation. Do not implement a Worker sync endpoint against the current base DDL until this data model is resolved.
 
 **Gate remains HOLD.** This document does not authorize production schema changes, hosted D1/R2 tests, deployment, paid services, KKH changes, or PR merge.
