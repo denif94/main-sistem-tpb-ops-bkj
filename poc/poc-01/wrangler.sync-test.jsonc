@@ -4,7 +4,8 @@
   "main": "src/architecture-sync-worker.js",
   "compatibility_date": "2026-12-22",
   "vars": {
-    "ENABLE_TEST_METRICS": "true"
+    "ENABLE_TEST_METRICS": "true",
+    "SYNC_API_ENABLED": "true"
   },
   "d1_databases": [
     {
