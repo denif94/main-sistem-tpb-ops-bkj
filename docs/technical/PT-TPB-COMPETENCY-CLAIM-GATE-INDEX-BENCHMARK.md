@@ -31,7 +31,7 @@ The SQL claim statement combines this predicate with user-active, Technician-rol
 | Optional requirement only | ALLOW | `required_flag=0` |
 | Verified record linked to inactive Skill master | DENY | Fail-closed configuration |
 
-Run #122 passed all nine expected outcomes.
+Run #139 passed all nine expected outcomes.
 
 ## 3. Index benchmark
 
@@ -58,12 +58,14 @@ No dedicated `ticket_skill_requirements` index is added; the benchmark has not s
 
 ## 4. Test evidence
 
-- CI Run #122: https://github.com/denif94/app-development-roadmap/actions/runs/51202642615
+- CI Run #139: https://github.com/denif94/app-development-roadmap/actions/runs/51203649215
 - DDL local Workers D1-compatible suite: 16/16.
 - Command receipt/idempotency suite: 12/12.
+- Local R2 attachment suite: 6/6.
 - Existing POC-01 local suite: 17/17.
 - IndexedDB outbox suite: 9/9.
 - Real Chromium offline storage checks: 6/6.
+- Combined total: 60 automated tests and 6 browser checks.
 
 ## 5. Limitations
 
