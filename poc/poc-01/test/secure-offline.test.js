@@ -65,6 +65,9 @@ describe("PT TPB encrypted offline outbox prototype", () => {
     expect(await storedEvidence.blob.text()).not.toContain("sensitive photo bytes");
     expect(storedEvidence.blob.type).toBe("application/octet-stream");
     expect(storedEvidence.encryptedMetadata.algorithm).toBe("AES-GCM");
+    expect(storedEvidence.encryptedBlob.algorithm).toBe("AES-GCM");
+    expect(storedEvidence.encryptedBlob).not.toHaveProperty("ciphertext");
+    expect(storedEvidence.blob.size).toBeGreaterThan(0);
     expect(storedEvidence).not.toHaveProperty("fileName");
     expect(storedEvidence).not.toHaveProperty("mediaType");
 
