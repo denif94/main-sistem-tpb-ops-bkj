@@ -3,7 +3,7 @@
 **Status:** Draft for architecture alignment; not approved for production implementation.  
 **Branch:** `architecture/pttpb-redesign-stage-1`  
 **Supersedes:** Ticket Group, Group Claim, and Group-centric offline-sync portions of `docs/api/API-SPECIFICATION.md`.  
-**Related:** Architecture Redesign Stage 1 v0.3, DDL Draft v0.1, Offline IndexedDB Outbox Protocol v0.1, R2 Attachment Protocol v0.1.
+**Related:** Architecture Redesign Stage 1 v0.3, DDL Draft v0.1, Offline Sync Protocol v0.2, R2 Attachment Protocol v0.1.
 
 ## 1. Purpose and authority
 
