@@ -99,7 +99,7 @@ async function readReceipt(db, actorId, deviceId, commandId) {
   `).bind(actorId, deviceId, commandId).first();
 }
 
-async function processCommand(db, actor, deviceId, command, payloadHash, now) {
+async function processCommand(db, actor, deviceId, command, payloadHash, now, includeTestMetrics = false) {
   const prior = await readReceipt(db, actor.user_id, deviceId, command.commandId);
   if (prior) {
     if (prior.command_type !== command.commandType || prior.payload_sha256 !== payloadHash) {
@@ -108,7 +108,9 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now) {
         outcome: "REJECTED", code: "IDEMPOTENCY_KEY_REUSED", replayed: false
       };
     }
-    return { ...JSON.parse(prior.response_json), replayed: true };
+    const replay = { ...JSON.parse(prior.response_json), replayed: true };
+    if (includeTestMetrics) replay.diagnostics = { commandBatchRowsRead: 0, commandBatchRowsWritten: 0, replayed: true };
+    return replay;
   }
 
   const ticketEventId = "evt-" + crypto.randomUUID();
@@ -230,7 +232,11 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now) {
   ];
 
   try {
-    await db.batch(statements);
+    const batchResults = await db.batch(statements);
+    var commandBatchMetrics = batchResults.reduce((total, result) => ({
+      rowsRead: total.rowsRead + Number(result.meta?.rows_read ?? result.meta?.rowsRead ?? 0),
+      rowsWritten: total.rowsWritten + Number(result.meta?.rows_written ?? result.meta?.rowsWritten ?? 0)
+    }), { rowsRead: 0, rowsWritten: 0 });
   } catch {
     const racedReceipt = await readReceipt(db, actor.user_id, deviceId, command.commandId);
     if (racedReceipt) {
@@ -240,7 +246,9 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now) {
           outcome: "REJECTED", code: "IDEMPOTENCY_KEY_REUSED", replayed: false
         };
       }
-      return { ...JSON.parse(racedReceipt.response_json), replayed: true };
+      const replay = { ...JSON.parse(racedReceipt.response_json), replayed: true };
+      if (includeTestMetrics) replay.diagnostics = { commandBatchRowsRead: 0, commandBatchRowsWritten: 0, replayed: true };
+      return replay;
     }
     return {
       ok: false, commandId: command.commandId, ticketId: command.ticketId,
@@ -250,7 +258,13 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now) {
 
   const receipt = await readReceipt(db, actor.user_id, deviceId, command.commandId);
   if (!receipt) throw new Error("COMMAND_RECEIPT_NOT_CREATED");
-  return JSON.parse(receipt.response_json);
+  const result = JSON.parse(receipt.response_json);
+  if (includeTestMetrics) result.diagnostics = {
+    commandBatchRowsRead: commandBatchMetrics?.rowsRead ?? 0,
+    commandBatchRowsWritten: commandBatchMetrics?.rowsWritten ?? 0,
+    replayed: false
+  };
+  return result;
 }
 
 export default {
@@ -293,7 +307,8 @@ export default {
       }
       try {
         results.push(await processCommand(
-          env.DDL_DB, actor, claims.device_id, command, actualHash, Math.floor(Date.now() / 1000)
+          env.DDL_DB, actor, claims.device_id, command, actualHash,
+          Math.floor(Date.now() / 1000), env.ENABLE_TEST_METRICS === "true"
         ));
       } catch {
         results.push({
