@@ -132,9 +132,15 @@ async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 10
         WHERE d.device_id = ? AND d.user_id = ? AND d.status = 'ACTIVE'
           AND d.registered_at = ? AND changes() = 1
         UNION ALL
-        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE changes() <> 1
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+        WHERE changes() <> 1 OR NOT EXISTS (
+          SELECT 1 FROM devices d
+          WHERE d.device_id = ? AND d.user_id = ? AND d.status = 'ACTIVE'
+            AND d.registered_at = ?
+        )
       `).bind(eventId, now, body.commandId,
-        JSON.stringify({ deviceLabel }), body.deviceId, user.user_id, now),
+        JSON.stringify({ deviceLabel }), body.deviceId, user.user_id, now,
+        body.deviceId, user.user_id, now),
 
       db.prepare(`
         INSERT INTO command_receipts (
@@ -146,9 +152,15 @@ async function registerDevice(db, claims, body, now = Math.floor(Date.now() / 10
         WHERE d.device_id = ? AND d.user_id = ? AND d.status = 'ACTIVE'
           AND d.registered_at = ? AND changes() = 1
         UNION ALL
-        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE changes() <> 1
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+        WHERE changes() <> 1 OR NOT EXISTS (
+          SELECT 1 FROM devices d
+          WHERE d.device_id = ? AND d.user_id = ? AND d.status = 'ACTIVE'
+            AND d.registered_at = ?
+        )
       `).bind(receiptId, body.commandId, commandType, payloadHash,
-        JSON.stringify(responseBody), now, body.deviceId, user.user_id, now)
+        JSON.stringify(responseBody), now, body.deviceId, user.user_id, now,
+        body.deviceId, user.user_id, now)
     ]);
 
     if (Number(batch[0]?.meta?.changes ?? 0) !== 1 ||
@@ -256,8 +268,14 @@ async function revokeDevice(db, actor, actorDeviceId, body, now = Math.floor(Dat
         WHERE d.device_id = ? AND d.status = 'REVOKED'
           AND d.revoked_by = ? AND d.revoked_at = ? AND changes() = 1
         UNION ALL
-        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE changes() <> 1
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+        WHERE changes() <> 1 OR NOT EXISTS (
+          SELECT 1 FROM devices d
+          WHERE d.device_id = ? AND d.status = 'REVOKED'
+            AND d.revoked_by = ? AND d.revoked_at = ?
+        )
       `).bind(eventId, actor.user_id, now, body.reasonCode, body.commandId,
+        body.targetDeviceId, actor.user_id, now,
         body.targetDeviceId, actor.user_id, now),
 
       db.prepare(`
@@ -269,8 +287,15 @@ async function revokeDevice(db, actor, actorDeviceId, body, now = Math.floor(Dat
         FROM devices d
         WHERE d.device_id = ? AND d.user_id = ? AND d.status = 'ACTIVE'
           AND changes() = 1
+        UNION ALL
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+        WHERE changes() <> 1 OR NOT EXISTS (
+          SELECT 1 FROM devices active_actor
+          WHERE active_actor.device_id = ? AND active_actor.user_id = ? AND active_actor.status = 'ACTIVE'
+        )
       `).bind(receiptId, actor.user_id, body.commandId, commandType, payloadHash,
-        body.targetDeviceId, JSON.stringify(responseBody), now, actorDeviceId, actor.user_id)
+        body.targetDeviceId, JSON.stringify(responseBody), now, actorDeviceId, actor.user_id,
+        actorDeviceId, actor.user_id)
     ]);
 
     if (Number(batch[0]?.meta?.changes ?? 0) !== 1 ||
