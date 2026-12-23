@@ -274,6 +274,7 @@ CREATE TABLE ticket_claims (
   ended_at        INTEGER,
   end_reason_code TEXT,
   version         INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  UNIQUE (claim_id, ticket_id, assigned_to),
   FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (requested_by) REFERENCES users(user_id)
@@ -303,6 +304,7 @@ CREATE UNIQUE INDEX ux_ticket_claims_one_active
 
 CREATE TABLE ticket_executions (
   execution_id  TEXT PRIMARY KEY,
+  claim_id      TEXT NOT NULL,
   ticket_id     TEXT NOT NULL,
   technician_id TEXT NOT NULL,
   started_by    TEXT NOT NULL,
@@ -311,6 +313,9 @@ CREATE TABLE ticket_executions (
   end_reason_code TEXT,
   version       INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (claim_id, ticket_id, technician_id)
+    REFERENCES ticket_claims(claim_id, ticket_id, assigned_to)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (technician_id) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -633,6 +638,40 @@ CREATE INDEX ix_command_receipts_created
 
 -- Audit/event history is append-only. These guards do not add row writes;
 -- they reject accidental mutation/deletion of historical business events.
+-- An Execution must start under the exact active Claim and assignee.
+-- Claim ownership cannot be released while its Execution remains active.
+CREATE TRIGGER trg_execution_requires_active_claim
+BEFORE INSERT ON ticket_executions
+WHEN NOT EXISTS (
+  SELECT 1 FROM ticket_claims tc
+  WHERE tc.claim_id = NEW.claim_id
+    AND tc.ticket_id = NEW.ticket_id
+    AND tc.assigned_to = NEW.technician_id
+    AND tc.state = 'ACTIVE'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'execution requires matching active claim');
+END;
+
+CREATE TRIGGER trg_execution_identity_immutable
+BEFORE UPDATE OF claim_id, ticket_id, technician_id ON ticket_executions
+BEGIN
+  SELECT RAISE(ABORT, 'execution ownership identity is immutable');
+END;
+
+CREATE TRIGGER trg_claim_cannot_release_with_active_execution
+BEFORE UPDATE OF state ON ticket_claims
+WHEN OLD.state = 'ACTIVE' AND NEW.state <> 'ACTIVE'
+  AND EXISTS (
+    SELECT 1 FROM ticket_executions te
+    WHERE te.ticket_id = OLD.ticket_id
+      AND te.claim_id = OLD.claim_id
+      AND te.ended_at IS NULL
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'end execution before releasing claim');
+END;
+
 CREATE TRIGGER trg_ticket_events_no_update
 BEFORE UPDATE ON ticket_events
 BEGIN
