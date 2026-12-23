@@ -356,7 +356,10 @@ export default {
       && env.SYNC_API_ENABLED === "true";
     const isDeviceRegisterRequest = request.method === "POST" && url.pathname === "/api/v1/devices/register"
       && env.DEVICE_API_ENABLED === "true";
-    const isDeviceRevokeRequest = request.method === "POST" && url.pathname === "/api/v1/devices/revoke"
+    const deviceRevokeMatch = request.method === "POST"
+      ? url.pathname.match(/^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/i)
+      : null;
+    const isDeviceRevokeRequest = Boolean(deviceRevokeMatch)
       && env.DEVICE_API_ENABLED === "true";
     const isTestInspect = request.method === "GET" && url.pathname === "/api/v1/test/inspect"
       && env.ENABLE_TEST_METRICS === "true";
@@ -390,6 +393,9 @@ export default {
       let revocationBody;
       try { revocationBody = await request.json(); }
       catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+      if (revocationBody?.targetDeviceId !== deviceRevokeMatch[1]) {
+        return json({ ok: false, code: "DEVICE_ID_PATH_MISMATCH" }, 400);
+      }
       const revocation = await revokeDevice(env.DDL_DB, actor, deviceId, revocationBody);
       return json(revocation.body, revocation.status);
     }
