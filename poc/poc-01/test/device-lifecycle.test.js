@@ -38,6 +38,8 @@ async function seedDevice(userId, deviceId = crypto.randomUUID(), status = "ACTI
   return deviceId;
 }
 
+const revokePath = (deviceId) => "/api/v1/devices/" + deviceId + "/revoke";
+
 async function request(path, subject, body, deviceId = null) {
   const token = await createFirebaseTestToken(subject);
   const headers = {
@@ -231,7 +233,7 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     const targetDevice = await seedDevice(target.userId);
     const command = await revocationCommand(targetDevice, "DEVICE_LOST");
 
-    const response = await request("/api/v1/devices/revoke", admin.subject, command, adminDevice);
+    const response = await request(revokePath(targetDevice), admin.subject, command, adminDevice);
     expect(response.status).toBe(200);
     expect((await response.json()).outcome).toBe("REVOKED");
 
@@ -253,7 +255,7 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
       event_type: "DEVICE_REVOKED", actor_user_id: admin.userId, reason_code: "DEVICE_LOST"
     });
 
-    const replay = await request("/api/v1/devices/revoke", admin.subject, command, adminDevice);
+    const replay = await request(revokePath(targetDevice), admin.subject, command, adminDevice);
     expect(replay.status).toBe(200);
     expect((await replay.json()).replayed).toBe(true);
 
@@ -276,7 +278,7 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     `).run();
     let response;
     try {
-      response = await request("/api/v1/devices/revoke", admin.subject, command, adminDevice);
+      response = await request(revokePath(targetDevice), admin.subject, command, adminDevice);
     } finally {
       await db.prepare("DROP TRIGGER IF EXISTS test_fail_device_revoke_receipt").run();
     }
@@ -299,7 +301,7 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     const target = await seedUser("revoke-technician-target");
     const targetDevice = await seedDevice(target.userId);
     const command = await revocationCommand(targetDevice);
-    const response = await request("/api/v1/devices/revoke", technician.subject, command, technicianDevice);
+    const response = await request(revokePath(targetDevice), technician.subject, command, technicianDevice);
     expect(response.status).toBe(403);
     expect((await response.json()).code).toBe("ROLE_NOT_ALLOWED");
   });
@@ -308,7 +310,7 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     const admin = await seedUser("revoke-self", "SUPERUSER");
     const adminDevice = await seedDevice(admin.userId);
     const command = await revocationCommand(adminDevice);
-    const response = await request("/api/v1/devices/revoke", admin.subject, command, adminDevice);
+    const response = await request(revokePath(targetDevice), admin.subject, command, adminDevice);
     expect(response.status).toBe(403);
     expect((await response.json()).code).toBe("SELF_REVOCATION_NOT_ALLOWED");
   });
