@@ -30,7 +30,7 @@ This is preferred over Cloudflare Access as the default employee login dependenc
 
 The business rule is one ACTIVE device per user account.
 
-- Every API request in Firebase mode supplies `X-PTPB-Device-ID`.
+- Every API request in Firebase mode supplies `X-Device-Id`.
 - The Worker verifies that this device belongs to the authenticated Firebase UID's D1 user and remains ACTIVE.
 - A partial unique index enforces at most one ACTIVE device row per user.
 - Replacing a device requires an explicit audited revocation of the prior device before registering the replacement. Login from a second device must not silently revoke or replace the first.
