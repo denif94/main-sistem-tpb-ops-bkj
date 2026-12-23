@@ -260,15 +260,15 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
   it("rejects Batch membership when Customer or exact Work Location differs", async () => {
     await run(
       "INSERT INTO customers (customer_id, customer_code, customer_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
-      ["c3", "C-003", "Other Synthetic Customer", "ACTIVE", 1, 1]
+      ["c-batch-compat", "C-BATCH-COMPAT", "Other Synthetic Customer", "ACTIVE", 1, 1]
     );
     await run(
       "INSERT INTO work_locations (work_location_id, customer_id, location_code, location_name, site_name, area_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-      ["loc-c3", "c3", "LOC-C3", "Other Customer Location", "Site C3", "Area C3", "ACTIVE", 1, 1]
+      ["loc-batch-compat", "c-batch-compat", "LOC-BATCH-COMPAT", "Other Customer Location", "Site C3", "Area C3", "ACTIVE", 1, 1]
     );
     const ticketSql = "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
     await run(ticketSql, ["t-other-location", null, "c1", "loc02", "type1", "NORMAL", "QUEUED", "Other location", "u1", 90, 90, null, 1, null, null, null, null]);
-    await run(ticketSql, ["t-other-customer", null, "c3", "loc-c3", "type1", "NORMAL", "QUEUED", "Other customer", "u1", 91, 91, null, 1, null, null, null, null]);
+    await run(ticketSql, ["t-other-customer", null, "c-batch-compat", "loc-batch-compat", "type1", "NORMAL", "QUEUED", "Other customer", "u1", 91, 91, null, 1, null, null, null, null]);
     await run(
       "INSERT INTO mobilization_batches (batch_id, batch_ref, customer_id, work_location_id, team_id, pic_user_id, status, origin_code, return_point_code, created_by, created_at, updated_at, version, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       ["b-compat", null, "c1", "loc01", "team1", "u1", "OPEN", "BASE", "BASE", "u1", 92, 92, 1, null, null]
