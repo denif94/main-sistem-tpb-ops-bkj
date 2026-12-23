@@ -8,7 +8,7 @@
 
 The DDL remains a useful core-schema draft, but it is **not ready for implementation or hosted D1 testing**. The central Ticket/Claim/Execution/Batch separation is consistent with the approved business rules. Several operational details still require query-level validation and policy configuration.
 
-Current structure contains 21 tables, 24 indexes (10 unique/partial-unique and 14 non-unique), and 6 append-only event triggers. The DDL is kept under `docs/architecture/`; it is not a migration and has only been loaded in the isolated local D1-compatible test runtime, never in hosted or production D1.
+Current structure contains 21 tables, 24 indexes (10 unique/partial-unique and 14 non-unique), and 15 triggers: 6 append-only event guards plus 9 lifecycle/relationship integrity guards. The DDL is kept under `docs/architecture/`; it is not a migration and has only been loaded in the isolated local D1-compatible test runtime, never in hosted or production D1.
 
 ## 2. Findings and required treatment
 
