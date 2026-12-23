@@ -105,7 +105,7 @@ describe("PT TPB browser-local IndexedDB outbox prototype", () => {
     await createLegacyV1Database(dbName);
 
     db = await openOfflineStore(dbName);
-    expect(db.version).toBe(2);
+    expect(db.version).toBe(3);
 
     const command = await getCommand(db, "legacy-command");
     const evidence = await getEvidence(db, "legacy-photo");
