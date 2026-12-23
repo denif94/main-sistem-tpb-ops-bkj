@@ -149,6 +149,10 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
   });
 
   it("binds each Execution to the exact Claim and assignee", async () => {
+    await run(
+      "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["u2", "auth-u2", "EMP-002", "Synthetic Other Technician", "TECHNICIAN", "ACTIVE", 1, 1]
+    );
     const ticketId = "t-claim-execution-binding";
     await run(
       "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
