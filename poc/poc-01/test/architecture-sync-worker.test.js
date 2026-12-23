@@ -85,19 +85,28 @@ describe("architecture sync Worker endpoint — local D1-compatible runtime", ()
     expect(body.results[0].version).toBe(2);
     const ticket = await db.prepare("SELECT status, version, pending_reason_code FROM tickets WHERE ticket_id = ?")
       .bind("sync-ticket-accepted").first();
-    expect(ticket).toEqual({ status: "PENDING", version: 2, pending_reason_code: "WAITING_PARTS" });
+    expect(ticket.status).toBe("PENDING");
+    expect(ticket.version).toBe(2);
+    expect(ticket.pending_reason_code).toBe("WAITING_PARTS");
+    expect(ticket.updated_at).toBeGreaterThan(1_000_000_000_000);
     const execution = await db.prepare("SELECT ended_at, end_reason_code FROM ticket_executions WHERE ticket_id = ?")
       .bind("sync-ticket-accepted").first();
     expect(execution.end_reason_code).toBe("SUBMIT_PENDING");
+    expect(execution.ended_at).toBeGreaterThan(1_000_000_000_000);
     const claim = await db.prepare("SELECT state, end_reason_code FROM ticket_claims WHERE ticket_id = ?")
       .bind("sync-ticket-accepted").first();
     expect(claim).toEqual({ state: "RELEASED", end_reason_code: "SUBMIT_PENDING" });
-    const events = await db.prepare("SELECT COUNT(*) AS n FROM ticket_events WHERE command_id = ?")
+    const claimTimestamp = await db.prepare("SELECT ended_at FROM ticket_claims WHERE ticket_id = ?")
+      .bind("sync-ticket-accepted").first();
+    expect(claimTimestamp.ended_at).toBeGreaterThan(1_000_000_000_000);
+    const events = await db.prepare("SELECT COUNT(*) AS n, MAX(occurred_at) AS occurred_at FROM ticket_events WHERE command_id = ?")
       .bind("test-sync-accepted").first();
-    const receipts = await db.prepare("SELECT COUNT(*) AS n FROM command_receipts WHERE command_id = ?")
+    const receipts = await db.prepare("SELECT COUNT(*) AS n, MAX(created_at) AS created_at FROM command_receipts WHERE command_id = ?")
       .bind("test-sync-accepted").first();
     expect(events.n).toBe(1);
+    expect(events.occurred_at).toBeGreaterThan(1_000_000_000_000);
     expect(receipts.n).toBe(1);
+    expect(receipts.created_at).toBeGreaterThan(1_000_000_000_000);
   });
 
   it("replays an identical command without duplicate state, event, or receipt writes", async () => {
