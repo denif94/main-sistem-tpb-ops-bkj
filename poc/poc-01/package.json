@@ -13,7 +13,7 @@
     "test:offline": "vitest run --config vitest.offline.config.js",
     "test:browser": "node scripts/offline-browser-smoke.mjs",
     "test:workpacket": "vitest run --config vitest.workpacket.config.js",
-    "deploy:legacy-group-test-worker": "wrangler deploy --env test --config wrangler.local.jsonc"
+    "deploy:legacy-group-test-worker": "wrangler deploy --env test --config wrangler.legacy-group.local.jsonc"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
