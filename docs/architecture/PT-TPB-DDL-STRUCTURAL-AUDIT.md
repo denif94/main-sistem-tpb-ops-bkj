@@ -194,9 +194,9 @@ Competency lookup, active Batch discovery, and exact recommendation ordering sti
 
 No KKH, production database, live PT TPB data, paid service, or hosted D1 resource was touched by these tests.
 
-### Latest isolated repair-branch validation — Run #343
+### Latest isolated repair-branch validation — Run #355
 
-GitHub Actions Run #343 on branch fix/phase-1-timestamp-units, commit 64d579b, completed successfully:
+GitHub Actions Run #355 on branch fix/phase-1-timestamp-units, commit 2a0b359, completed successfully:
 - DDL syntax/core validator: PASS.
 - POC-01 local suite: 43/43.
 - Base DDL/command/Worker suite: 69/69.
