@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pttpb-stage1-sync-smoke",
+  "main": "src/architecture-sync-worker.js",
+  "compatibility_date": "2026-12-22",
+  "vars": {
+    "ENABLE_TEST_METRICS": "true"
+  },
+  "d1_databases": [
+    {
+      "binding": "DDL_DB",
+      "database_name": "REPLACE_WITH_STAGE1_DATABASE_NAME",
+      "database_id": "REPLACE_WITH_STAGE1_DATABASE_ID"
+    }
+  ]
+}
