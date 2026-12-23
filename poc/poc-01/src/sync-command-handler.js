@@ -356,7 +356,7 @@ export default {
     }
 
     const deviceId = env.ENVIRONMENT === "test" && env.AUTH_MODE === "test-hs256"
-      ? claims.device_id : request.headers.get("x-pttpb-device-id");
+      ? claims.device_id : request.headers.get("x-device-id");
     if (typeof deviceId !== "string" || !deviceId.trim() || deviceId.length > 128) {
       return json({ ok: false, code: "DEVICE_REQUIRED" }, 403);
     }
