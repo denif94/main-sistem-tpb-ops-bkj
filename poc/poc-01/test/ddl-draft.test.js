@@ -101,13 +101,25 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     )).rejects.toThrow();
 
     await run(
-      "INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?)",
-      ["exec1", ticketId, "u1", "u1", 12, null, null, 1]
+      "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["exec1", "claim1", ticketId, "u1", "u1", 12, null, null, 1]
     );
     await expect(run(
-      "INSERT INTO ticket_executions (execution_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?)",
-      ["exec2", ticketId, "u1", "u1", 13, null, null, 1]
+      "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["exec2", "claim1", ticketId, "u1", "u1", 13, null, null, 1]
     )).rejects.toThrow();
+    await expect(run(
+      "UPDATE ticket_claims SET state='RELEASED', ended_at=?, end_reason_code=? WHERE claim_id=?",
+      [14, "TEST_RELEASE", "claim1"]
+    )).rejects.toThrow();
+    await run(
+      "UPDATE ticket_executions SET ended_at=?, end_reason_code=? WHERE execution_id=?",
+      [15, "TEST_END", "exec1"]
+    );
+    await run(
+      "UPDATE ticket_claims SET state='RELEASED', ended_at=?, end_reason_code=? WHERE claim_id=?",
+      [16, "TEST_RELEASE", "claim1"]
+    );
 
     for (const [batchId, createdAt] of [["b1", 20], ["b2", 30]]) {
       await run(
@@ -134,6 +146,30 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     );
     const status = await db.prepare("SELECT status FROM tickets WHERE ticket_id=?").bind(ticketId).first();
     expect(status.status).toBe("QUEUED");
+  });
+
+  it("binds each Execution to the exact Claim and assignee", async () => {
+    const ticketId = "t-claim-execution-binding";
+    await run(
+      "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      [ticketId, null, "c1", "loc01", "type1", "NORMAL", "IN_PROGRESS", "Claim binding fixture", "u1", 60, 60, null, 1, null, null, null, null]
+    );
+    await run(
+      "INSERT INTO ticket_claims (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      ["claim-binding", ticketId, "SELF_CLAIM", "u1", "u1", null, "ACTIVE", 61, null, null, 1]
+    );
+    await expect(run(
+      "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["exec-wrong-assignee", "claim-binding", ticketId, "u2", "u1", 62, null, null, 1]
+    )).rejects.toThrow();
+    await expect(run(
+      "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["exec-no-claim", "missing-claim", ticketId, "u1", "u1", 62, null, null, 1]
+    )).rejects.toThrow();
+    await run(
+      "INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
+      ["exec-binding", "claim-binding", ticketId, "u1", "u1", 63, null, null, 1]
+    );
   });
 
   it("keeps business event history append-only and permits multiple events per entity version", async () => {
