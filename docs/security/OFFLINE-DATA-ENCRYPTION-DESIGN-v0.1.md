@@ -19,6 +19,7 @@ File: `poc/poc-01/offline/secure-outbox.js`
 - Unit tests reject wrong keys and detect evidence-byte tampering and evidence-identity mismatch.
 - `decryptOfflineCommand` and `decryptOfflineEvidence` require the caller to supply the session key.
 - The module does not store the CryptoKey in IndexedDB, localStorage, or sessionStorage.
+- The outbox stores only allowlisted conflict and acknowledgement fields; arbitrary server response fields are discarded to reduce local metadata exposure.
 - Wrong-key, ciphertext-tampering, and AAD identity-mismatch cases fail closed.
 
 ## 3. Key lifecycle boundary
@@ -69,10 +70,10 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #157 on the architecture branch:
+GitHub Actions run #160 on the architecture branch:
 - 21 legacy POC tests passed.
 - 34 DDL/command-protocol tests passed.
-- 13 IndexedDB tests passed, including 4 AES-GCM tests.
+- 13 IndexedDB tests passed, including 4 AES-GCM tests and allowlist checks for conflict/acknowledgement metadata.
 - 7 Chromium browser checks passed, including encrypted payload/photo storage, decryption with the in-memory session key, and locking encrypted records after reload when that key is no longer present.
 - Total: 68 automated tests and 7 browser checks passed.
 
