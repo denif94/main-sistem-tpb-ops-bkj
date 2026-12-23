@@ -108,6 +108,44 @@ describe("PT TPB encrypted offline outbox prototype", () => {
     await expect(decryptOfflineCommand(corrupted, key)).rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
   });
 
+  it("rejects a wrong key and detects evidence-byte or evidence-identity tampering", async () => {
+    const key = await createOfflineEncryptionKey();
+    const wrongKey = await createOfflineEncryptionKey();
+    const encrypted = await encryptOfflinePacket({
+      commandId: "secure-command-evidence",
+      ticketId: "secure-ticket-evidence",
+      commandType: "SUBMIT_WORK",
+      expectedVersion: 4,
+      payloadSha256: "e".repeat(64),
+      payload: { result: "private" },
+      createdAt: 126,
+      evidence: [{
+        localId: "secure-photo-evidence",
+        sha256: "f".repeat(64),
+        fileName: "private.jpg",
+        mediaType: "image/jpeg",
+        blob: new Blob(["private evidence bytes"], { type: "image/jpeg" })
+      }]
+    }, key);
+    await enqueueCommand(db, encrypted);
+    const record = await getEvidence(db, "secure-photo-evidence");
+
+    await expect(decryptOfflineEvidence(record, wrongKey))
+      .rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+
+    const bytes = new Uint8Array(await record.blob.arrayBuffer());
+    bytes[0] ^= 1;
+    await expect(decryptOfflineEvidence({
+      ...record,
+      blob: new Blob([bytes], { type: "application/octet-stream" })
+    }, key)).rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+
+    await expect(decryptOfflineEvidence({
+      ...record,
+      ticketId: "another-ticket"
+    }, key)).rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+  });
+
   it("does not persist the CryptoKey in IndexedDB", async () => {
     const key = await createOfflineEncryptionKey();
     const encrypted = await encryptOfflinePacket({
