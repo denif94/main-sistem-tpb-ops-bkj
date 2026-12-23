@@ -1,0 +1,128 @@
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { closeOfflineStore, enqueueCommand, getCommand, getEvidence, openOfflineStore } from "../offline/outbox-store.js";
+import {
+  createOfflineEncryptionKey,
+  decryptOfflineCommand,
+  decryptOfflineEvidence,
+  encryptOfflinePacket
+} from "../offline/secure-outbox.js";
+
+let db;
+let dbName;
+let serial = 0;
+
+beforeEach(async () => {
+  dbName = `pttpb-secure-offline-${++serial}`;
+  db = await openOfflineStore(dbName);
+});
+
+afterEach(async () => {
+  if (db) closeOfflineStore(db);
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(dbName);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+});
+
+function readAll(store) {
+  return new Promise((resolve, reject) => {
+    const request = store.getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+describe("PT TPB encrypted offline outbox prototype", () => {
+  it("stores only AES-GCM ciphertext for command payload, evidence bytes, and evidence metadata", async () => {
+    const key = await createOfflineEncryptionKey();
+    const original = {
+      commandId: "secure-command-1",
+      ticketId: "secure-ticket-1",
+      commandType: "SUBMIT_WORK",
+      expectedVersion: 7,
+      payloadSha256: "a".repeat(64),
+      payload: { finding: "confidential finding text", customerContact: "private contact" },
+      createdAt: 123,
+      evidence: [{
+        localId: "secure-photo-1",
+        sha256: "b".repeat(64),
+        fileName: "sensitive-site-photo.jpg",
+        mediaType: "image/jpeg",
+        blob: new Blob(["sensitive photo bytes"], { type: "image/jpeg" })
+      }]
+    };
+    const encrypted = await encryptOfflinePacket(original, key);
+    await enqueueCommand(db, encrypted);
+
+    const storedCommand = await getCommand(db, original.commandId);
+    const storedEvidence = await getEvidence(db, "secure-photo-1");
+    expect(storedCommand.payload.encrypted).toBe(true);
+    expect(storedCommand.payload.envelope.algorithm).toBe("AES-GCM");
+    expect(JSON.stringify(storedCommand)).not.toContain("confidential finding text");
+    expect(JSON.stringify(storedCommand)).not.toContain("private contact");
+    expect(await storedEvidence.blob.text()).not.toContain("sensitive photo bytes");
+    expect(storedEvidence.blob.type).toBe("application/octet-stream");
+    expect(storedEvidence.encryptedMetadata.algorithm).toBe("AES-GCM");
+    expect(storedEvidence).not.toHaveProperty("fileName");
+    expect(storedEvidence).not.toHaveProperty("mediaType");
+
+    const command = await decryptOfflineCommand(storedCommand, key);
+    const evidence = await decryptOfflineEvidence(storedEvidence, key);
+    expect(command).toEqual(original.payload);
+    expect(evidence.fileName).toBe("sensitive-site-photo.jpg");
+    expect(evidence.mediaType).toBe("image/jpeg");
+    expect(await evidence.blob.text()).toBe("sensitive photo bytes");
+  });
+
+  it("rejects a wrong session key and detects ciphertext or identity tampering", async () => {
+    const key = await createOfflineEncryptionKey();
+    const wrongKey = await createOfflineEncryptionKey();
+    const encrypted = await encryptOfflinePacket({
+      commandId: "secure-command-2", ticketId: "secure-ticket-2",
+      commandType: "SAVE_DRAFT", expectedVersion: 2,
+      payloadSha256: "c".repeat(64), payload: { note: "must stay private" },
+      createdAt: 124, evidence: []
+    }, key);
+    await enqueueCommand(db, encrypted);
+    const record = await getCommand(db, "secure-command-2");
+
+    await expect(decryptOfflineCommand(record, wrongKey)).rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+    await expect(decryptOfflineCommand({ ...record, ticketId: "other-ticket" }, key))
+      .rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+    const corrupted = {
+      ...record,
+      payload: {
+        ...record.payload,
+        envelope: {
+          ...record.payload.envelope,
+          ciphertext: new Uint8Array(record.payload.envelope.ciphertext)
+        }
+      }
+    };
+    corrupted.payload.envelope.ciphertext[0] ^= 1;
+    await expect(decryptOfflineCommand(corrupted, key)).rejects.toThrow("OFFLINE_DATA_DECRYPTION_FAILED");
+  });
+
+  it("does not persist the CryptoKey in IndexedDB", async () => {
+    const key = await createOfflineEncryptionKey();
+    const encrypted = await encryptOfflinePacket({
+      commandId: "secure-command-3", ticketId: "secure-ticket-3",
+      commandType: "SAVE_DRAFT", expectedVersion: 1,
+      payloadSha256: "d".repeat(64), payload: { draft: "encrypted" },
+      createdAt: 125, evidence: []
+    }, key);
+    await enqueueCommand(db, encrypted);
+
+    const tx = db.transaction(["commands", "evidence"]);
+    const [commands, evidence] = await Promise.all([
+      readAll(tx.objectStore("commands")),
+      readAll(tx.objectStore("evidence"))
+    ]);
+    const serialized = JSON.stringify({ commands, evidence });
+    expect(serialized).not.toContain("CryptoKey");
+    expect(commands[0].payload.encrypted).toBe(true);
+    expect(key.extractable).toBe(false);
+  });
+});
