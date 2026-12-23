@@ -93,7 +93,7 @@ Partial unique indexes that enforce business invariants are not optional perform
 
 ## 6. Current validation status
 
-Latest full local validation: GitHub Actions Run #122 (run ID `51202642615`) — **54 automated tests passed and 6 real-Chromium browser checks passed**.
+Latest full local validation: GitHub Actions Run #139 (run ID `51203649215`) — **60 automated tests passed and 6 real-Chromium browser checks passed**.
 
 - Existing POC-01 local Workers D1-compatible suite: 17/17.
 - PT TPB DDL and command-receipt suites: 28/28 (16 DDL tests + 12 receipt/idempotency tests).
