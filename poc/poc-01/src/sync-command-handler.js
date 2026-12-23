@@ -397,7 +397,7 @@ export default {
       }
       try {
         results.push(await processCommand(
-          env.DDL_DB, actor, claims.device_id, command, actualHash,
+          env.DDL_DB, actor, deviceId, command, actualHash,
           Math.floor(Date.now() / 1000), env.ENABLE_TEST_METRICS === "true"
         ));
       } catch (error) {
