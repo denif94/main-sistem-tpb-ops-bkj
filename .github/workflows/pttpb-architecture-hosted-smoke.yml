@@ -39,6 +39,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           DB_NAME="pttpb-stage1-sync-smoke-${GITHUB_RUN_ID}"
+          echo "STAGE1_DB_NAME=$DB_NAME" >> "$GITHUB_ENV"
           npx wrangler d1 create "$DB_NAME" > /tmp/pttpb-d1-create.log 2>&1
           cat /tmp/pttpb-d1-create.log
           DB_ID="$(grep -Eo '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' /tmp/pttpb-d1-create.log | head -n 1)"
@@ -46,7 +47,6 @@ jobs:
           sed -e "s/REPLACE_WITH_STAGE1_DATABASE_NAME/$DB_NAME/g" \
               -e "s/REPLACE_WITH_STAGE1_DATABASE_ID/$DB_ID/g" \
               wrangler.sync-test.jsonc > wrangler.sync-test.local.jsonc
-          echo "STAGE1_DB_NAME=$DB_NAME" >> "$GITHUB_ENV"
           echo "STAGE1_DB_ID=$DB_ID" >> "$GITHUB_ENV"
           SESSION_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$SESSION_SECRET"
@@ -96,20 +96,14 @@ jobs:
               wrangler.sync-test.local.jsonc > wrangler.sync-test.lockdown.jsonc
           npx wrangler deploy --config wrangler.sync-test.lockdown.jsonc
 
-      - name: Remove failed synthetic smoke databases
-        if: always() && steps.deploy.outputs.worker_url != ''
+      - name: Remove this run's failed synthetic smoke database
+        if: failure() && env.STAGE1_DB_NAME != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGE1_DB_NAME: ${{ env.STAGE1_DB_NAME }}
         run: |
-          for db in \
-            pttpb-stage1-sync-smoke-51242966517 \
-            pttpb-stage1-sync-smoke-51243156817 \
-            pttpb-stage1-sync-smoke-51243222558 \
-            pttpb-stage1-sync-smoke-51243353371 \
-            pttpb-stage1-sync-smoke-51244213994; do
-            npx wrangler d1 delete "$db" --skip-confirmation || echo "::warning::Could not remove synthetic failed database $db"
-          done
+          npx wrangler d1 delete "$STAGE1_DB_NAME" --skip-confirmation || echo "::warning::Could not remove failed synthetic database $STAGE1_DB_NAME"
 
       - name: Upload hosted smoke evidence
         if: always()
