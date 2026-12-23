@@ -143,6 +143,28 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     expect(count.n).toBe(1);
   });
 
+  it("serializes concurrent first-device registration attempts for one account", async () => {
+    const user = await seedUser("register-race");
+    const first = await registrationCommand();
+    const second = await registrationCommand();
+    const responses = await Promise.all([
+      request("/api/v1/devices/register", user.subject, first),
+      request("/api/v1/devices/register", user.subject, second)
+    ]);
+    const statuses = responses.map(response => response.status).sort((a,b)=>a-b);
+    expect(statuses).toEqual([201, 409]);
+    const active = await db.prepare(
+      "SELECT COUNT(*) AS n FROM devices WHERE user_id=? AND status='ACTIVE'"
+    ).bind(user.userId).first();
+    const events = await db.prepare(
+      "SELECT COUNT(*) AS n FROM device_events WHERE user_id=? AND event_type='DEVICE_REGISTERED'"
+    ).bind(user.userId).first();
+    const receipts = await db.prepare(
+      "SELECT COUNT(*) AS n FROM command_receipts WHERE actor_user_id=? AND command_type='REGISTER_DEVICE'"
+    ).bind(user.userId).first();
+    expect([active.n, events.n, receipts.n]).toEqual([1, 1, 1]);
+  });
+
   it("rejects a second active device instead of silently replacing the first", async () => {
     const user = await seedUser("register-conflict");
     await seedDevice(user.userId);

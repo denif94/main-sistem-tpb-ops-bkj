@@ -161,7 +161,8 @@ describe("architecture sync Worker endpoint — local D1-compatible runtime", ()
       DDL_DB: db,
       ENVIRONMENT: "test",
       FIREBASE_PROJECT_ID: firebaseTestProjectId,
-      AUTH_TEST_JWKS: JSON.stringify(testJwks)
+      AUTH_TEST_JWKS: JSON.stringify(testJwks),
+      SYNC_API_ENABLED: "true"
     });
     expect(invalid.status).toBe(401);
   });

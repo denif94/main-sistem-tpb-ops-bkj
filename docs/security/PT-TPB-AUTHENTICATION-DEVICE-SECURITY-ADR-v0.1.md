@@ -62,7 +62,7 @@ No self-sign-up may automatically create a Technician, Supervisor, Manager, or S
 
 The isolated hosted smoke harness still uses the former HS256 test token to avoid introducing Firebase project credentials into the POC workflow. That verifier is enabled only when both `ENVIRONMENT=test` and `AUTH_MODE=test-hs256` are explicitly configured in `wrangler.sync-test.jsonc`.
 
-Production/default Worker behavior is Firebase RS256 verification. The test-mode HMAC secret must never be copied into a production Worker configuration. The hosted workflow remains an isolated smoke harness, not production deployment.
+Production/default Worker behavior is Firebase RS256 verification. The sync API is disabled unless `SYNC_API_ENABLED=true`; device routes are disabled unless `DEVICE_API_ENABLED=true`. The isolated sync-test config explicitly enables only the sync route for its bounded smoke, and the workflow locks it back to false afterward. The test-mode HMAC secret must never be copied into a production Worker configuration. The hosted workflow remains an isolated smoke harness, not production deployment.
 
 ## 7. Security and cost risks
 
