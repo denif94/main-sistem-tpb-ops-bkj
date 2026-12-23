@@ -69,7 +69,7 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #156 on the architecture branch:
+GitHub Actions run #157 on the architecture branch:
 - 21 legacy POC tests passed.
 - 34 DDL/command-protocol tests passed.
 - 13 IndexedDB tests passed, including 4 AES-GCM tests.
