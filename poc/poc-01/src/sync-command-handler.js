@@ -82,43 +82,6 @@ async function authenticate(request, env) {
   }
 }
 
-async function diagnoseAuthentication(request, env) {
-  const authorization = request.headers.get("authorization") || "";
-  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  const parts = token.split(".");
-  const secretBytes = typeof env.AUTH_SESSION_SECRET === "string" ? encoder.encode(env.AUTH_SESSION_SECRET) : new Uint8Array();
-  const secretLength = secretBytes.length;
-  const secretDigest = secretLength ? await crypto.subtle.digest("SHA-256", secretBytes) : new Uint8Array();
-  const secretFingerprint = [...new Uint8Array(secretDigest)].map(value => value.toString(16).padStart(2, "0")).join("");
-  if (!token) return { valid: false, reason: "MISSING_BEARER", secretLength, secretFingerprint };
-  if (parts.length !== 3) return { valid: false, reason: "MALFORMED_TOKEN", secretLength, secretFingerprint };
-  if (secretLength < 32) return { valid: false, reason: "SESSION_SECRET_MISSING_OR_SHORT", secretLength, secretFingerprint };
-  try {
-    const header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
-    const claims = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
-    if (header.alg !== "HS256" || header.typ !== "JWT") {
-      return { valid: false, reason: "INVALID_HEADER", secretLength, secretFingerprint };
-    }
-    if (claims.iss !== "pttpb-auth" || claims.aud !== "pttpb-api" ||
-        typeof claims.sub !== "string" || typeof claims.device_id !== "string" ||
-        !Number.isSafeInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000) ||
-        !Number.isSafeInteger(claims.iat) || claims.iat > Math.floor(Date.now() / 1000) + 60) {
-      return { valid: false, reason: "INVALID_CLAIMS", secretLength, secretFingerprint };
-    }
-    const key = await crypto.subtle.importKey(
-      "raw", encoder.encode(env.AUTH_SESSION_SECRET),
-      { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
-    );
-    const valid = await crypto.subtle.verify(
-      "HMAC", key, base64UrlToBytes(parts[2]),
-      encoder.encode(parts[0] + "." + parts[1])
-    );
-    return { valid, reason: valid ? "VALID" : "SIGNATURE_INVALID", secretLength, secretFingerprint };
-  } catch {
-    return { valid: false, reason: "TOKEN_PARSE_OR_CRYPTO_ERROR", secretLength, secretFingerprint };
-  }
-}
-
 async function resolveActor(db, claims, deviceId) {
   return db.prepare(`
     SELECT u.user_id, u.role
@@ -363,9 +326,6 @@ export default {
       && env.DEVICE_API_ENABLED === "true";
     const isTestInspect = request.method === "GET" && url.pathname === "/api/v1/test/inspect"
       && env.ENABLE_TEST_METRICS === "true";
-    const isAuthDiagnostic = request.method === "GET" && url.pathname === "/api/v1/test/auth"
-      && env.ENABLE_TEST_METRICS === "true";
-    if (isAuthDiagnostic) return json(await diagnoseAuthentication(request, env));
     if (!isSyncRequest && !isDeviceRegisterRequest && !isDeviceRevokeRequest && !isTestInspect) {
       return json({ ok: false, code: "NOT_FOUND" }, 404);
     }
