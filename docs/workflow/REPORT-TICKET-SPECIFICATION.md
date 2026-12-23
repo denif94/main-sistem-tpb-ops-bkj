@@ -1,4 +1,4 @@
-> **DISCOVERY REFERENCE — REQUIRES TICKET-CENTRIC RECONCILIATION.** This document was imported from the Report Ticket discovery branch. Its Ticket Group, Group PIC, and Report-only Batch assumptions are historical and are not current implementation rules. In the target model, a Report is a Ticket Type; Ticket Groups do not exist, and Mobilization Batch is only a physical trip. Preserve useful Report fields, period rules, stages, output evidence, and recurrence concepts, but reconcile assignment, PIC, verification, and physical-trip applicability against [the Consolidated Engineering Baseline](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md) before implementation.
+> **RECONCILED DISCOVERY DRAFT — NOT APPROVED FOR IMPLEMENTATION.** This document follows the Ticket-centric target architecture. Historical Ticket Group/PIC/Report Batch concepts have been removed from the operative requirements. Open verifier and schedule decisions are tracked in [the Open Policy Decision Register](../reviews/PT-TPB-OPEN-POLICY-DECISION-REGISTER.md).
 
 # Report Ticket Specification — PT TPB Operational Management System
 
@@ -42,7 +42,7 @@ Report is a Ticket Type in the common Ticket entity. There is no Ticket Group en
 | Verifier | Must be an authorized internal user under the common Ticket verification permission model. Assignment timing and substitute rules remain unresolved; see POL-08 in the Open Policy Decision Register. |
 | Processor | Assigned through common Ticket ownership/claim mechanism |
 
-Requestor is an external request contact, not automatically an application user. PIC is the internal verifier and is not automatically the Requestor. Do not inherit a verifier from a Ticket Group; no such entity exists. Creator may be Technician, Supervisor, Manager, or Superuser. The Requestor remains an external contact snapshot and is not the verifier.
+Requestor is an external request contact, not automatically an application user. The internal verifier is not automatically the Requestor. Do not inherit a verifier from a group or from the Requestor. Creator may be Technician, Supervisor, Manager, or Superuser.
 
 ## 4. Reporting period rules
 
@@ -59,7 +59,7 @@ Report Ticket uses the common Ticket Status lifecycle: QUEUED, IN_PROGRESS, PEND
 
 1. **Start Work** — Processor starts the task under existing claim and lock rules.
 2. **Documentation** — record analysis notes, intermediate work, source references, and supporting files.
-3. **Complete Work** — submit the final result for automatic validation and PIC verification.
+3. **Complete Work** — submit the final result for automatic validation and authorized verification.
 
 Report work stages do not replace or create Ticket Status values. Completion validation requires at least one final output file or external link. Supported output types: XLSX, PDF, DOCX, CSV, image, or link. File uploads use the application's private evidence/storage rules. An external link is only a reference: the application validates its syntax but does not host, secure, or guarantee continued access to the remote resource.
 
@@ -82,11 +82,11 @@ A Report Ticket is created independently and is not attached to a Mobilization B
 
 Superuser can create, edit, activate, pause, and deactivate a schedule. MVP frequencies are Daily, Weekly, Monthly. Custom scheduled Reports are out of scope.
 
-Schedule fields: Schedule ID and Name; Report Type and Title Template; Frequency; selected weekdays for Daily; Lead Time in calendar days before Reporting Period starts; Start Date and optional End Date; Requestor Name and optional Contact; Request Source; Report Scope; PIC; optional Default Processor; Active/Paused/Inactive status; configuration version.
+Schedule fields: Schedule ID and Name; Report Type and Title Template; Frequency; selected weekdays for Daily; Lead Time in calendar days before Reporting Period starts; Start Date and optional End Date; Requestor Name and optional Contact; Request Source; Report Scope; verifier assignment policy (unresolved, POL-08); optional Default Processor; Active/Paused/Inactive status; configuration version.
 
 Daily schedule creates one Ticket for each selected weekday only. Weekdays use ISO values 1=Monday through 7=Sunday. At least one day is required. Default is Monday–Friday; Superuser may select all seven days or any subset. Weekly schedule creates one Ticket per Monday–Sunday reporting week. Monthly schedule creates one Ticket per calendar month. Lead Time determines when the Ticket is generated before the period begins.
 
-Each generated Ticket enters Queued; it is never auto-claimed, started, documented, completed, or closed. Processor may be preset or left unassigned for normal Claim. PIC is assigned from schedule configuration.
+Each generated Ticket enters Queued; it is never auto-claimed, started, documented, completed, or closed. Processor may be preset or left unassigned for normal Claim. Do not assign a verifier from schedule configuration until POL-08 is approved.
 
 Idempotency key is Schedule ID + normalized Reporting Period; at most one generated Ticket per schedule and period. A manual matching Ticket only produces a warning; it does not suppress a scheduled Ticket. If a previous period's Ticket remains unfinished, the next period's Ticket is still generated.
 
@@ -94,14 +94,14 @@ Pausing/deactivating stops future generation but does not delete issued Tickets.
 
 Missed scheduler runs use controlled catch-up for every missed eligible period, with a bounded batch per run, audit, and Superuser notification. Retries must be idempotent. Failed generation is logged and reported to Superuser; it must not create duplicate Tickets or consume a reference without successful Ticket creation.
 
-In-app notifications are MVP. Notify PIC and Superuser when a scheduled Ticket is generated; notify Processor when assigned/claimed. Remind PIC and Superuser about outstanding upcoming/overdue scheduled work. WhatsApp/email automation is out of scope.
+In-app notifications are MVP. Notify the designated authorized verifier (once its assignment policy is approved) and Superuser when a scheduled Ticket is generated; notify Processor when assigned/claimed. Remind the authorized verifier and Superuser about outstanding upcoming/overdue scheduled work. WhatsApp/email automation is out of scope.
 
 ## 9. Data and integrity rules
 
 - Requestor fields are immutable snapshots for the issued Ticket; later schedule edits do not change them.
 - Verifier changes, if supported, must use a common authorized assignment/change command with reason and audit; exact assignment policy remains open (POL-08).
 - Report Ticket cancellation is Superuser-only with mandatory reason.
-- Ticket, Group, and schedule references are stable and globally unique under common reference rules.
+- Ticket and schedule references are stable and globally unique under common reference rules.
 - Report Ticket status, ownership, verification, and audit changes use common atomic transaction/idempotency requirements.
 - Schedule versions are immutable once referenced by generated Tickets.
 - No automatic report-content generation or operational database analytics are included in this MVP.
@@ -131,5 +131,5 @@ In-app notifications are MVP. Notify PIC and Superuser when a scheduled Ticket i
 14. Editing a schedule does not alter previously generated Ticket snapshots.
 15. An unfinished prior-period Ticket does not block the next period's Ticket.
 16. Technician creation permission does not grant standard export or PIC verification permission.
-17. Every creation, schedule edit, generation, retry, catch-up, PIC change, cancellation, and verification is audited.
+17. Every creation, schedule edit, generation, retry, catch-up, verifier assignment/change (if enabled), cancellation, and verification is audited.
 18. All scheduler period calculations use WITA and mandatory recurring service cost remains Rp0.
