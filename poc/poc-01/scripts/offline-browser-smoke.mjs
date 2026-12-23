@@ -18,6 +18,7 @@ try {
   await page.evaluate(async () => {
     window.__pttpbOfflineStore = await import("/offline/outbox-store.js");
     window.__pttpbSecureOutbox = await import("/offline/secure-outbox.js");
+    window.__pttpbKeyVault = await import("/offline/key-vault.js");
   });
   await context.setOffline(true);
   const result = await page.evaluate(async () => {
@@ -49,7 +50,7 @@ try {
     const migrated = await openOfflineStore(name + "-legacy");
     const legacyCommand = await getCommand(migrated, "legacy-cmd");
     const legacyEvidence = await getEvidence(migrated, "legacy-photo");
-    if (migrated.version !== 2 || !legacyCommand.payload.kept || await legacyEvidence.blob.text() !== "legacy browser bytes") {
+    if (migrated.version !== 3 || !legacyCommand.payload.kept || await legacyEvidence.blob.text() !== "legacy browser bytes") {
       throw new Error("BROWSER_MIGRATION_DATA_LOSS");
     }
     results.push("version-1-to-2 migration preserved queued command and Blob");
@@ -100,8 +101,13 @@ try {
 
     const secureName = "pttpb-secure-browser-" + crypto.randomUUID();
     const secureDb = await openOfflineStore(secureName);
-    const { createOfflineEncryptionKey, encryptOfflinePacket, decryptOfflineCommand, decryptOfflineEvidence } = window.__pttpbSecureOutbox;
-    window.__pttpbSessionKey = await createOfflineEncryptionKey();
+    const { encryptOfflinePacket, decryptOfflineCommand, decryptOfflineEvidence } = window.__pttpbSecureOutbox;
+    const { createAndStoreOfflineKey } = window.__pttpbKeyVault;
+    const secureContext = { userId: "browser-user-01", deviceId: "browser-device-01" };
+    const unlockSecret = "PTTPB-browser-generated-recovery-secret-2026";
+    window.__pttpbSessionKey = await createAndStoreOfflineKey(
+      secureDb, "browser-offline-key-01", unlockSecret, secureContext
+    );
     const securePacket = await encryptOfflinePacket({
       commandId:"secure-cmd", ticketId:"secure-ticket", commandType:"SAVE_DRAFT",
       expectedVersion:1, payloadSha256:"e".repeat(64),
@@ -154,11 +160,24 @@ try {
         window.__pttpbSessionKey !== undefined) {
       throw new Error("BROWSER_RELOAD_ENCRYPTION_BOUNDARY_FAILED");
     }
-    const { decryptOfflineCommand } = await import("/offline/secure-outbox.js");
+    const { decryptOfflineCommand, decryptOfflineEvidence } = await import("/offline/secure-outbox.js");
+    const { unlockOfflineKey } = await import("/offline/key-vault.js");
     let locked = false;
     try { await decryptOfflineCommand(secureCommand, window.__pttpbSessionKey); }
     catch { locked = true; }
-    if (!locked) throw new Error("BROWSER_RELOAD_DID_NOT_LOCK_ENCRYPTED_DATA");
+    if (!locked) throw new Error("BROWSER_RELOAD_DID_NOT_REQUIRE_UNLOCK");
+    const restoredKey = await unlockOfflineKey(
+      secureDb,
+      "browser-offline-key-01",
+      "PTTPB-browser-generated-recovery-secret-2026",
+      { userId: "browser-user-01", deviceId: "browser-device-01" }
+    );
+    const restoredPayload = await decryptOfflineCommand(secureCommand, restoredKey);
+    const restoredEvidence = await decryptOfflineEvidence(secureEvidence, restoredKey);
+    if (restoredPayload.note !== "confidential browser-only text" ||
+        await restoredEvidence.blob.text() !== "private browser photo bytes") {
+      throw new Error("BROWSER_WRAPPED_KEY_RESTORE_FAILED");
+    }
     closeOfflineStore(secureDb);
     for (const dbName of [databaseName, databaseName + "-legacy", secureDatabaseName]) {
       await new Promise((resolve, reject) => {
@@ -167,7 +186,7 @@ try {
         request.onerror = () => reject(request.error);
       });
     }
-    return "IndexedDB command and Blob survived reload; encrypted records remained ciphertext and locked without the in-memory session key";
+    return "IndexedDB survived reload; encrypted data was locked until the per-device wrapped key was unlocked, then decrypted successfully";
   }, { databaseName: result.databaseName, secureDatabaseName: result.secureDatabaseName });
   result.checks.push(persistenceCheck);
   console.log(JSON.stringify({ browser:"Chromium", environment:"real browser with network emulation", passed:result.checks.length, checks:result.checks }, null, 2));
