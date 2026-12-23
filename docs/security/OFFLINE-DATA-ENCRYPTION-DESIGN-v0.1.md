@@ -74,16 +74,15 @@ A non-extractable Web Crypto key is not a substitute for device security or XSS 
 
 ## 7. Local validation evidence
 
-GitHub Actions run #194 on the architecture branch:
-- 28 POC tests passed.
-- 34 DDL/command-protocol tests passed.
-- 22 offline IndexedDB/key-vault tests passed.
+GitHub Actions run #197 on the architecture branch:
+- 32 POC tests passed.
+- 34 DDL/command-protocol and local R2 emulator tests passed.
+- 26 offline IndexedDB, encryption, key-vault, and sync-coordinator tests passed.
 - 10 Chromium browser checks passed, including wrapped-key unlock after reload, encrypted conflict/acknowledgement responses, quota-fault rollback, and interrupted-transaction recovery.
-- Total: 84 automated tests and 10 browser checks passed (94 checks combined).
-- Run: https://github.com/denif94/app-development-roadmap/actions/runs/51226061376
-- Evidence artifact: https://github.com/denif94/app-development-roadmap/actions/runs/51226061376/artifacts/17617363680
+- Total: 92 automated tests and 10 browser checks passed (102 checks combined).
+- Run: https://github.com/denif94/app-development-roadmap/actions/runs/51226153664
 
-The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict, terminal rejection, and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key. Quota and interrupted-write fault-injection tests verify stable error mapping, atomic rollback, and database reopen without partial records. They do not reproduce actual OS/browser process termination or physical storage exhaustion.
+The tests also verify that ciphertext is stored only once per evidence item; wrong keys, altered evidence bytes, changed record identity, wrong unlock secrets, and short PIN-like secrets are rejected. Conflict, terminal rejection, and acknowledgement response bodies remain ciphertext at rest and decrypt only with the correct session key. The local sync coordinator test covers per-Ticket ACCEPTED/CONFLICT/REJECTED outcomes, bounded pages, lost-ack replay with one simulated server-side effect, and response-ID validation; its transport is a mock adapter, not a production Worker. Quota and interrupted-write fault-injection tests verify stable error mapping, atomic rollback, and database reopen without partial records. They do not reproduce actual OS/browser process termination or physical storage exhaustion.
 
 This evidence is from local CI/Chromium and fake IndexedDB. It is not hosted Cloudflare D1/R2, production Worker integration, or physical-device validation. The key-vault and 600,000-iteration PBKDF2 setting still require performance and usability validation on supported Android devices.
 
