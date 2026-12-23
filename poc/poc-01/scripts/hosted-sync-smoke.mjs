@@ -86,6 +86,11 @@ try {
   assert(health.status === 200 && health.data.service === "pttpb-architecture-sync", "Worker health check failed");
   summary.checks.health = "PASS";
 
+  const authDiagnostic = await request("/api/v1/test/auth");
+  assert(authDiagnostic.status === 200 && authDiagnostic.data.valid === true,
+    "Hosted auth diagnostic failed: " + JSON.stringify(authDiagnostic));
+  summary.checks.sessionAuthentication = authDiagnostic.data.reason;
+
   const accepted = makeCommand("smoke-command-accepted", "smoke-ticket-accepted", 1, "WAITING_PARTS");
   const conflict = makeCommand("smoke-command-conflict", "smoke-ticket-conflict", 9, "WAITING_PARTS");
   const firstBatch = await request("/api/v1/sync/commands", { commands: [accepted, conflict] });
