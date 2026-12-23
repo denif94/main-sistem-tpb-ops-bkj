@@ -89,7 +89,7 @@ try {
   const accepted = makeCommand("smoke-command-accepted", "smoke-ticket-accepted", 1, "WAITING_PARTS");
   const conflict = makeCommand("smoke-command-conflict", "smoke-ticket-conflict", 9, "WAITING_PARTS");
   const firstBatch = await request("/api/v1/sync/commands", { commands: [accepted, conflict] });
-  assert(firstBatch.status === 200 && firstBatch.data.ok === true, "Sync batch HTTP response failed");
+  assert(firstBatch.status === 200 && firstBatch.data.ok === true, "Sync batch HTTP response failed: " + JSON.stringify(firstBatch));
   const acceptedResult = firstBatch.data.results.find(item => item.commandId === accepted.commandId);
   const conflictResult = firstBatch.data.results.find(item => item.commandId === conflict.commandId);
   assert(acceptedResult?.outcome === "ACCEPTED" && acceptedResult.version === 2, "Valid command was not accepted");
