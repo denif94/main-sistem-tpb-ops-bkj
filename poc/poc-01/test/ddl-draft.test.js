@@ -190,12 +190,16 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     )).rejects.toThrow();
 
     await run(
+      "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["u-device-receipt", "auth-device-receipt", "EMP-RECEIPT", "Receipt Device User", "TECHNICIAN", "ACTIVE", 1, 1]
+    );
+    await run(
       "INSERT INTO devices (device_id, user_id, device_label, status, registered_at, last_seen_at, revoked_at, revoked_by, revoke_reason_code) VALUES (?,?,?,?,?,?,?,?,?)",
-      ["dev1", "u1", "Synthetic device", "ACTIVE", 70, null, null, null, null]
+      ["dev1", "u-device-receipt", "Synthetic device", "ACTIVE", 70, null, null, null, null]
     );
     const receiptSql = "INSERT INTO command_receipts (receipt_id, actor_user_id, device_id, command_id, command_type, payload_sha256, outcome, entity_type, entity_id, response_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
-    await run(receiptSql, ["r1", "u1", "dev1", "cmd-unique", "CLAIM", "a".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 71]);
-    await expect(run(receiptSql, ["r2", "u1", "dev1", "cmd-unique", "CLAIM", "a".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 72])).rejects.toThrow();
+    await run(receiptSql, ["r1", "u-device-receipt", "dev1", "cmd-unique", "CLAIM", "a".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 71]);
+    await expect(run(receiptSql, ["r2", "u-device-receipt", "dev1", "cmd-unique", "CLAIM", "a".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 72])).rejects.toThrow();
   });
 
   it("allows only one concurrent Ticket transition for the same expected version", async () => {
