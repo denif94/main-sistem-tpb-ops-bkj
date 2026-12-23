@@ -306,11 +306,37 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     expect((await response.json()).code).toBe("ROLE_NOT_ALLOWED");
   });
 
+  it("rejects a revocation path whose device ID differs from the command target", async () => {
+    const admin = await seedUser("revoke-path-mismatch", "SUPERUSER");
+    const adminDevice = await seedDevice(admin.userId);
+    const target = await seedUser("revoke-path-target");
+    const targetDevice = await seedDevice(target.userId);
+    const otherTarget = await seedUser("revoke-path-other");
+    const otherDevice = await seedDevice(otherTarget.userId);
+    const command = await revocationCommand(targetDevice);
+    const response = await request(revokePath(otherDevice), admin.subject, command, adminDevice);
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe("DEVICE_ID_PATH_MISMATCH");
+    const state = await db.prepare("SELECT status FROM devices WHERE device_id=?")
+      .bind(targetDevice).first();
+    expect(state.status).toBe("ACTIVE");
+  });
+
+  it("does not expose the legacy device revocation route", async () => {
+    const admin = await seedUser("revoke-legacy-route", "SUPERUSER");
+    const adminDevice = await seedDevice(admin.userId);
+    const target = await seedUser("revoke-legacy-target");
+    const targetDevice = await seedDevice(target.userId);
+    const command = await revocationCommand(targetDevice);
+    const response = await request("/api/v1/devices/revoke", admin.subject, command, adminDevice);
+    expect(response.status).toBe(404);
+  });
+
   it("prevents a Superuser from revoking the device used for the request", async () => {
     const admin = await seedUser("revoke-self", "SUPERUSER");
     const adminDevice = await seedDevice(admin.userId);
     const command = await revocationCommand(adminDevice);
-    const response = await request(revokePath(targetDevice), admin.subject, command, adminDevice);
+    const response = await request(revokePath(adminDevice), admin.subject, command, adminDevice);
     expect(response.status).toBe(403);
     expect((await response.json()).code).toBe("SELF_REVOCATION_NOT_ALLOWED");
   });
