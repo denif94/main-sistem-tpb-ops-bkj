@@ -92,16 +92,28 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
       "SELECT user_id, status, device_label FROM devices WHERE device_id=?"
     ).bind(command.deviceId).first();
     expect(device).toEqual({ user_id: user.userId, status: "ACTIVE", device_label: "Chrome desktop" });
+    const registrationTime = await db.prepare(
+      "SELECT registered_at FROM devices WHERE device_id=?"
+    ).bind(command.deviceId).first();
+    expect(registrationTime.registered_at).toBeGreaterThan(1_000_000_000_000);
     const event = await db.prepare(
       "SELECT event_type, actor_user_id, command_id FROM device_events WHERE device_id=?"
     ).bind(command.deviceId).first();
     expect(event).toEqual({
       event_type: "DEVICE_REGISTERED", actor_user_id: user.userId, command_id: command.commandId
     });
+    const registrationEventTime = await db.prepare(
+      "SELECT occurred_at FROM device_events WHERE device_id=?"
+    ).bind(command.deviceId).first();
+    expect(registrationEventTime.occurred_at).toBeGreaterThan(1_000_000_000_000);
     const receipt = await db.prepare(
       "SELECT outcome, command_type FROM command_receipts WHERE actor_user_id=? AND device_id=? AND command_id=?"
     ).bind(user.userId, command.deviceId, command.commandId).first();
     expect(receipt).toEqual({ outcome: "ACCEPTED", command_type: "REGISTER_DEVICE" });
+    const registrationReceiptTime = await db.prepare(
+      "SELECT created_at FROM command_receipts WHERE actor_user_id=? AND device_id=? AND command_id=?"
+    ).bind(user.userId, command.deviceId, command.commandId).first();
+    expect(registrationReceiptTime.created_at).toBeGreaterThan(1_000_000_000_000);
   });
 
   it("rolls back a registration if the receipt insert fails", async () => {
@@ -229,6 +241,10 @@ describe("PT TPB device registration and revocation — local D1-compatible Work
     expect(revoked).toEqual({
       status: "REVOKED", revoked_by: admin.userId, revoke_reason_code: "DEVICE_LOST"
     });
+    const revocationTime = await db.prepare(
+      "SELECT revoked_at FROM devices WHERE device_id=?"
+    ).bind(targetDevice).first();
+    expect(revocationTime.revoked_at).toBeGreaterThan(1_000_000_000_000);
 
     const event = await db.prepare(
       "SELECT event_type, actor_user_id, reason_code FROM device_events WHERE device_id=?"
