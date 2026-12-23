@@ -6,7 +6,6 @@ on:
       - architecture/pttpb-redesign-stage-1
     paths:
       - "poc/poc-01/hosted-smoke/trigger.txt"
-      - ".github/workflows/pttpb-architecture-hosted-smoke.yml"
 
 permissions:
   contents: read
@@ -83,6 +82,17 @@ jobs:
           POC_BASE_URL: ${{ steps.deploy.outputs.worker_url }}
           AUTH_SESSION_SECRET: ${{ env.AUTH_SESSION_SECRET }}
         run: node scripts/hosted-sync-smoke.mjs
+
+      - name: Disable test-only sync and diagnostic endpoints
+        if: always() && steps.deploy.outputs.worker_url != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          sed -e 's/"ENABLE_TEST_METRICS": "true"/"ENABLE_TEST_METRICS": "false"/' \
+              -e 's/"SYNC_API_ENABLED": "true"/"SYNC_API_ENABLED": "false"/' \
+              wrangler.sync-test.local.jsonc > wrangler.sync-test.lockdown.jsonc
+          npx wrangler deploy --config wrangler.sync-test.lockdown.jsonc
 
       - name: Upload hosted smoke evidence
         if: always()
