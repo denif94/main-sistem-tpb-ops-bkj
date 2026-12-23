@@ -27,7 +27,7 @@ This models the initial concurrency assumption of 8–10 simultaneous Ticketing 
 
 ## 3. Run #94 result
 
-CI: https://github.com/denif94/app-development-roadmap/actions/runs/51202642615
+CI: https://github.com/denif94/app-development-roadmap/actions/runs/51203649215
 
 | Metric | Result |
 |---|---:|
