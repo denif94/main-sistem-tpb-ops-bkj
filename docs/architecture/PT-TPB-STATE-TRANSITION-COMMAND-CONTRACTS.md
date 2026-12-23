@@ -300,4 +300,4 @@ These are not guessed in the contract:
 - Sync strategy does not introduce an unmeasured global write hotspot.
 - Full-cycle local simulation meets 3.5M Rows Read / 70K Rows Written daily ceilings with reserve before any hosted D1 test.
 
-**This contract draft does not authorize DDL, application implementation, hosted D1 testing, production changes, KKH changes, PR merge, or paid services.**
+**This contract draft does not authorize production deployment, KKH changes, PR merge, or paid services. A later user-authorized two-Ticket hosted smoke validates only one Submit Pending prototype command; it does not authorize broad hosted stress testing or production rollout.**
