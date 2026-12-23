@@ -9,6 +9,7 @@ on:
       - consolidation/pttpb-mainline-2026-12-23
       - main
       - 'fix/**'
+# Run the local-only suite for isolated repair branches.
   workflow_dispatch:
 
 permissions:
