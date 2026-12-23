@@ -159,7 +159,8 @@ try {
     const {
       encryptOfflinePacket, decryptOfflineCommand, decryptOfflineEvidence,
       markEncryptedCommandConflict, decryptStoredConflictResponse,
-      acknowledgeEncryptedAcceptedCommand, decryptStoredAcknowledgement
+      acknowledgeEncryptedAcceptedCommand, decryptStoredAcknowledgement,
+      markEncryptedCommandRejected, decryptStoredRejectionResponse
     } = window.__pttpbSecureOutbox;
     const { createAndStoreOfflineKey } = window.__pttpbKeyVault;
     const secureContext = { userId: "browser-user-01", deviceId: "browser-device-01" };
@@ -221,7 +222,24 @@ try {
         (await decryptStoredAcknowledgement(secureAck, window.__pttpbSessionKey)).version !== 2) {
       throw new Error("BROWSER_ENCRYPTED_ACK_RESPONSE_FAILED");
     }
-    results.push("conflict and acknowledgement responses remained ciphertext in IndexedDB and decrypted only with the session key");
+    const rejectedPacket = await encryptOfflinePacket({
+      commandId:"secure-rejected-cmd", ticketId:"secure-rejected-ticket",
+      commandType:"SUBMIT_WORK", expectedVersion:1, payloadSha256:"3".repeat(64),
+      payload:{note:"submitted"}, createdAt:32, evidence:[]
+    }, window.__pttpbSessionKey);
+    await enqueueCommand(secureDb, rejectedPacket);
+    await markEncryptedCommandRejected(secureDb, "secure-rejected-cmd", {
+      ok:false, code:"VALIDATION_REJECTED", reasonCode:"EVIDENCE_POLICY_FAILED",
+      customerName:"PRIVATE REJECTED CUSTOMER"
+    }, window.__pttpbSessionKey);
+    const secureRejected = await getCommand(secureDb, "secure-rejected-cmd");
+    if (secureRejected.syncState !== "REJECTED" ||
+        !secureRejected.rejectionResponse.encrypted ||
+        JSON.stringify(secureRejected).includes("VALIDATION_REJECTED") ||
+        (await decryptStoredRejectionResponse(secureRejected, window.__pttpbSessionKey)).code !== "VALIDATION_REJECTED") {
+      throw new Error("BROWSER_ENCRYPTED_REJECTION_RESPONSE_FAILED");
+    }
+    results.push("terminal rejected response remained ciphertext and was excluded from the READY sync queue");
     closeOfflineStore(secureDb);
 
     closeOfflineStore(db);
@@ -246,19 +264,24 @@ try {
     const secureCommand = await getCommand(secureDb, "secure-cmd");
     const secureEvidence = await getEvidence(secureDb, "secure-photo");
     const secureAck = await getEvidence(secureDb, "secure-ack-photo");
+    const secureRejected = await getCommand(secureDb, "secure-rejected-cmd");
     if (!secureCommand?.payload?.encrypted ||
         JSON.stringify(secureCommand).includes("confidential browser-only text") ||
         JSON.stringify(secureCommand).includes("STALE_VERSION") ||
         !secureCommand.conflictResponse?.encrypted ||
         JSON.stringify(secureAck).includes("AWAITING_VERIFICATION") ||
         !secureAck?.commandResponse?.encrypted ||
+        secureRejected?.syncState !== "REJECTED" ||
+        !secureRejected?.rejectionResponse?.encrypted ||
+        JSON.stringify(secureRejected).includes("VALIDATION_REJECTED") ||
         await secureEvidence.blob.text() === "private browser photo bytes" ||
         window.__pttpbSessionKey !== undefined) {
       throw new Error("BROWSER_RELOAD_ENCRYPTION_BOUNDARY_FAILED");
     }
     const {
       decryptOfflineCommand, decryptOfflineEvidence,
-      decryptStoredConflictResponse, decryptStoredAcknowledgement
+      decryptStoredConflictResponse, decryptStoredAcknowledgement,
+      decryptStoredRejectionResponse
     } = await import("/offline/secure-outbox.js");
     const { unlockOfflineKey } = await import("/offline/key-vault.js");
     let locked = false;
@@ -275,9 +298,11 @@ try {
     const restoredEvidence = await decryptOfflineEvidence(secureEvidence, restoredKey);
     const restoredConflict = await decryptStoredConflictResponse(secureCommand, restoredKey);
     const restoredAck = await decryptStoredAcknowledgement(secureAck, restoredKey);
+    const restoredRejection = await decryptStoredRejectionResponse(secureRejected, restoredKey);
     if (restoredPayload.note !== "confidential browser-only text" ||
         await restoredEvidence.blob.text() !== "private browser photo bytes" ||
-        restoredConflict.code !== "STALE_VERSION" || restoredAck.version !== 2) {
+        restoredConflict.code !== "STALE_VERSION" || restoredAck.version !== 2 ||
+        restoredRejection.code !== "VALIDATION_REJECTED") {
       throw new Error("BROWSER_WRAPPED_KEY_RESTORE_FAILED");
     }
     closeOfflineStore(secureDb);
