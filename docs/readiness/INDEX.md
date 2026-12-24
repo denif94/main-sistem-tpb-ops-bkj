@@ -22,7 +22,7 @@
 | Ticket/Batch workflow | [State Machine v2.0](../workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) | Draft; open decisions |
 | Work stages/evidence | [Evidence Specification v0.1](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v0.1.md) | Partial; stage catalogue not frozen |
 | Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Consolidated draft |
-| API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) | Endpoint/semantic draft; JSON schemas incomplete |
+| API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) · [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Endpoint/semantic draft; schemas require review and completion |
 | Security | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Initial threat model; review pending |
 | Permissions | [Permission Matrix v2.0](../security/PERMISSION-MATRIX-v2.0.md) | Draft; role decisions open |
 | Security | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Initial draft |
