@@ -1405,4 +1405,26 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     }));
   });
 
+  it("enforces operational Ticket Vehicle ID and Report Customer-only association", async () => {
+    await db.batch([
+      db.prepare("INSERT INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES ('type-installation','INSTALLATION','Installation','ACTIVE',1,1)"),
+      db.prepare("INSERT INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES ('type-report','REPORT','Report','ACTIVE',1,1)")
+    ]);
+    const insertOperational = (id, vehicleId, locationId = "loc01") => db.prepare(
+      "INSERT INTO tickets (ticket_id,ticket_ref,customer_id,work_location_id,vehicle_id,ticket_type_id,priority,status,summary,created_by,created_at,updated_at,version) VALUES (?,NULL,?,?,?,?,?,'QUEUED',?,'u1',100,100,1)"
+    ).bind(id,"c1",locationId,vehicleId,"type-installation","NORMAL","Operational fixture");
+    await insertOperational("ticket-valid-vehicle","LV-002").run();
+    await expect(insertOperational("ticket-missing-vehicle",null).run()).rejects.toThrow("OPERATIONAL_TICKET_REQUIRES_CUSTOMER_LOCATION_VEHICLE");
+    await expect(insertOperational("ticket-missing-location","LV-003",null).run()).rejects.toThrow("OPERATIONAL_TICKET_REQUIRES_CUSTOMER_LOCATION_VEHICLE");
+
+    const insertReport = (id, customerId, vehicleId = null) => db.prepare(
+      "INSERT INTO tickets (ticket_id,ticket_ref,customer_id,work_location_id,vehicle_id,ticket_type_id,priority,status,summary,created_by,created_at,updated_at,version) VALUES (?,NULL,?,NULL,?,'type-report','NORMAL','QUEUED',?,'u1',100,100,1)"
+    ).bind(id,customerId,vehicleId,"Report fixture");
+    await insertReport("ticket-report-customer","c1").run();
+    await expect(insertReport("ticket-report-no-customer",null).run()).rejects.toThrow("REPORT_REQUIRES_CUSTOMER_ONLY");
+    await expect(insertReport("ticket-report-with-vehicle","c1","LV-002").run()).rejects.toThrow("REPORT_REQUIRES_CUSTOMER_ONLY");
+    await expect(db.prepare("UPDATE tickets SET vehicle_id=NULL WHERE ticket_id='ticket-valid-vehicle'").run())
+      .rejects.toThrow("OPERATIONAL_TICKET_REQUIRES_CUSTOMER_LOCATION_VEHICLE");
+  });
+
 });
