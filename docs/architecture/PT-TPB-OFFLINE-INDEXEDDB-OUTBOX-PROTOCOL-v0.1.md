@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 # PT TPB Offline IndexedDB Outbox Protocol — Prototype v0.1
 
 > **Historical baseline.** This v0.1 document predates IndexedDB schema v3, AES-GCM encryption, the per-device key vault, terminal REJECTED outcomes, and the local sync coordinator. Use `PT-TPB-OFFLINE-SYNC-PROTOCOL-v0.2.md` as the current prototype description. Retained for historical test context.
