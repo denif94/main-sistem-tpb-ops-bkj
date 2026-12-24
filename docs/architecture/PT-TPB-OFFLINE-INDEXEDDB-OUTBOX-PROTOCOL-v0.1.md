@@ -1,3 +1,5 @@
+> **OWNER POLICY ADDENDUM — 2026-12-24.** Offline authorization lease is 24 hours. A user-held recovery secret is required. Expired lease blocks starting new offline work, but encrypted unsynced work remains preserved and can be synchronized after online revalidation. The server's 00:00 WITA automatic PENDING transition increments Ticket version; stale offline commands must be surfaced as conflicts without deleting local evidence. Device timezone must not control business dates.
+
 # PT TPB Offline IndexedDB Outbox Protocol — Prototype v0.1
 
 > **Historical baseline.** This v0.1 document predates IndexedDB schema v3, AES-GCM encryption, the per-device key vault, terminal REJECTED outcomes, and the local sync coordinator. Use `PT-TPB-OFFLINE-SYNC-PROTOCOL-v0.2.md` as the current prototype description. Retained for historical test context.

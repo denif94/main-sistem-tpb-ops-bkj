@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** This data dictionary is subordinate to the current Ticket-centric DDL. Competency/skill tables and user-skill attachment relationships are removed from MVP. No competency gate is used for Claim/Execution. All business timestamps use WITA (`Asia/Makassar`); claimed unfinished Tickets become PENDING at 00:00 WITA; AWAITING_VERIFICATION remains unchanged. Use current DDL as the schema source of truth.
+
 > **HISTORICAL / SUPERSEDED DOCUMENT — RECONCILIATION REQUIRED.** This document predates the current Ticket-centric redesign and may contain Ticket Group, Group Claim, Processor Lock, or Group-level workflow assumptions. It is retained for traceability and may be reused only after each section is reconciled with the [Consolidated Engineering Baseline v1.0](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md). It is not current implementation authority or production approval.
 
 # Data Dictionary and ERD — PT TPB Operational Management System

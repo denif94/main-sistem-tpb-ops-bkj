@@ -1,3 +1,5 @@
+> **OWNER POLICY ADDENDUM — 2026-12-24.** Recovery uses a user-held recovery secret; offline authorization lease is 24 hours. Expiry blocks new offline work but preserves encrypted unsynced work for online revalidation/sync. All user-visible time is WITA (`Asia/Makassar`). Automatic PENDING at 00:00 WITA increments Ticket version; late sync must preserve evidence and reconcile as conflict. No competency/safety data is required or collected in the MVP.
+
 # PT TPB Offline Data Encryption — Design Note v0.1
 
 **Status:** Prototype and local test evidence only. Not production security approval.

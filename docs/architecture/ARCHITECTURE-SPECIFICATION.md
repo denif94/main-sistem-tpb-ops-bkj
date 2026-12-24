@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** This legacy architecture specification is not the operative implementation baseline where it conflicts with the Ticket-centric owner decisions. For MVP: no Competency Matrix or in-app safety workflows; WITA is the sole business timezone; daily auto-PENDING at 00:00 WITA for claimed unfinished Tickets; Report recurrence at 00:00 WITA every calendar day with no catch-up; receipt response detail 30 days with permanent tombstones and encrypted daily Google Drive backup; online-only sequential Ticket/Batch references.
+
 > **SUPERSEDED — HISTORICAL ARCHITECTURE.** This document describes the older Ticket Group / Group Claim / Processor Lock design. Do not implement those concepts. The current authority is [PT TPB Consolidated Engineering Baseline v1.0](PT-TPB-CONSOLIDATED-BASELINE-v1.0.md), which defines independent Tickets and physical-trip Mobilization Batches.
 
 # Architecture Specification — PT TPB Operational Management System
