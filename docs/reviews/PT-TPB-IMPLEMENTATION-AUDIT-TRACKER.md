@@ -64,15 +64,20 @@ A local Workers D1-compatible pass is not hosted Cloudflare D1 evidence. A local
 
 ### 5. Ticket and Batch human-reference allocation
 
-**Owner policy approved; end-to-end API integration incomplete.**
+**Owner policy approved; Ticket creation slice implemented and locally tested; Batch creation API remains incomplete.**
 
 - Separate sequential streams: `TPB-TKT-YYYY-NNNNNN` and `TPB-MOB-YYYY-NNNNNN`.
 - References are generated and saved by the online server only; offline allocation is prohibited.
 - Internal opaque IDs remain canonical.
-- The DDL now includes year-scoped sequence storage and a tested allocation utility. Ticket/Batch create endpoints do not yet consume it.
+- The DDL includes year-scoped sequence storage. The Ticket Create service now consumes the online allocator and derives the reference year from WITA business date.
+- `POST /api/v1/tickets` is routed through the authenticated Worker behind the disabled-by-default `TICKET_CREATE_API_ENABLED` flag.
+- Ticket creation validates the controlled type catalogue, active Customer, operational Customer/Work Location/free-text Vehicle ID rules, priority, creator scope, and active Supervisor verifier.
+- New `ticket_verifier_assignments` table stores the active verifier and append-only assignment history. Ticket, verifier assignment, `TICKET_CREATED` event, and idempotency receipt are written in one D1 batch.
+- Idempotency tests confirm same key/same normalized payload replays the canonical Ticket and same key/different payload is rejected.
+- Local CI run #460 passed: 14 DDL test files / 95 tests, including four Ticket-create API tests; 49 Work Packet tests, 9 browser-local tests, 28 offline tests, and 10 real Chromium checks also passed. Evidence: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51507404516
 - Sequence gaps after failed allocations are allowed; numbers must never be reused.
 
-**Remaining gate:** connect the allocator to atomic online Ticket/Batch create commands and test year rollover, concurrency, retries, and failed creates.
+**Remaining gates:** implement authenticated Ticket detail/queue, claim, start, pending, submit, verify, revision, cancel, and release commands; add concurrent Ticket-create idempotency tests; implement Mobilization Batch creation and connect its reference allocator; integrate the frontend. Local D1-compatible tests are not hosted D1 or production evidence.
 
 ### 6. Offline, identity, and application security
 
