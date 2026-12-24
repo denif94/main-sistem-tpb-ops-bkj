@@ -27,7 +27,7 @@ At 00:00 WITA:
 
 The transition is server-side, atomic per Ticket, idempotent per WITA date/Ticket, and audited as `AUTO_PENDING_DAY_BOUNDARY`. It ends active Execution, releases Claim, increments Ticket version, and preserves execution history and unsynced local evidence. Late offline commands using an old expected version become conflicts; they cannot silently restore IN_PROGRESS.
 
-The job does not close, return, cancel, or change Mobilization Batch status/membership. Batch remains under PIC/Supervisor control.
+The job does not close, return, cancel, or change Mobilization Batch status/membership. Batch remains under PIC/Supervisor control. Since one active Batch membership per Ticket is enforced, the Ticket cannot join a new Batch until the old Batch membership is closed/detached by PIC/Supervisor.
 
 ## 3. Recurring Report generation
 - Daily schedules cover every calendar day (Monday–Sunday).
