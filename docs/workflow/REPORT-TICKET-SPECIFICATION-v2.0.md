@@ -134,10 +134,10 @@ Manager verification/export permissions and cancellation roles remain unresolved
 ## Binding Report Schedule Addendum (2026-12-24)
 
 The exact schedule and report template defaults are now defined:
-- Daily schedule runs at 00:00 WITA and creates a Report Ticket for the immediately completed previous WITA calendar day.
+- Daily schedule runs at 00:00 WITA and creates a Report Ticket for the immediately completed previous WITA calendar day. The boundary orchestrator applies daily Pending transitions first, then generates the report snapshot.
 - Weekly schedule runs Monday 00:00 WITA for the immediately completed Monday-Sunday week.
 - Monthly schedule runs on the first calendar day at 00:00 WITA for the immediately completed previous calendar month.
-- One generated Report Ticket per active schedule + Customer + normalized completed period; generation is idempotent.
+- One generated Report Ticket per active schedule + Customer + normalized completed period; generation is idempotent. Snapshot is taken after the Pending boundary transition so unfinished work is represented as Pending at period close.
 - A missed run is not backfilled. Superuser may create a separate manual Report Ticket.
 - Standard report contents: Ticket counts by type/status; Customer/Work Location; Technician/processor; Pending/Revision reasons; repair outcomes/parts; Batch trip summary; completion/verification status. All period boundaries and generation timestamps use WITA.
 - Generated Ticket owner is the schedule creator; verifier is the selected Supervisor. Schedule versions are append-only; changes affect future periods only.
