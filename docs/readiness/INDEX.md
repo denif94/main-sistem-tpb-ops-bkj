@@ -2,53 +2,61 @@
 
 ## 1. Start here
 
-1. [Final Pre-Implementation Audit](FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md) — latest audit verdict and technical gates.\n2. [Final Business and Analyst Decisions](FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) — closed owner decisions and analyst defaults.\n3. [Master Data Final Specification](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) — Customer/GPS/Dashcam/Dismantle rules.\n4. [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) — six Ticket stages and two Batch activities.\n5. [Pre-Implementation Readiness Pack](PRE-IMPLEMENTATION-READINESS.md) — current gate and build hold.
-6. [PRD v2.0](../product/PRD-v2.0.md) — current product requirements baseline.
-7. [Owner Decision Register](OPEN-DECISIONS-AND-ASSUMPTIONS.md) — locked decisions and unresolved questions.
-8. [Implementation Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) — preparation-first sequence.
-9. [Requirement Traceability](REQUIREMENT-TRACEABILITY.md) — requirements to design and tests.
-10. [Project Risk Register](PROJECT-RISK-REGISTER-v0.1.md) — current technical, security, cost and operational risks.
-11. [Historical Partial Consistency Audit](CURRENT-CONSISTENCY-AUDIT-v0.1.md) — partial cross-document review; not final readiness approval.
+1. [Final Pre-Implementation Audit v1.0](FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md) — latest audit verdict and remaining technical gates.
+2. [Final Business and Analyst Decisions v1.0](FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) — owner decisions and analyst defaults, clearly distinguished.
+3. [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) — Customer, GPS, Dashcam and Dismantle rules.
+4. [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) — six Ticket stages and two Batch activities.
+5. [Functional Requirements v1.0](../product/FUNCTIONAL-REQUIREMENTS-v1.0.md) — stable functional requirement IDs.
+6. [Domain Glossary v1.0](../product/DOMAIN-GLOSSARY-v1.0.md) — canonical terms.
+7. [Acceptance Test Catalogue v1.0](../testing/ACCEPTANCE-TEST-CATALOGUE-v1.0.md) — executable acceptance scenarios.
+8. [UAT Scripts v1.0](../testing/UAT-TEST-SCRIPTS-v1.0.md) — role-based user acceptance journeys.
+9. [Pre-Implementation Readiness Pack](PRE-IMPLEMENTATION-READINESS.md) — build gate and restrictions.
+10. [PRD v2.0](../product/PRD-v2.0.md) — product baseline.
+11. [Owner Decision Register](OPEN-DECISIONS-AND-ASSUMPTIONS.md) — locked decisions and closure history.
+12. [Requirement Traceability](REQUIREMENT-TRACEABILITY.md) — requirements to design/tests/evidence.
+13. [Project Risk Register](PROJECT-RISK-REGISTER-v0.1.md) — technical and operational risks.
+14. [Implementation Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) — preparation/build/pilot sequence.
+15. [Historical Partial Consistency Audit](CURRENT-CONSISTENCY-AUDIT-v0.1.md) — retained historical audit only.
 
-## 2. Current working documents
+## 2. Current authoritative and supporting documents
 
-| Area | Current document | Status |
+| Area | Document | Status |
 |---|---|---|
-| Product | [PRD v2.0](../product/PRD-v2.0.md) | Consolidated draft; owner review |
-| Product workflows | [Use-Case Catalogue v0.1](../product/USE-CASE-CATALOGUE-v0.1.md) | Initial role-based use cases |
-| API schemas | [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Draft schemas; validation pending |
-| UX | [UI/UX Specification v0.1](../product/UI-UX-SPECIFICATION-v0.1.md) | Screen inventory/wireframes; owner review |
-| Architecture | [Architecture v2.0](../architecture/ARCHITECTURE-SPECIFICATION-v2.0.md) | Draft; proof required |
-| Data | [Data Dictionary/ERD v2.0](../data/DATA-DICTIONARY-ERD-v2.0.md) | Logical draft; not DDL |
-| Workflow evidence | [Work Stage/Evidence v0.1](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v0.1.md) | Stage catalogue and photo matrix not frozen |
-| Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Consolidated draft |
-| Ticket/Batch workflow | [State Machine v2.0](../workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) | Draft; open decisions |
-| Work stages/evidence | [Evidence Specification v0.1](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v0.1.md) | Partial; stage catalogue not frozen |
-| Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Consolidated draft |
-| API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) · [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Endpoint/semantic draft; schemas require review and completion |
-| Security | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Initial threat model; review pending |
-| Permissions | [Permission Matrix v2.0](../security/PERMISSION-MATRIX-v2.0.md) | Draft; role decisions open |
-| Security | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Initial draft |
-| UI/UX | [UI/UX Specification v0.1](../product/UI-UX-SPECIFICATION-v0.1.md) | Screen inventory/wireframes; owner review |
-| Testing | [Test Strategy v2.0](../testing/TEST-STRATEGY-v2.0.md) | Strategy; detailed test cases incomplete |
-| Technical feasibility | [POC Plan v2.0](../technical/TECHNICAL-PROOF-OF-CONCEPT-v2.0.md) | Plan only; experiments not all passed |
-| Migration | [Migration Plan v2.0](../migration/DATA-MIGRATION-PLAN-v2.0.md) | Plan; source inventory absent |
-| Operations | [Deployment/Recovery v2.0](../operations/DEPLOYMENT-AND-RECOVERY-PLAN-v2.0.md) | Plan; restore proof absent |
-| Migration | [Migration Plan v2.0](../migration/DATA-MIGRATION-PLAN-v2.0.md) | Plan; source inventory absent |
-| Implementation roadmap | [Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) | Preparation-first; build hold |
+| Product | [PRD v2.0](../product/PRD-v2.0.md) | Binding baseline plus final decision addendum |
+| Functional requirements | [Functional Requirements v1.0](../product/FUNCTIONAL-REQUIREMENTS-v1.0.md) | Specification baseline |
+| Domain terms | [Domain Glossary v1.0](../product/DOMAIN-GLOSSARY-v1.0.md) | Canonical vocabulary |
+| Use cases | [Use-Case Catalogue v0.1](../product/USE-CASE-CATALOGUE-v0.1.md) | Initial catalogue; detailed coverage mapped to FRs |
+| UX | [UI/UX Specification v0.1](../product/UI-UX-SPECIFICATION-v0.1.md) | Design only; no frontend implementation |
+| Architecture | [Architecture v2.0](../architecture/ARCHITECTURE-SPECIFICATION-v2.0.md) | Target design; technical proof required |
+| Sequence flows | [Sequence Flows v1.0](../architecture/SEQUENCE-FLOWS-v1.0.md) | Claim, Batch, scheduler, reports, evidence |
+| Data | [Data Dictionary/ERD v2.0](../data/DATA-DICTIONARY-ERD-v2.0.md) | Logical model; DDL review still required |
+| Master Data | [Master Data Final v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) | Binding Master Data policy |
+| Ticket/Batch | [State Machine v2.0](../workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) | Baseline plus final addendum |
+| Stage/evidence | [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) | Six Ticket stages, two Batch activities |
+| Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Baseline plus completed period/template addendum |
+| API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) | Endpoint/command contract; schema lint remains |
+| OpenAPI | [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Draft contract; lint and full schema validation pending |
+| Permissions | [Permission Matrix v2.0](../security/PERMISSION-MATRIX-v2.0.md) | Final analyst permission addendum |
+| Threat model | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Risk analysis; technical controls require proof |
+| Testing | [Test Strategy v2.0](../testing/TEST-STRATEGY-v2.0.md) | Strategy and required test groups |
+| Acceptance | [Acceptance Test Catalogue v1.0](../testing/ACCEPTANCE-TEST-CATALOGUE-v1.0.md) | Test cases specified; execution pending |
+| UAT | [UAT Scripts v1.0](../testing/UAT-TEST-SCRIPTS-v1.0.md) | Role-based scripts; execution pending |
+| Technical proof | [POC Plan v2.0](../technical/TECHNICAL-PROOF-OF-CONCEPT-v2.0.md) | Required experiments; not all passed |
+| Migration | [Migration Plan v2.0](../migration/DATA-MIGRATION-PLAN-v2.0.md) | Mapping policy; source inventory/dry run pending |
+| Operations | [Deployment/Recovery v2.0](../operations/DEPLOYMENT-AND-RECOVERY-PLAN-v2.0.md) | Backup A defined; real restore pending |
+| Risk | [Risk Register v0.1](PROJECT-RISK-REGISTER-v0.1.md) | Final specification closure addendum |
 
 ## 3. Authority hierarchy
 
-When documents conflict, apply this order:
+1. Direct current owner instruction/decision, recorded in the final decision register.
+2. Final Business and Analyst Decisions v1.0, with OWNER and ANALYST labels preserved.
+3. PRD v2.0 for product/business requirements.
+4. Current Architecture, Data Dictionary, State Machine, API and Permission Matrix with their final addenda.
+5. Final Master Data and Work Stage/Evidence specifications.
+6. Supporting test, migration, operations and technical evidence.
+7. Historical/superseded documents and POC source code never override current business decisions.
 
-1. Direct current owner instruction/decision, recorded in the decision register.
-2. PRD v2.0 for product/business requirements.
-3. Approved Architecture, Data Dictionary, State Machine, API and Permission Matrix v2 documents once owner-approved.
-4. Approved supporting ADRs, evidence and operations plans.
-5. Historical/superseded documents are reference only and must never override current decisions.
-6. POC source code is not a business specification and does not override any document.
-
-If a conflict is found, stop the affected requirement and record it in the decision register. Do not silently choose whichever document is easiest to code.
+If two current documents conflict, the final decision register wins for business rules; technical design must be reconciled before implementation. Never silently choose the easiest rule to code.
 
 ## 4. Historical/superseded documents
 
@@ -56,16 +64,18 @@ If a conflict is found, stop the affected requirement and record it in the decis
 |---|---|
 | Root PRD.md v1.1 | Historical; superseded by PRD v2.0 |
 | docs/api/API-SPECIFICATION.md | Legacy Group-centric API; do not implement |
-| docs/architecture/ARCHITECTURE-SPECIFICATION.md | Older architecture; reconcile against Architecture v2.0 |
-| docs/security/PERMISSION-MATRIX.md | Historical/superseded; use Permission Matrix v2.0 draft |
-| docs/workflow/STAGE-DICTIONARY.md | Group-level stage model; not current Ticket-centric workflow |
-| docs/workflow/STATE-TRANSACTION-SPECIFICATION.md | Legacy Group state machine; do not implement |
-| docs/workflow/REPORT-TICKET-SPECIFICATION.md | Discovery reference; superseded by Report Ticket v2.0 |
-| docs/architecture/PT-TPB-STATE-TRANSITION-COMMAND-CONTRACTS.md | Ticket-centric draft with older Team/Competency assumptions; reconcile against State Machine v2.0 |
-| docs/architecture/PT-TPB-ERD-DATA-DICTIONARY.md | Prior logical model includes removed competency requirements; reconcile against Data Dictionary v2.0 |
-| docs/implementation/IMPLEMENTATION-PLAN.md | Older Group-based implementation plan; superseded by Implementation Roadmap v2.0 |
-| docs/reviews/FINAL-CONSISTENCY-AUDIT.md | Audit of older baseline; not a current readiness approval |
+| docs/architecture/ARCHITECTURE-SPECIFICATION.md | Older architecture |
+| docs/security/PERMISSION-MATRIX.md | Historical; use v2.0 plus final addendum |
+| docs/workflow/STAGE-DICTIONARY.md | Old mixed Group-stage model; superseded by six Ticket stages + two Batch activities |
+| docs/workflow/STATE-TRANSACTION-SPECIFICATION.md | Legacy Group state machine |
+| docs/workflow/REPORT-TICKET-SPECIFICATION.md | Discovery reference; superseded by v2.0 |
+| docs/architecture/PT-TPB-STATE-TRANSITION-COMMAND-CONTRACTS.md | Historical Ticket-centric draft; reconcile only as reference |
+| docs/architecture/PT-TPB-ERD-DATA-DICTIONARY.md | Prior logical model; not canonical |
+| docs/implementation/IMPLEMENTATION-PLAN.md | Older Group-based plan |
+| docs/reviews/FINAL-CONSISTENCY-AUDIT.md | Audit of older baseline |
 
 ## 5. Build authorization
 
-No current working document alone authorizes frontend/core implementation, production migration, hosted deployment, paid service, or KKH integration. Build authorization requires all gates in the Pre-Implementation Readiness Pack to pass and explicit owner approval.
+No document or merge authorizes frontend/core implementation, production migration, hosted deployment, paid service, or KKH integration. Build authorization requires all technical gates to pass and explicit owner approval.
+
+**End of Documentation Index**
