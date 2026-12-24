@@ -1,3 +1,11 @@
+# EXPERIMENTAL POC ONLY — NOT THE PRODUCTION APPLICATION
+
+This directory is a controlled proof-of-concept and test harness. It is not production-ready, is not authorized for deployment, and must not be used as the final implementation baseline. It may contain historical assumptions or prototype code that conflict with current product decisions.
+
+Before using any artifact, read the repository-root `AI-START-HERE.md`, `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md` and `docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md`. Current business authority is `main` plus the final decision register. This POC can prove only its explicitly executed test scope.
+
+---
+
 > **HISTORICAL POC README — NOT THE CURRENT TARGET MODEL.** This original harness documents Group Claim and Processor Lock tests. Keep it only as historical test evidence. Do not use it to define current Ticketing behavior or rerun its old hosted stress workload. See [the Consolidated Engineering Baseline](../../docs/architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md).
 
 # POC-01 — Cloudflare D1 Atomicity & Concurrency
