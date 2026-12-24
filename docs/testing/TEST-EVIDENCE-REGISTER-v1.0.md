@@ -8,10 +8,12 @@ A green CI run proves only the exact tests and code revision in that run.
 
 | Run | Commit tested | Result | Scope | URL |
 |---|---|---|---|---|
-| POC #482 | `05bfae6651f8e3f833c1de4cfd11033a52144af1` | PASS, 105/105 | DDL/Worker 62/62; Work Packet 6/6; IndexedDB/offline outbox 27/27; Chromium offline browser smoke 10/10 | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51541906440 |
-| Docs #70 | `b8a64b78a27a34fa879b8892e4b867f60608a09b` | PASS | Python documentation link/invariant validator; Redocly minimal OpenAPI lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51542714706 |
+| POC #483 | `160d375c087632ebae064a88ff7c738c8caa2d26` | PASS; all workflow test jobs successful | DDL draft validation, local D1 compatibility, Work Packet, IndexedDB/offline outbox and Chromium offline browser smoke | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51544983085 |
+| POC #482 (prior successful run) | `05bfae6651f8e3f833c1de4cfd11033a52144af1` | PASS, 105/105 | DDL/Worker 62/62; Work Packet 6/6; IndexedDB/offline outbox 27/27; Chromium offline browser smoke 10/10 | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51541906440 |
+| Docs #116 | `73a912270bd7cde623c46d0367985f12c982b569` | PASS | Python documentation link/invariant validator; Redocly OpenAPI 3.1 lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51545175272 |
+| Docs #70 (prior successful run) | `b8a64b78a27a34fa879b8892e4b867f60608a09b` | PASS | Python documentation link/invariant validator; Redocly minimal OpenAPI lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51542714706 |
 
-POC #482 ran before later documentation-only commits. POC implementation/test files were not changed between the tested commit and the documented main head. This does not extend the test to hosted services or production conditions.
+POC #483 ran before later documentation-only commits. POC implementation/test files were not changed between the tested commit and the documented main head. The full 105/105 count is explicitly recorded for #482; #483 confirms all workflow jobs and steps succeeded but this register does not infer an identical test count without parsing its artifact. Neither run proves hosted services or production conditions.
 
 ## What the passing results establish
 - Selected local DDL/Worker compatibility tests passed.
