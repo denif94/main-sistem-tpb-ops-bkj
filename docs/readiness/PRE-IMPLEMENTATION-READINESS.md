@@ -46,7 +46,7 @@ The repository contains a substantial amount of design documentation, but the do
 7. **Automatic Pending at WITA midnight is a current business rule.** Older documents that require manual daily handling or omit the boundary job are incomplete.
 8. **Current reference format is fixed.** Ticket: `TPB-TKT-YYYY-NNNNNN`; Batch: `TPB-BAT-YYYY-NNNNNN`; official references are online-only.
 9. **Current queue filter is Customer only.** No free-text search, status filter, or user-controlled sort. The backend must always enforce location scope.
-10. **Queue precedence requires one final deterministic definition.** Current intent is Revision first, then urgent/overdue, then oldest. The relative order between urgency and overdue must be specified precisely and reflected identically in docs, API, and tests.
+10. **Queue ordering follows accepted UI v2.** Revision first, then oldest created time, then stable Ticket ID. Existing POC queue ordering must be reviewed against this rule.
 11. **Daily Pending does not close the Batch.** It releases active Ticket claim/execution as specified but does not auto-close or auto-detach Batch membership.
 12. **Report schedules are versioned and current-period only.** No automatic backfill. The exact report templates and weekly period convention still need a frozen definition.
 
@@ -61,7 +61,7 @@ The repository contains a substantial amount of design documentation, but the do
 | P4 | API contract | OpenAPI or equivalent request/response schemas, errors, pagination, idempotency, concurrency and authorization | All MVP use cases mapped to stable endpoint/command contracts |
 | P5 | Security/privacy | Current permission matrix, threat model, auth/session/device design, offline key lifecycle, audit and retention | No role/scope/ownership bypass; unresolved security decisions explicitly approved |
 | P6 | Offline/sync/evidence | Work packet specification, outbox protocol, conflict matrix, evidence lifecycle, R2/archive contract | Data loss scenarios and recovery behavior have testable acceptance criteria |
-| P7 | Cost/capacity feasibility | Rp0 service plan, provider quota ledger, whole-system workload simulation plan/results, archive capacity | Candidate stack shown feasible within safety reserve; no unapproved billing dependency |
+| P7 | Cost/capacity feasibility | Rp0 service plan, provider quota ledger, whole-system workload simulation plan/results, archive capacity | Owner-accepted Cloudflare stack shown feasible within safety reserve; no unapproved billing dependency |
 | P8 | Quality strategy | Test strategy, traceability matrix, acceptance test catalogue, concurrency/security/offline/recovery scenarios | Every critical requirement has one or more tests and expected outcomes |
 | P9 | Operations and release design | Environment plan, migration/rollback plan, backup/restore runbook, incident response, monitoring, maintenance | Restore/recovery and quota failure procedures are operationally executable |
 | P10 | UI/UX specification (not frontend) | Navigation map, screen inventory, role-based journeys, wireframes/prototypes, validation/error states, responsive/accessibility rules | User journeys and screen behavior approved without implementing production UI |
@@ -187,7 +187,7 @@ The canonical decision register is maintained in [OPEN-DECISIONS-AND-ASSUMPTIONS
 
 High-priority unresolved inputs include:
 - secure initial credential policy (the legacy username-derived initial password is not acceptable as a default security design);
-- exact priority-vs-overdue precedence in queue sorting;
+- implementation alignment of existing Queue API sort with accepted UI v2 order;
 - exact mobilization trip evidence requirements;
 - report templates and weekly period definition;
 - attachment size/media constraints and evidence retention;
@@ -220,7 +220,7 @@ Not completed or not approved:
 - Detailed use-case catalogue, complete field-level JSON schemas, canonical DDL/migration review, and fully reconciled data dictionary.
 - Exact work-stage names/order and photo evidence matrix; trip evidence policy.
 - Secure credential provisioning decision and unresolved role/cancellation permissions.
-- Final queue urgency/overdue comparator and report templates/week definition.
+- Report templates/week definition.
 - Complete security/offline key lifecycle proof, physical Android validation, whole-system quota simulation, R2 integrity test, and verified archive restore.
 - Complete executable acceptance test catalogue and passing CI evidence for the current requirements.
 - OpenAPI lint/schema validation and full request/response/error examples for every endpoint.
