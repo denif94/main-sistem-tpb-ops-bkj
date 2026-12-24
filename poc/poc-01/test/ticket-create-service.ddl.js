@@ -83,20 +83,8 @@ describe("authenticated Ticket create API — local D1-compatible runtime", () =
   it("creates an operational Ticket with online reference and Supervisor verifier", async () => {
     const identity = await seed("create-operational");
     const response = await send(identity, operational(identity), crypto.randomUUID());
-    const debugBody = await response.clone().json();
-    const debug = await db.prepare(`
-      SELECT
-        (SELECT status FROM customers WHERE customer_id=?) AS customer_status,
-        (SELECT status FROM ticket_types WHERE type_code='INSTALLATION') AS type_status,
-        (SELECT status FROM work_locations WHERE work_location_id=?) AS location_status,
-        (SELECT role FROM users WHERE user_id=?) AS creator_role,
-        (SELECT COUNT(*) FROM user_location_scopes WHERE user_id=? AND work_location_id=? AND status='ACTIVE' AND valid_from<=? AND (valid_until IS NULL OR valid_until>?)) AS creator_scope,
-        (SELECT role FROM users WHERE user_id=?) AS verifier_role,
-        (SELECT COUNT(*) FROM user_location_scopes WHERE user_id=? AND work_location_id=? AND status='ACTIVE' AND valid_from<=? AND (valid_until IS NULL OR valid_until>?)) AS verifier_scope
-    `).bind(identity.customerId,identity.locationId,identity.creatorId,identity.creatorId,identity.locationId,Date.now(),Date.now(),identity.verifierId,identity.verifierId,identity.locationId,Date.now(),Date.now()).first();
-    console.log("TICKET_CREATE_DEBUG", JSON.stringify({status:response.status,body:debugBody,debug}));
     expect(response.status).toBe(201);
-    const body = debugBody;
+    const body = await response.json();
     expect(body).toMatchObject({ ok: true, outcome: "ACCEPTED", status: "QUEUED", version: 1 });
     expect(body.ticketRef).toMatch(/^TPB-TKT-2026-[0-9]{6}$/);
 
