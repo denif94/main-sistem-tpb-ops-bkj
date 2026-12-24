@@ -262,4 +262,78 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
       ["wp-packet-submitted-target", "wp-t3", "wp-a2", "wp-link-source"]
     )).rejects.toThrow(/WORK_PACKET_ATTACHMENT_UPDATE_REQUIRES_DRAFT_TARGET/);
   });
+  it("measures 150 daily Work Packets and 300 evidence links in 10 concurrent waves", async () => {
+    const metrics = {
+      packetAndLinkSubmit: { rowsRead: 0, rowsWritten: 0, statements: 0 },
+      attachmentMetadata: { rowsRead: 0, rowsWritten: 0, statements: 0 }
+    };
+    const add = (target, result) => {
+      target.rowsRead += Number(result.meta?.rows_read ?? 0);
+      target.rowsWritten += Number(result.meta?.rows_written ?? 0);
+      target.statements += 1;
+    };
+    for (let wave = 0; wave < 15; wave++) {
+      await Promise.all(Array.from({ length: 10 }, async (_, actor) => {
+        const n = wave * 10 + actor + 1;
+        const ticketId = "wp-daily-ticket-" + String(n).padStart(4, "0");
+        const claimId = "wp-daily-claim-" + String(n).padStart(4, "0");
+        const executionId = "wp-daily-execution-" + String(n).padStart(4, "0");
+        const packetId = "wp-daily-packet-" + String(n).padStart(4, "0");
+        const at = 1000 + n * 10;
+        await run(
+          "INSERT INTO tickets (ticket_id,ticket_ref,customer_id,work_location_id,ticket_type_id,priority,status,summary,created_by,created_at,updated_at,due_at,version,pending_reason_code,revision_reason_code,closed_at,cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          [ticketId, null, "wp-c1", "wp-l1", "wp-type1", "NORMAL", "IN_PROGRESS", "Daily Work Packet Ticket " + n, "wp-u1", at, at, null, 1, null, null, null, null]
+        );
+        await run(
+          "INSERT INTO ticket_claims (claim_id,ticket_id,claim_mode,requested_by,assigned_to,state,created_at) VALUES (?,?, 'SELF_CLAIM', ?, ?, 'ACTIVE', ?)",
+          [claimId, ticketId, "wp-u1", "wp-u1", at + 1]
+        );
+        await run(
+          "INSERT INTO ticket_executions (execution_id,claim_id,ticket_id,technician_id,started_by,started_at,ended_at,end_reason_code,version) VALUES (?,?,?,?,?,?,NULL,NULL,1)",
+          [executionId, claimId, ticketId, "wp-u1", "wp-u1", at + 2]
+        );
+
+        add(metrics.packetAndLinkSubmit, await insertPacket({
+          id: packetId, ticketId, ticketTypeId: "wp-type1",
+          executionId, templateId: "wp-template-1", templateVersion: 1
+        }));
+
+        const attachmentIds = [1, 2].map(e => "wp-daily-attachment-" + e + "-" + String(n).padStart(4, "0"));
+        const attachmentResults = await db.batch(attachmentIds.map(attachmentId =>
+          db.prepare(
+            "INSERT INTO attachments (attachment_id,ticket_id,user_skill_id,uploaded_by,category,object_key,content_sha256,byte_size,media_type,upload_state,created_at,verified_at) VALUES (?,?,NULL,?,?,NULL,?,?,?,'LOCAL_PENDING',?,NULL)"
+          ).bind(attachmentId, ticketId, "wp-u1", "WORK_EVIDENCE", "c".repeat(64), 128000, "image/jpeg", at + 3)
+        ));
+        for (const result of attachmentResults) add(metrics.attachmentMetadata, result);
+
+        const linkResults = await db.batch(attachmentIds.map((attachmentId, e) =>
+          db.prepare(attachmentLinkSql).bind(
+            "wp-daily-link-" + (e + 1) + "-" + String(n).padStart(4, "0"),
+            packetId, ticketId, attachmentId, "INSTALL", "PHOTO", "STEP_PHOTO", at + 4
+          )
+        ));
+        for (const result of linkResults) add(metrics.packetAndLinkSubmit, result);
+
+        add(metrics.packetAndLinkSubmit, await run(
+          "UPDATE ticket_work_packets SET status='SUBMITTED',submitted_at=?,updated_at=?,version=version+1 WHERE work_packet_id=? AND status='DRAFT'",
+          [at + 5, at + 5, packetId]
+        ));
+      }));
+    }
+    const counts = await Promise.all([
+      first("SELECT COUNT(*) AS n FROM ticket_work_packets WHERE work_packet_id LIKE 'wp-daily-packet-%' AND status='SUBMITTED'"),
+      first("SELECT COUNT(*) AS n FROM ticket_work_packet_attachments WHERE work_packet_attachment_id LIKE 'wp-daily-link-%'"),
+      first("SELECT COUNT(*) AS n FROM attachments WHERE attachment_id LIKE 'wp-daily-attachment-%'")
+    ]);
+    expect(counts[0].n).toBe(150);
+    expect(counts[1].n).toBe(300);
+    expect(counts[2].n).toBe(300);
+    console.log("WORK_PACKET_DAILY_REPLAY", JSON.stringify({
+      mode: "isolated local Workers D1-compatible Work Packet schema experiment; not hosted D1",
+      workload: { packets: 150, concurrentWaves: 15, concurrentActorsPerWave: 10, evidenceLinks: 300, attachmentMetadata: 300 },
+      results: { ...metrics, submittedPackets: counts[0].n, evidenceLinks: counts[1].n, attachmentMetadataRows: counts[2].n },
+      caveat: "Attachment metadata is measured separately from packet/link/submit operations because the primary Ticket replay already includes 300 metadata rows; combine only the incremental index/write delta, not the full metadata cost twice."
+    }));
+  }, 300000);
+
 });
