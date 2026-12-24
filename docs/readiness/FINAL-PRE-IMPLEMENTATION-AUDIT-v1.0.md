@@ -79,13 +79,13 @@ The audit identified and requires these corrections to be reflected in the curre
 | D1 atomicity/concurrency | NOT PROVEN | No final reproducible test evidence inspected |
 | Whole-system D1/R2/Workers quota simulation | NOT PROVEN | Must measure with 30% reserve |
 | R2 integrity/retry/orphan cleanup | NOT PROVEN | Must run isolated provider POC |
-| Android camera/IndexedDB/encryption | NOT PROVEN | Physical device test required |
+| Android camera/IndexedDB/encryption | PARTIAL | Chromium offline IndexedDB smoke 10/10 passed; physical Android camera, browser and device-bound key validation remain not proven |
 | Offline revocation/key recovery | NOT PROVEN | Security proof required |
 | Google Drive encrypted backup/restore | NOT PROVEN | Upload, isolated restore and hashes required |
 | Live identity-provider/Rp0 | NOT PROVEN | Must validate without billing |
 | Source-data inventory/migration dry run | NOT PROVEN | Actual company source files not inventoried |
 | Documentation link/invariant validation | PASS | Python validator passed in Actions run 51541097642 on commit 3a3725d32bd4bc818da5d4d78483685aaf839904 |
-| Final CI on exact merge commit | PENDING | POC suite is running; merge commit must be revalidated |
+| Final CI on exact merge commit | PASS | Main Actions run 51541906440; DDL/Worker 62/62, Work Packet 6/6, IndexedDB/offline 27/27, Chromium 10/10 |
 
 ## 6. Remaining technical gates
 
