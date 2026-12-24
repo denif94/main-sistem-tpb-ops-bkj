@@ -67,10 +67,10 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
     }
 
     if (!response.ok) {
-      const errObj = data?.error ?? {};
+      const errObj = data?.error ?? data ?? {};
       throw new ApiClientError(
         response.status,
-        errObj.code ?? `HTTP_${response.status}`,
+        errObj.code ?? errObj.errorCode ?? `HTTP_${response.status}`,
         errObj.message ?? `Request failed (${response.status}).`,
         errObj.fieldErrors ?? null,
         errObj.correlationId ?? correlationId
@@ -78,6 +78,24 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
     }
 
     return data;
+  }
+
+  function newCommandId() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    return `cmd-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  function ticketCommand(ticketId, action, payload = {}, expectedVersion) {
+    const body = {
+      commandId: newCommandId(),
+      schemaVersion: 1,
+      expectedVersion,
+      payload
+    };
+    return request(`/api/v1/tickets/${encodeURIComponent(ticketId)}/${action}`, {
+      method: "POST",
+      body
+    });
   }
 
   return {
@@ -99,6 +117,55 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
     createLocation: (customerId, payload) =>
       request(`/api/v1/customers/${encodeURIComponent(customerId)}/locations`, { method: "POST", body: payload }),
     updateLocation: (locationId, payload) =>
-      request(`/api/v1/locations/${encodeURIComponent(locationId)}`, { method: "PATCH", body: payload })
+      request(`/api/v1/locations/${encodeURIComponent(locationId)}`, { method: "PATCH", body: payload }),
+
+    // Task 02 Ticketing Core
+    listSupervisors: () => request("/api/v1/supervisors"),
+    listTickets: ({ customerId = "", cursor = "" } = {}) => {
+      const params = new URLSearchParams();
+      if (customerId) params.set("customerId", customerId);
+      if (cursor) params.set("cursor", cursor);
+      const qs = params.toString();
+      return request(`/api/v1/tickets${qs ? `?${qs}` : ""}`);
+    },
+    listMyTickets: () => request("/api/v1/tickets/mine"),
+    listTicketHistory: ({ status = "ALL", ticketType = "", customerId = "", workLocationId = "", q = "", limit = 20, offset = 0 } = {}) => {
+      const params = new URLSearchParams();
+      if (status && status !== "ALL") params.set("status", status);
+      if (ticketType) params.set("ticketType", ticketType);
+      if (customerId) params.set("customerId", customerId);
+      if (workLocationId) params.set("workLocationId", workLocationId);
+      if (q.trim()) params.set("q", q.trim());
+      params.set("limit", String(limit));
+      params.set("offset", String(offset));
+      return request(`/api/v1/tickets/history?${params.toString()}`);
+    },
+    getTicket: (ticketId) => request(`/api/v1/tickets/${encodeURIComponent(ticketId)}`),
+    getTicketEvents: (ticketId, { limit = 100, offset = 0 } = {}) =>
+      request(`/api/v1/tickets/${encodeURIComponent(ticketId)}/events?limit=${limit}&offset=${offset}`),
+    createTicket: (payload) =>
+      request("/api/v1/tickets", {
+        method: "POST",
+        body: { commandId: newCommandId(), schemaVersion: 1, payload }
+      }),
+    claimTicket: (ticketId, expectedVersion) => ticketCommand(ticketId, "claim", {}, expectedVersion),
+    releaseTicket: (ticketId, expectedVersion, reasonCode = "") =>
+      ticketCommand(ticketId, "release", reasonCode ? { reasonCode } : {}, expectedVersion),
+    startTicket: (ticketId, expectedVersion) => ticketCommand(ticketId, "start", {}, expectedVersion),
+    submitPending: (ticketId, expectedVersion, reasonCode) =>
+      ticketCommand(ticketId, "pending", { reasonCode }, expectedVersion),
+    submitCompletion: (ticketId, expectedVersion, payload) =>
+      ticketCommand(ticketId, "completion", payload, expectedVersion),
+    verifyTicket: (ticketId, expectedVersion, decision, reasonCode = "") =>
+      ticketCommand(
+        ticketId,
+        "verification",
+        decision === "RETURN" ? { decision, reasonCode } : { decision },
+        expectedVersion
+      ),
+    cancelTicket: (ticketId, expectedVersion, reason) =>
+      ticketCommand(ticketId, "cancel", { reason }, expectedVersion),
+    requestCancellation: (ticketId, expectedVersion, reason) =>
+      ticketCommand(ticketId, "cancel-request", { reason }, expectedVersion)
   };
 }

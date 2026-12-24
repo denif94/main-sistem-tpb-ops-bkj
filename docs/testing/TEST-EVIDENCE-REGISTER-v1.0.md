@@ -4,6 +4,19 @@
 
 A green CI run proves only the exact tests and code revision in that run.
 
+## Local task implementation evidence (non-CI, self-tested)
+
+These runs are local engineering checks, not CI runs, hosted proof, UAT or independent audit. They do not change the HOLD verdict below.
+
+| Task | Baseline | Local command | Result | Scope / limits |
+|---|---|---|---|---|
+| Task 01 — Customer Master & Work Location | `5c13bd0e1b5d1d99c228626271819279ea477db2` | `npm test`, `npm run build:check`, docs validator in `app/` | PASS (36/36 Vitest at Task 01; full regression re-run in Task 02 as part of 68/68) | Local D1/Workers only; no production auth, no hosted resources, no browser E2E |
+| Task 02 — Ticketing Core & Ticket Lifecycle | `c4ca31e2f050bd2b4bd70e8e6a35ade158cdeeeb` | `cd app && npx vitest run` | PASS — 9 files, 68/68 tests (Task 01 36/36 + Task 02 32/32) | Local Vitest + local D1 only; covers creation/numbering, lifecycle, WITA boundary job (direct call), role/security, frontend rendering/API client |
+| Task 02 — build and migrations | `c4ca31e2f050bd2b4bd70e8e6a35ade158cdeeeb` | `npm run build:check`; `npm run db:migrate:local` | PASS — dry-run build 160.03 KiB (gzip 28.78 KiB); migration `0001` 17 commands + `0002` 30 commands applied locally | No deployment; no Cloudflare Cron Trigger; `ENVIRONMENT=production` + `ALLOW_DEV_AUTH_ADAPTER=false` in config |
+| Task 02 — local server smoke | `c4ca31e2f050bd2b4bd70e8e6a35ade158cdeeeb` | `npm run dev -- --port 3000`; `GET /api/v1/health`; `GET /api/v1/tickets` | PASS — HTTP 200 health; HTTP 200 empty queue with dev Technician headers | Local dev auth adapter only; no browser click-through |
+| Task 02 — docs validator | Task 02 docs update | `python3 scripts/validate_pttpb_docs.py` | PASS — 10 required documents and all invariant checks | Validator checks document invariants, not runtime behavior |
+| Browser / Playwright E2E, independent audit, hosted D1/R2/Cron, offline sync | — | — | NOT RUN | Out of scope / not implemented; see `docs/handover/TASK-02-TICKETING-CORE-HANDOVER.md` |
+
 ## Verified CI runs
 
 | Run | Commit tested | Result | Scope | URL |

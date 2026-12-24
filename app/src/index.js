@@ -1,8 +1,10 @@
 import {
   canManageMasterData,
   defaultAuthAdapter,
-  getAuthMode
+  getAuthMode,
+  getTicketCapabilities
 } from "./auth/authorization.js";
+import { runWitaBoundaryPending } from "./jobs/wita-boundary.js";
 import { ApiError, ERROR_CODES } from "./lib/errors.js";
 import { generateCorrelationId } from "./lib/ids.js";
 import { errorResponse, jsonResponse } from "./lib/response.js";
@@ -18,6 +20,17 @@ import {
   handleListCustomerLocations,
   handleUpdateLocation
 } from "./routes/locations.js";
+import {
+  handleCreateTicket,
+  handleDeleteTicket,
+  handleGetTicket,
+  handleGetTicketEvents,
+  handleListMyTickets,
+  handleListSupervisors,
+  handleListTicketHistory,
+  handleListTickets,
+  handleTicketCommand
+} from "./routes/tickets.js";
 
 function decodeSegment(segment) {
   try {
@@ -86,6 +99,7 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
             authenticated: true,
             authMode: mode,
             canManageMasterData: canManageMasterData(identity),
+            ticketCapabilities: getTicketCapabilities(identity),
             user: {
               userId: identity.userId,
               displayName: identity.displayName,
@@ -96,6 +110,77 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
           200,
           correlationId
         );
+      }
+
+      // /api/v1/supervisors — local-development eligible Supervisor directory
+      if (pathname === "/api/v1/supervisors") {
+        if (method === "GET") {
+          return await handleListSupervisors(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/tickets/mine — Tickets currently claimed/executed/verified by the actor
+      if (pathname === "/api/v1/tickets/mine") {
+        if (method === "GET") {
+          return await handleListMyTickets(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/tickets/history — authorized Closed/History list (CLOSED and CANCELLED)
+      if (pathname === "/api/v1/tickets/history") {
+        if (method === "GET") {
+          return await handleListTicketHistory(request, env, url, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/tickets — canonical queue (GET) and online create (POST)
+      if (pathname === "/api/v1/tickets") {
+        if (method === "GET") {
+          return await handleListTickets(request, env, url, correlationId, authAdapter);
+        }
+        if (method === "POST") {
+          return await handleCreateTicket(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/tickets/:ticketId/events
+      const ticketEventsMatch = pathname.match(/^\/api\/v1\/tickets\/([^/]+)\/events$/);
+      if (ticketEventsMatch) {
+        const ticketId = decodeSegment(ticketEventsMatch[1]);
+        if (method === "GET") {
+          return await handleGetTicketEvents(request, env, url, ticketId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/tickets/:ticketId/:action
+      const ticketActionMatch = pathname.match(
+        /^\/api\/v1\/tickets\/([^/]+)\/(claim|release|start|pending|completion|verification|cancel-request|cancel)$/
+      );
+      if (ticketActionMatch) {
+        const ticketId = decodeSegment(ticketActionMatch[1]);
+        const action = ticketActionMatch[2];
+        if (method === "POST") {
+          return await handleTicketCommand(request, env, ticketId, action, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/tickets/:ticketId
+      const ticketMatch = pathname.match(/^\/api\/v1\/tickets\/([^/]+)$/);
+      if (ticketMatch) {
+        const ticketId = decodeSegment(ticketMatch[1]);
+        if (method === "GET") {
+          return await handleGetTicket(request, env, ticketId, correlationId, authAdapter);
+        }
+        if (method === "DELETE") {
+          return await handleDeleteTicket();
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
       }
 
       // /api/v1/customers
@@ -174,5 +259,13 @@ const defaultHandler = createAppHandler(defaultAuthAdapter);
 export default {
   async fetch(request, env) {
     return defaultHandler(request, env);
+  },
+  /**
+   * Scheduled entry point for future Cloudflare Cron Trigger integration.
+   * No trigger is configured/deployed by Task 02. The required cron is 0 16 * * * (00:00 WITA).
+   */
+  async scheduled(event, env) {
+    const scheduledTime = Number(event?.scheduledTime) || Date.now();
+    return runWitaBoundaryPending(env.DB, { now: scheduledTime });
   }
 };

@@ -1,14 +1,19 @@
 import { env } from "cloudflare:workers";
-import migrationSql from "../migrations/0001_customer_and_work_locations.sql?raw";
+import migration0001 from "../migrations/0001_customer_and_work_locations.sql?raw";
+import migration0002 from "../migrations/0002_ticketing_core.sql?raw";
 
-// Strip SQL line comments and split at statement terminators followed by CREATE or EOF,
-// preserving semicolons inside CREATE TRIGGER ... BEGIN ... END.
-const executableSql = migrationSql.replace(/^\s*--.*$/gm, "");
-const statements = executableSql
-  .split(/;(?=\s*(?:CREATE\s|$))/i)
-  .map((stmt) => stmt.trim())
-  .filter(Boolean);
+function splitStatements(sql) {
+  // Strip SQL line comments and split at statement terminators followed by CREATE or EOF,
+  // preserving semicolons inside CREATE TRIGGER ... BEGIN ... END.
+  const executableSql = sql.replace(/^\s*--.*$/gm, "");
+  return executableSql
+    .split(/;(?=\s*(?:CREATE\s|$))/i)
+    .map((stmt) => stmt.trim())
+    .filter(Boolean);
+}
 
-for (const statement of statements) {
-  await env.DB.prepare(statement).run();
+for (const migrationSql of [migration0001, migration0002]) {
+  for (const statement of splitStatements(migrationSql)) {
+    await env.DB.prepare(statement).run();
+  }
 }

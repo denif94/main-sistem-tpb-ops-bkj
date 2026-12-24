@@ -18,13 +18,31 @@ export const ERROR_CODES = Object.freeze({
   FORBIDDEN: "FORBIDDEN",
   VALIDATION_ERROR: "VALIDATION_ERROR",
   CUSTOMER_NOT_FOUND: "CUSTOMER_NOT_FOUND",
+  CUSTOMER_INACTIVE: "CUSTOMER_INACTIVE",
   LOCATION_NOT_FOUND: "LOCATION_NOT_FOUND",
+  LOCATION_INACTIVE: "LOCATION_INACTIVE",
+  CUSTOMER_LOCATION_MISMATCH: "CUSTOMER_LOCATION_MISMATCH",
   DUPLICATE_CUSTOMER_CODE: "DUPLICATE_CUSTOMER_CODE",
   DUPLICATE_LOCATION_CODE: "DUPLICATE_LOCATION_CODE",
   CUSTOMER_CODE_IMMUTABLE: "CUSTOMER_CODE_IMMUTABLE",
   CUSTOMER_REASSIGNMENT_FORBIDDEN: "CUSTOMER_REASSIGNMENT_FORBIDDEN",
   HARD_DELETE_FORBIDDEN: "HARD_DELETE_FORBIDDEN",
+  TICKET_HARD_DELETE_FORBIDDEN: "TICKET_HARD_DELETE_FORBIDDEN",
   STALE_VERSION: "STALE_VERSION",
+  IDEMPOTENCY_KEY_REUSED: "IDEMPOTENCY_KEY_REUSED",
+  TICKET_NOT_FOUND: "TICKET_NOT_FOUND",
+  TICKET_NOT_ACTIONABLE: "TICKET_NOT_ACTIONABLE",
+  INVALID_STATE_TRANSITION: "INVALID_STATE_TRANSITION",
+  ALREADY_CLAIMED: "ALREADY_CLAIMED",
+  CLAIM_MISSING: "CLAIM_MISSING",
+  CLAIM_NOT_OWNED: "CLAIM_NOT_OWNED",
+  EXECUTION_ACTIVE: "EXECUTION_ACTIVE",
+  EXECUTION_MISSING: "EXECUTION_MISSING",
+  VERIFIER_FORBIDDEN: "VERIFIER_FORBIDDEN",
+  REASON_REQUIRED: "REASON_REQUIRED",
+  EVIDENCE_INCOMPLETE: "EVIDENCE_INCOMPLETE",
+  AUTOMATIC_VALIDATION_FAILED: "AUTOMATIC_VALIDATION_FAILED",
+  CURSOR_INVALID: "CURSOR_INVALID",
   METHOD_NOT_ALLOWED: "METHOD_NOT_ALLOWED",
   NOT_FOUND: "NOT_FOUND",
   INVALID_JSON: "INVALID_JSON",
@@ -85,6 +103,57 @@ export function mapDatabaseError(err) {
       ERROR_CODES.CUSTOMER_NOT_FOUND,
       "Referenced Customer does not exist.",
       { customerId: "Select a valid existing Customer." }
+    );
+  }
+  if (msg.includes("REPORT_FINAL_OUTPUT_REQUIRED")) {
+    return new ApiError(
+      400,
+      ERROR_CODES.EVIDENCE_INCOMPLETE,
+      "A Report Ticket completion requires a final PDF output reference.",
+      { finalOutputRef: "Final PDF output reference is required for a Report Ticket." }
+    );
+  }
+  if (msg.includes("TICKET_HARD_DELETE_FORBIDDEN")) {
+    return new ApiError(
+      405,
+      ERROR_CODES.TICKET_HARD_DELETE_FORBIDDEN,
+      "Tickets cannot be hard-deleted. Cancelled tickets remain in history."
+    );
+  }
+  if (msg.includes("TICKET_REF_IMMUTABLE") || msg.includes("TICKET_IDENTITY_IMMUTABLE")) {
+    return new ApiError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Ticket identity fields cannot be modified."
+    );
+  }
+  if (msg.includes("TICKET_HISTORY_IMMUTABLE") || msg.includes("TICKET_EVENT_IMMUTABLE") || msg.includes("TICKET_SUBMISSION_IMMUTABLE")) {
+    return new ApiError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Ticket history records are immutable."
+    );
+  }
+  if (msg.includes("idx_ticket_claims_one_active") || (msg.includes("UNIQUE constraint failed") && msg.includes("ticket_claims.ticket_id"))) {
+    return new ApiError(
+      409,
+      ERROR_CODES.ALREADY_CLAIMED,
+      "This Ticket already has an active claim."
+    );
+  }
+  if (msg.includes("idx_ticket_executions_one_active")) {
+    return new ApiError(
+      409,
+      ERROR_CODES.EXECUTION_ACTIVE,
+      "This Ticket already has an active execution."
+    );
+  }
+  if (msg.includes("UNIQUE constraint failed") && msg.includes("tickets.ticket_ref")) {
+    return new ApiError(
+      409,
+      ERROR_CODES.IDEMPOTENCY_KEY_REUSED,
+      "Ticket reference allocation conflicted. Retry with a new command.",
+      null
     );
   }
   return null;

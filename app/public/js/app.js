@@ -4,6 +4,9 @@ import { mountCustomerDetail } from "./views/customer-detail.js";
 import { mountCustomerForm } from "./views/customer-form.js";
 import { mountCustomerList } from "./views/customer-list.js";
 import { mountLocationForm } from "./views/location-form.js";
+import { mountTicketDetail } from "./views/ticket-detail.js";
+import { mountTicketForm } from "./views/ticket-form.js";
+import { mountTicketList } from "./views/ticket-list.js";
 
 const appContainer = document.getElementById("app");
 const authBanner = document.getElementById("auth-banner");
@@ -19,8 +22,18 @@ const state = {
   devAdapterEnabled: false,
   user: null,
   canManageMasterData: false,
+  ticketCapabilities: {
+    canCreateTicket: false,
+    canClaimTicket: false,
+    canExecuteTicket: false,
+    canVerifyTicket: false,
+    canCancelTicket: false,
+    canRequestCancellation: false
+  },
   customerSearch: "",
-  customerStatusFilter: "ALL"
+  customerStatusFilter: "ALL",
+  ticketQueueFilters: { customerId: "" },
+  ticketHistoryFilters: { status: "ALL", ticketType: "", customerId: "", q: "" }
 };
 
 const api = createApiClient({
@@ -76,10 +89,10 @@ function renderAuthBanner() {
         <div class="dev-role-control">
           <label for="dev-role-select">Dev Role:</label>
           <select id="dev-role-select" aria-label="Select local development role">
-            <option value="SUPERUSER" ${selected === "SUPERUSER" ? "selected" : ""}>Superuser (read/write)</option>
-            <option value="SUPERVISOR" ${selected === "SUPERVISOR" ? "selected" : ""}>Supervisor (read-only)</option>
-            <option value="MANAGER" ${selected === "MANAGER" ? "selected" : ""}>Manager (read-only)</option>
-            <option value="TECHNICIAN" ${selected === "TECHNICIAN" ? "selected" : ""}>Technician (read-only)</option>
+            <option value="SUPERUSER" ${selected === "SUPERUSER" ? "selected" : ""}>Superuser (Master Data write, cancel, claim/execute)</option>
+            <option value="SUPERVISOR" ${selected === "SUPERVISOR" ? "selected" : ""}>Supervisor (Master Data read, claim/execute, verify selected Tickets)</option>
+            <option value="MANAGER" ${selected === "MANAGER" ? "selected" : ""}>Manager (monitoring/report only; no claim/execute/verify)</option>
+            <option value="TECHNICIAN" ${selected === "TECHNICIAN" ? "selected" : ""}>Technician (Master Data read, claim/execute own Tickets)</option>
           </select>
         </div>
       </div>
@@ -106,18 +119,46 @@ async function loadIdentity() {
     const me = await api.getMe();
     state.user = me.user;
     state.canManageMasterData = Boolean(me.canManageMasterData);
+    state.ticketCapabilities = me.ticketCapabilities ?? state.ticketCapabilities;
   } catch {
     state.user = null;
     state.canManageMasterData = false;
+    state.ticketCapabilities = {
+      canCreateTicket: false,
+      canClaimTicket: false,
+      canExecuteTicket: false,
+      canVerifyTicket: false,
+      canCancelTicket: false,
+      canRequestCancellation: false
+    };
   }
 }
 
 function parseRoute() {
   const hash = window.location.hash || "#/customers";
-  const path = hash.replace(/^#/, "");
+  const rawPath = hash.replace(/^#/, "");
+  const [path, queryString = ""] = rawPath.split("?");
+  const query = new URLSearchParams(queryString);
 
   if (path === "/" || path === "/customers") {
     return { view: "customer-list" };
+  }
+  if (path === "/tickets") {
+    return { view: "ticket-list" };
+  }
+  if (path === "/tickets/mine") {
+    return { view: "ticket-mine" };
+  }
+  if (path === "/tickets/history") {
+    return { view: "ticket-history" };
+  }
+  if (path === "/tickets/new") {
+    const kind = query.get("kind") === "REPORT" ? "REPORT" : "OPERATIONAL";
+    return { view: "ticket-create", kind };
+  }
+  const ticketDetailMatch = path.match(/^\/tickets\/([^/]+)$/);
+  if (ticketDetailMatch) {
+    return { view: "ticket-detail", ticketId: decodeURIComponent(ticketDetailMatch[1]) };
   }
   if (path === "/customers/new") {
     return { view: "customer-create" };
@@ -157,6 +198,11 @@ function renderRoute() {
   }
 
   const route = parseRoute();
+  const navCustomers = document.getElementById("nav-customers");
+  const navTickets = document.getElementById("nav-tickets");
+  const isTicketRoute = route.view.startsWith("ticket-");
+  navCustomers?.classList.toggle("active", !isTicketRoute);
+  navTickets?.classList.toggle("active", isTicketRoute);
   switch (route.view) {
     case "customer-list":
       return mountCustomerList({
@@ -215,6 +261,49 @@ function renderRoute() {
         confirmDialog,
         notify,
         onNavigate: navigate
+      });
+    case "ticket-list":
+      return mountTicketList({
+        container: appContainer,
+        api,
+        mode: "queue",
+        state,
+        canCreate: state.ticketCapabilities.canCreateTicket,
+        onNavigate: navigate
+      });
+    case "ticket-mine":
+      return mountTicketList({
+        container: appContainer,
+        api,
+        mode: "mine",
+        state,
+        canCreate: state.ticketCapabilities.canCreateTicket,
+        onNavigate: navigate
+      });
+    case "ticket-history":
+      return mountTicketList({
+        container: appContainer,
+        api,
+        mode: "history",
+        state,
+        canCreate: state.ticketCapabilities.canCreateTicket,
+        onNavigate: navigate
+      });
+    case "ticket-create":
+      return mountTicketForm({
+        container: appContainer,
+        api,
+        kind: route.kind,
+        notify,
+        onNavigate: navigate,
+        actorUserId: state.user?.userId ?? null
+      });
+    case "ticket-detail":
+      return mountTicketDetail({
+        container: appContainer,
+        api,
+        ticketId: route.ticketId,
+        notify
       });
     default:
       appContainer.innerHTML = `

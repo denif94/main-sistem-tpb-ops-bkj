@@ -116,3 +116,38 @@ export function requireMasterDataWrite(identity) {
 export function canManageMasterData(identity) {
   return Boolean(identity && identity.status === "ACTIVE" && identity.role === ROLES.SUPERUSER);
 }
+
+/**
+ * Ticket capability summary per Final Decisions v1.0 section 6.
+ * Only a summary for UI visibility; every route enforces its own guards server-side.
+ */
+export function getTicketCapabilities(identity) {
+  const active = Boolean(identity && identity.status === "ACTIVE" && VALID_ROLE_SET.has(identity.role));
+  if (!active) {
+    return {
+      canCreateTicket: false,
+      canClaimTicket: false,
+      canExecuteTicket: false,
+      canVerifyTicket: false,
+      canCancelTicket: false,
+      canRequestCancellation: false
+    };
+  }
+  const isManager = identity.role === ROLES.MANAGER;
+  return {
+    canCreateTicket: true,
+    canClaimTicket: !isManager,
+    canExecuteTicket: !isManager,
+    canVerifyTicket: identity.role === ROLES.SUPERVISOR,
+    canCancelTicket: identity.role === ROLES.SUPERUSER,
+    canRequestCancellation: true
+  };
+}
+
+export function isFieldExecutionRole(identity) {
+  return Boolean(
+    identity &&
+      identity.status === "ACTIVE" &&
+      [ROLES.TECHNICIAN, ROLES.SUPERVISOR, ROLES.SUPERUSER].includes(identity.role)
+  );
+}

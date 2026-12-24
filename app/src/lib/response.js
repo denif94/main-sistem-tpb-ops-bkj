@@ -21,6 +21,22 @@ export function jsonResponse(body, status = 200, correlationId = null, extraHead
 
 export function errorResponse(err, correlationId = null) {
   if (err instanceof ApiError) {
+    // Command-envelope errors (Ticket mutations) use the canonical flat error contract.
+    if (Object.prototype.hasOwnProperty.call(err, "commandId")) {
+      const payload = {
+        ok: false,
+        errorCode: err.code,
+        message: err.message,
+        retryable: Boolean(err.retryable),
+        commandId: err.commandId ?? null,
+        preserveLocalPayload: Boolean(err.preserveLocalPayload),
+        ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}),
+        ...(err.canonical ? { canonical: err.canonical } : {}),
+        ...(correlationId ? { correlationId } : {})
+      };
+      return jsonResponse(payload, err.status, correlationId);
+    }
+
     const payload = {
       error: {
         code: err.code,
