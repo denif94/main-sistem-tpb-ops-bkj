@@ -39,7 +39,8 @@ function ticketEvent(ticket, event, actor, at, prior, next, version, command) {
 
 describe("PT TPB daily workload replay — local D1-compatible only", () => {
   it("replays 150 Tickets with 10 actors, Batch lifecycle, evidence metadata, retries and bounded queue reads", async () => {
-    const totals = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };\n    const evidenceMetadataCost = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
+    const totals = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
+    const evidenceMetadataCost = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
     const actors = Array.from({ length: 10 }, (_, i) => ({
       user: id("daily-user", i + 1),
       device: id("daily-device", i + 1)
