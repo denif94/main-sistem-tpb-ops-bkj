@@ -71,8 +71,10 @@ The repository contains a substantial amount of design documentation, but the do
 
 ## 4. Required document set before build authorization
 
+**Legend:** “Draft exists” means a working document is present; it does not mean the document is approved or the gate has passed.
+
 ### Product
-- [x] PRD v2.0 consolidated from current decisions.
+- [x] PRD v2.0 consolidated from current decisions (draft exists; owner review pending).
 - [ ] User journey and use-case catalogue for every role.
 - [ ] Functional requirement catalogue with stable IDs.
 - [ ] Business glossary and canonical terminology.
@@ -80,17 +82,17 @@ The repository contains a substantial amount of design documentation, but the do
 - [ ] Non-functional requirements with measurable thresholds.
 
 ### Architecture and domain
-- [ ] Current Architecture Specification v2.
+- [x] Current Architecture Specification v2 (draft exists; technical proof/review pending).
 - [ ] Context/container/component diagrams.
-- [ ] Canonical ERD and data dictionary v2.
+- [x] Canonical ERD and data dictionary v2 (logical draft exists; DDL freeze pending).
 - [ ] Data ownership, lifecycle, retention, and deletion rules.
-- [ ] Ticket and Batch state machines.
+- [x] Ticket and Batch state machines (draft exists; open decisions pending).
 - [ ] Claim/execution and physical trip sequence diagrams.
 - [ ] Idempotency, concurrency, reference allocation, and audit design.
 - [ ] ADRs for every material technology/security decision.
 
 ### API and integration
-- [ ] Current Ticket-centric API contract v1.
+- [x] Current Ticket-centric API contract v1 (endpoint/semantic draft exists; complete JSON schemas pending).
 - [ ] Authentication/device/session contract.
 - [ ] Customer/Location/Device Master Data contract.
 - [ ] Ticket create/queue/claim/start/pending/complete/verify/revision/cancel contracts.
@@ -101,8 +103,8 @@ The repository contains a substantial amount of design documentation, but the do
 - [ ] Contract tests derived from the schemas.
 
 ### Security and offline
-- [ ] Current permission matrix by role, scope, relationship, state, and online/offline.
-- [ ] Threat model and abuse cases.
+- [x] Current permission matrix by role, scope, relationship, state, and online/offline (draft exists; owner approval pending).
+- [x] Threat model and abuse cases (initial draft exists; review/testing pending).
 - [ ] Authentication provider and account recovery decision.
 - [ ] Device registration/revocation and session policy.
 - [ ] Offline encryption/key unlock/recovery design.
@@ -112,7 +114,7 @@ The repository contains a substantial amount of design documentation, but the do
 - [ ] Secret management and rotation runbook.
 
 ### Quality, capacity, and operations
-- [ ] Test strategy and requirement-to-test traceability.
+- [x] Test strategy and requirement-to-test traceability (strategy and initial matrix exist; detailed cases/evidence pending).
 - [ ] Synthetic test data specification.
 - [ ] D1 atomicity/concurrency test plan.
 - [ ] Whole-system daily read/write quota simulation.
@@ -120,13 +122,13 @@ The repository contains a substantial amount of design documentation, but the do
 - [ ] IndexedDB/browser crash/offline/recovery tests.
 - [ ] Physical Android browser/device validation plan.
 - [ ] Backup, restore, archive and checksum verification.
-- [ ] Deployment, rollback, migration and incident runbooks.
+- [x] Deployment/recovery and migration plans (drafts exist; executable runbooks and restore proof pending).
 - [ ] Monitoring, alert thresholds, maintenance calendar and owner responsibilities.
 
 ### UI/UX preparation only
-- [ ] Navigation and information architecture.
+- [x] Navigation and information architecture (draft exists; review pending).
 - [ ] Screen inventory and role visibility matrix.
-- [ ] Workflow wireframes for mobile and desktop.
+- [x] Initial text wireframes and screen inventory (draft exists; detailed reviewed wireframes pending).
 - [ ] Form field and validation specifications.
 - [ ] Empty/loading/error/offline/conflict states.
 - [ ] Accessibility, responsive and performance targets.
@@ -207,11 +209,20 @@ High-priority unresolved inputs include:
 
 Completed in this branch:
 - Created PRD v2.0 as the current consolidated product baseline.
+- Created draft Architecture v2.0, Data Dictionary/ERD v2.0, Ticket/Batch State Machine v2.0, API Contract v1.0, Permission Matrix v2.0, Report Ticket v2.0, Work Stage/Evidence v0.1, Security Threat Model v0.1, Test Strategy v2.0, Technical POC Plan v2.0, Migration Plan v2.0, Deployment/Recovery Plan v2.0, UI/UX Specification v0.1, and Implementation Roadmap v2.0.
+- Created the document index, owner decision register, and initial requirement-to-design-to-test traceability matrix.
 - Audited the existing documentation hierarchy and identified major legacy conflicts.
-- Established this pre-implementation gate and required deliverable inventory.
 
-Not completed:
-- Current architecture v2, canonical ERD/data dictionary v2, current API contract v1, permission matrix, state diagrams, UI/UX wireframes, test traceability, security threat model, workload proof, restore proof, and final audit.
+Not completed or not approved:
+- Owner review of PRD and all current draft specifications.
+- Detailed use-case catalogue, complete field-level JSON schemas, canonical DDL/migration review, and fully reconciled data dictionary.
+- Exact work-stage names/order and photo evidence matrix; trip evidence policy.
+- Secure credential provisioning decision and unresolved role/cancellation permissions.
+- Final queue urgency/overdue comparator and report templates/week definition.
+- Complete security/offline key lifecycle proof, physical Android validation, whole-system quota simulation, R2 integrity test, and verified archive restore.
+- Complete executable acceptance test catalogue and passing CI evidence for the current requirements.
+- Final reviewed mobile/desktop wireframes, supported-device matrix, and Indonesian user-manual outline.
+- Source data inventory (if migration is required), operational ownership/support model, and final cross-document audit.
 
 **No frontend or core application implementation is authorized by this document.**
 
