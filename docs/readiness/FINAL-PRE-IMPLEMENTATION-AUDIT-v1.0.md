@@ -188,3 +188,12 @@ The historical Group-centric POC-01 A-E suite was excluded. These local tests do
 - CANCELLED Tickets remain in authorized Closed/History lists. No application hard-delete action/API exists; permanent deletion is database maintenance only under retention/backup/audit controls.
 - Legacy stage v0.1 is explicitly superseded; use six-stage v1.0.
 
+
+
+## Repository-wide handoff audit addendum (2026-12-24)
+
+The repository now includes a self-contained AI handoff, a path-level authority register and a test-evidence register. These are mandatory entry points for future AI/developers; continuation must not depend on chat history.
+
+The audit separates documentation consistency from local CI evidence and external technical readiness. Passing local CI does not close hosted-provider, physical Android, backup/restore, capacity or migration gates.
+
+See [Repository Document Register](REPOSITORY-DOCUMENT-REGISTER-v1.0.md), [Test Evidence Register](../testing/TEST-EVIDENCE-REGISTER-v1.0.md) and [AI-START-HERE.md](../../AI-START-HERE.md). This addendum does not authorize implementation, deployment, production migration, KKH integration or paid services.
