@@ -133,3 +133,8 @@ In-app notifications are MVP. Notify the selected Supervisor verifier and schedu
 16. Technician creation permission does not grant standard export or Ticket verification permission.
 17. Every creation, schedule edit, generation, retry, verifier assignment/change, cancellation, and verification is audited.
 18. All scheduler period calculations use WITA and mandatory recurring service cost remains Rp0.
+
+
+## Implementation validation — 2026-12-24
+
+The Report DDL, WITA period normalizer, idempotent current-period generator, and schedule create/update service pass local D1-compatible tests in GitHub Actions run #423 (`51489115253`). Coverage includes Daily (all calendar days), Weekly (Monday–Sunday), Monthly, schedule creation midday generating the current period, no catch-up, idempotent retries, owner-only updates, version history, and Supervisor verifier enforcement. Authenticated Worker endpoints, Firebase integration, manual Report Ticket APIs, Work Packet evidence flow, and end-to-end Supervisor verification are still incomplete.

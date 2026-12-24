@@ -132,3 +132,8 @@ GitHub Actions run #414 (`51486334323`) passed the local suites after removal of
 - Combined measured subset without double-counting attachment metadata: 9,860 Rows Read / 18,510 Rows Written. Against internal ceilings 3.5M Reads / 70K Writes, this is 0.28% Reads / 26.44% Writes.
 
 This remains a measured subset, not a whole-system forecast or hosted D1 billing proof. It excludes actual Worker handlers, Report schedule generation, Google Drive backup, binary R2 transfer, browser-to-Worker transport, Firebase production auth, KKH/SK24J/P2H activity, and other unmeasured paths. Production capacity remains NOT PROVEN.
+
+
+## Latest CI verification — 2026-12-24
+
+GitHub Actions run #423 (`51489115253`) passed after adding the 30-day receipt compaction gate. The run includes 7 default POC test files, 13 DDL test files (including WITA, auto-PENDING, online reference allocation, recurring Report schedule creation/update/generation, and receipt-retention guard), 1 Work Packet suite, 4 offline suites, and Chromium browser validation. Receipt compaction test confirms that no compaction occurs without a recent restore-verified Google Drive backup and that permanent idempotency fields remain after compaction. This validates the gate logic only; no actual Google Drive upload/restore occurred, and no compaction is enabled.
