@@ -42,7 +42,7 @@ describe("PT TPB automatic WITA day-boundary pending — local D1-compatible",()
     const events=await db.prepare("SELECT ticket_id,actor_user_id,actor_kind,new_status FROM ticket_events WHERE event_type='AUTO_PENDING_DAY_BOUNDARY' ORDER BY ticket_id").all();
     expect(events.results).toHaveLength(2); expect(events.results.every(x=>x.actor_user_id===null&&x.actor_kind==="SYSTEM"&&x.new_status==="PENDING")).toBe(true);
     const unchanged=await db.prepare("SELECT ticket_id,status FROM tickets WHERE ticket_id IN ('auto-t-unclaimed','auto-t-pending','auto-t-verification','auto-t-closed','auto-t-cancelled') ORDER BY ticket_id").all();
-    expect(unchanged.results.map(x=>x.status)).toEqual(["CANCELLED","CLOSED","AWAITING_VERIFICATION","PENDING","QUEUED"]);
+    expect(unchanged.results.map(x=>x.status)).toEqual(["CANCELLED","CLOSED","PENDING","QUEUED","AWAITING_VERIFICATION"]);
     const batch=await first("SELECT status FROM mobilization_batches WHERE batch_id='auto-batch'");
     const membership=await first("SELECT ended_at FROM mobilization_ticket_memberships WHERE membership_id='auto-membership'");
     expect(batch.status).toBe("OPEN"); expect(membership.ended_at).toBeNull();

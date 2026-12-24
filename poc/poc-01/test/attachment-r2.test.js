@@ -31,7 +31,7 @@ async function createLocalAttachment(attachmentId, bytes, mediaType = "image/jpe
   attachmentIds.add(attachmentId);
   const contentSha256 = await sha256Hex(bytes);
   await db.prepare(
-    "INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,? ,NULL,?,?,NULL,?,?,?,?,?,NULL)"
+    "INSERT INTO attachments (attachment_id, ticket_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?, ?,NULL,?,?,?,?,?,NULL)"
   ).bind(
     attachmentId, "r2-ticket", "r2-user", "WORK_PHOTO",
     contentSha256, bytes.byteLength, mediaType, "LOCAL_PENDING", baseTime

@@ -137,8 +137,8 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
         addMetrics(executionInsertCost, startResults[3]);
         // Two evidence metadata records per Ticket; binary transfer and R2 are not modeled here.
         const evidenceResults = await db.batch([1, 2].map((e) =>
-          db.prepare("INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-            .bind(id("daily-attachment-" + e, n), ticket, null, actor.user, "WORK_EVIDENCE", null, hash, 250000, "image/jpeg", "LOCAL_PENDING", baseTime + 4, null)
+          db.prepare("INSERT INTO attachments (attachment_id, ticket_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,NULL,?,?,?,?,?,?)")
+            .bind(id("daily-attachment-" + e, n), ticket, actor.user, "WORK_EVIDENCE", hash, 250000, "image/jpeg", "LOCAL_PENDING", baseTime + 4, null)
         ));
         for (const result of evidenceResults) {
           addMetrics(totals, result);
