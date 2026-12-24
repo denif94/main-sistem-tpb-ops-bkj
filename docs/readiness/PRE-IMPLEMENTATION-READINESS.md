@@ -75,7 +75,7 @@ The repository contains a substantial amount of design documentation, but the do
 
 ### Product
 - [x] PRD v2.0 consolidated from current decisions (draft exists; owner review pending).
-- [ ] User journey and use-case catalogue for every role.
+- [x] Initial role-based Use-Case Catalogue v0.1 (draft exists; coverage review pending).
 - [ ] Functional requirement catalogue with stable IDs.
 - [ ] Business glossary and canonical terminology.
 - [ ] Acceptance criteria for every MVP workflow.
@@ -92,7 +92,7 @@ The repository contains a substantial amount of design documentation, but the do
 - [ ] ADRs for every material technology/security decision.
 
 ### API and integration
-- [x] Current Ticket-centric API contract v1 (endpoint/semantic draft exists; complete JSON schemas pending).
+- [x] Current Ticket-centric API contract v1 and OpenAPI v1 draft (endpoint/semantic/schema draft exists; full schema validation and completion pending).
 - [ ] Authentication/device/session contract.
 - [ ] Customer/Location/Device Master Data contract.
 - [ ] Ticket create/queue/claim/start/pending/complete/verify/revision/cancel contracts.
@@ -221,6 +221,7 @@ Not completed or not approved:
 - Final queue urgency/overdue comparator and report templates/week definition.
 - Complete security/offline key lifecycle proof, physical Android validation, whole-system quota simulation, R2 integrity test, and verified archive restore.
 - Complete executable acceptance test catalogue and passing CI evidence for the current requirements.
+- OpenAPI lint/schema validation and full request/response/error examples for every endpoint.
 - Final reviewed mobile/desktop wireframes, supported-device matrix, and Indonesian user-manual outline.
 - Source data inventory (if migration is required), operational ownership/support model, and final cross-document audit.
 
