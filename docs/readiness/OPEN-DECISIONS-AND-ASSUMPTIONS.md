@@ -68,25 +68,29 @@ This register separates locked business decisions from analyst proposals and unr
 - Superuser force release requires reason and audit; it cannot silently discard unsynced work.
 - No shared accounts or shared credentials.
 
-## 3. Historical open-decision log (all business/specification items closed in Section 7)
+## 3. Historical open-decision log — all business/specification items closed
 
-| ID | Priority | Question / missing decision | Why it matters | Safe interim rule |
-|---|---|---|---|---|
-| OPEN-001 | RESOLVED | One-time random activation code, 24-hour expiry, forced user-created password; legacy NIK-derived rule prohibited. | Predictable initial passwords and NIK-derived usernames create account takeover and privacy risks. | Do not implement the legacy password rule. Require owner approval of a secure one-time invite/temporary random credential + forced reset design. |
-| OPEN-002 | RESOLVED | Queue sort | Resolved 2026-12-24 from accepted UI v2: REVISION first, then oldest created time, then stable Ticket ID. No priority/overdue sort. | Existing Queue API must be checked and aligned before reuse. | Review POC comparator against accepted order. |
-| OPEN-003 | RESOLVED | One outbound and one return-arrival photo; no GPS tracking or odometer in MVP. | Affects Batch workflow, privacy, storage quota, and offline requirements. | Do not require GPS/odometer collection without approval. |
-| OPEN-004 | High | Which report templates/columns and aggregation rules are required? | “Daily/weekly/monthly” does not define report content or totals. | Generate no production reports until templates are approved. |
-| OPEN-005 | RESOLVED | Monday-Sunday; generate Monday 00:00 WITA for the prior completed week. | Affects WITA period boundaries, idempotency keys, and report schedule versions. | Use no assumed week start in implementation. |
-| OPEN-006 | RESOLVED | JPEG 960x960/1MB, PDF 5MB, max 20 photos and 5 PDFs per Ticket. | Required for R2 quota, mobile capture, security, and API limits. | Reject unbounded uploads; do not invent final numeric limits. |
-| OPEN-007 | RESOLVED AT SPECIFICATION LEVEL | Five-year operational evidence/audit target; no deletion until verified archive. | Affects compliance, storage cost, restore, and deletion. | Preserve records; no automatic destructive expiry until retention is approved. |
-| OPEN-008 | POLICY RESOLVED; TECHNICAL GATE OPEN | Backup A uses encrypted daily Google Drive backup; capacity and isolated restore must be proven. | Current backup plan cannot be proven without a real capacity and restore test. | No deletion/compaction of canonical data without RESTORE_VERIFIED backup. |
-| OPEN-009 | RESOLVED AT SPECIFICATION LEVEL | Revoke future sync; no remote wipe claim; encrypted offline data expires with lease/key; preserve unsynced payload for recovery. | A revoked user/device may still hold locally cached sensitive work. | Do not claim remote wipe; document residual risk and test revocation at next sync/unlock. |
-| OPEN-010 | RESOLVED | One active registered device per user. | Affects session security, field availability, and shared-device isolation. | Keep one active registered device per user as a provisional restriction until confirmed. |
-| OPEN-011 | RESOLVED | No SLA, due_at or overdue behavior until formal policy exists. | PIC reminder timeout is not yet defined; no SLA may be invented. | No automatic deadline/escalation. |
-| OPEN-012 | RESOLVED | In-app only in MVP; no automated email/WhatsApp. | External delivery introduces provider accounts, cost, privacy, and retry rules. | In-app only in MVP unless owner approves an external channel. |
-| OPEN-013 | RESOLVED AT BASELINE; DEVICE GATE OPEN | Android 10+ with current Chrome stable; physical validation required. | Offline IndexedDB, camera, and encryption support vary by device. | Define supported matrix during physical Android validation before pilot. |
-| OPEN-014 | RESOLVED | One authoritative PIC; Batch membership does not grant execution rights. | PIC and Ticket execution owner are distinct; membership permissions must not blur ownership. | One PIC is authoritative; no implied execution rights from Batch membership. |
-| OPEN-015 | RESOLVED | Any role may request with reason; only Superuser executes cancellation online with reason/audit. | Superuser-only cancellation was present in older drafts; final current role action needs confirmation. | Keep cancellation online-only and Superuser-controlled until approved otherwise. |
+The original OPEN IDs are retained for traceability. They are no longer questions awaiting the user.
+
+| ID | Status | Final decision | Remaining note |
+|---|---|---|---|
+| OPEN-001 | RESOLVED — ANALYST | One-time random activation code, 24-hour expiry, forced user-created password; legacy NIK-derived rule prohibited. | Identity-provider implementation still needs Rp0 validation. |
+| OPEN-002 | RESOLVED — OWNER | Queue order: REVISION first, then oldest created time, then stable Ticket ID; no priority/overdue sort. | Verify POC comparator against this rule. |
+| OPEN-003 | RESOLVED — ANALYST | One outbound and one return-arrival Batch photo; no GPS tracking or odometer in MVP. | Validate photo upload and quota. |
+| OPEN-004 | RESOLVED — ANALYST | Standard daily/weekly/monthly report contents are defined in Final Decisions v1.0. | Scheduler and aggregation tests remain. |
+| OPEN-005 | RESOLVED — ANALYST | Week is Monday-Sunday; weekly generation Monday 00:00 WITA for the just-completed week. | Validate boundary/idempotency. |
+| OPEN-006 | RESOLVED — ANALYST | JPEG 960x960/1MB; PDF 5MB; max 20 photos and 5 PDFs per Ticket. | Validate legibility and storage capacity. |
+| OPEN-007 | RESOLVED AT POLICY LEVEL — ANALYST | Five-year operational evidence/audit retention is a planning target; no deletion before archive/restore proof. | Actual archive capacity remains a technical gate. |
+| OPEN-008 | OWNER POLICY RESOLVED; TECHNICAL GATE OPEN | Backup A: 30-day full receipt payload, permanent idempotency tombstone, daily encrypted Google Drive backup. | Company storage capacity and isolated restore must pass. |
+| OPEN-009 | RESOLVED — ANALYST | Revoke future sync; no remote-wipe claim; encrypted offline data expires with lease/key; unsynced payload is preserved for recovery. | Physical device/key recovery test remains. |
+| OPEN-010 | RESOLVED — ANALYST | One active registered device per user. | Device registration/revocation test remains. |
+| OPEN-011 | RESOLVED — OWNER POLICY | No SLA, due_at, escalation or overdue behavior until formal policy is approved. | No deadline fields or sort behavior in MVP. |
+| OPEN-012 | RESOLVED — ANALYST | In-app notices only in MVP; no automated email/WhatsApp. | No external messaging dependency. |
+| OPEN-013 | RESOLVED AT BASELINE — ANALYST | Android 10+ with current Chrome stable is the support baseline. | Physical validation required before pilot. |
+| OPEN-014 | RESOLVED — ANALYST | One authoritative Batch PIC; membership does not grant Ticket execution rights. | Verify permissions in UAT. |
+| OPEN-015 | RESOLVED — ANALYST | Any role may request cancellation with reason; only Superuser executes final cancellation online with reason/audit. | Verify API and audit behavior. |
+
+All business/specification questions above are closed. The remaining items below are technical proof obligations and must not be treated as owner questions.
 
 ## 4. Technical verification items — analyst may resolve with evidence
 
