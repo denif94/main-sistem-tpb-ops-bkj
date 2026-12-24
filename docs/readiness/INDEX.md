@@ -7,6 +7,7 @@
 3. [Owner Decision Register](OPEN-DECISIONS-AND-ASSUMPTIONS.md) — locked decisions and unresolved questions.
 4. [Implementation Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) — preparation-first sequence.
 5. [Requirement Traceability](REQUIREMENT-TRACEABILITY.md) — requirements to design and tests.
+6. [Project Risk Register](PROJECT-RISK-REGISTER-v0.1.md) — current technical, security, cost and operational risks.
 
 ## 2. Current working documents
 
@@ -14,6 +15,7 @@
 |---|---|---|
 | Product | [PRD v2.0](../product/PRD-v2.0.md) | Consolidated draft; owner review |
 | Product workflows | [Use-Case Catalogue v0.1](../product/USE-CASE-CATALOGUE-v0.1.md) | Initial role-based use cases |
+| API schemas | [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Draft schemas; validation pending |
 | UX | [UI/UX Specification v0.1](../product/UI-UX-SPECIFICATION-v0.1.md) | Screen inventory/wireframes; owner review |
 | Architecture | [Architecture v2.0](../architecture/ARCHITECTURE-SPECIFICATION-v2.0.md) | Draft; proof required |
 | Data | [Data Dictionary/ERD v2.0](../data/DATA-DICTIONARY-ERD-v2.0.md) | Logical draft; not DDL |
