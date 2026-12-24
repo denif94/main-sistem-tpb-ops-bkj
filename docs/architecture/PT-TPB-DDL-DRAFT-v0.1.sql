@@ -222,9 +222,6 @@ BEGIN
       ('INSTALLATION','MAINTENANCE_PM','MAINTENANCE_UNPLANNED','DISMANTLE','DOWNLOAD_LOG_DATA')
       AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NULL OR NEW.vehicle_id IS NULL OR length(trim(NEW.vehicle_id))=0)
       THEN RAISE(ABORT,'OPERATIONAL_TICKET_REQUIRES_CUSTOMER_LOCATION_VEHICLE')
-    WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) NOT IN
-      ('REPORT','INSTALLATION','MAINTENANCE_PM','MAINTENANCE_UNPLANNED','DISMANTLE','DOWNLOAD_LOG_DATA')
-      THEN RAISE(ABORT,'UNSUPPORTED_TICKET_TYPE')
   END;
 END;
 CREATE TRIGGER trg_tickets_type_fields_update BEFORE UPDATE OF ticket_type_id,customer_id,work_location_id,vehicle_id ON tickets
