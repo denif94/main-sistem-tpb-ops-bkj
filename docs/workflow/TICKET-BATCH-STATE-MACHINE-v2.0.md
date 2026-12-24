@@ -203,3 +203,16 @@ The following are not inferred from legacy Group-stage documentation:
 These must be finalized in the stage/evidence specification and decision register before API and UI freeze.
 
 **End of Ticket and Batch State Machine v2.0**
+
+
+## Binding Workflow Addendum (2026-12-24)
+
+The following final decisions supersede the “Items intentionally not frozen” list above:
+- Six Ticket stages: Work Preparation; Arrival & Pre-Work Inspection; Initial Condition & Device Identification; Work Execution; Functional Testing & Validation; Final Documentation & Handover.
+- Two Batch activities: Outbound Mobilization and Return Mobilization.
+- Each operational Ticket stage requires its stage-specific photo evidence; Report Ticket uses source/document evidence and requires a final output file.
+- Batch evidence is one outbound and one return-arrival photo. No GPS tracking or odometer is collected.
+- At WITA date boundary, AWAITING_VERIFICATION remains unchanged. IN_PROGRESS and claimed-but-unstarted QUEUED transition to PENDING with claim/execution release; Batch remains open and membership unchanged.
+- Ticket cancellation is a Superuser-executed online command only; other roles may submit a cancellation request with a reason.
+- The selected Supervisor must be independent of the Ticket creator and execution owner. No self-verification.
+See [Work Stage/Evidence v1.0](WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) and [Final Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md).
