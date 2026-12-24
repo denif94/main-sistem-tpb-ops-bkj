@@ -194,7 +194,7 @@ The following exact rules are OWNER decisions recovered from prior project conve
 - Vehicle ID is required but may duplicate. Same Vehicle ID may repeat across Customers; within one Customer + Vehicle ID, at most one active GPS and one active Dashcam.
 - License plate is optional and is not the primary identity.
 - GPS SN, IMEI, Unit ID and GSM are required and unique by same field type.
-- Dashcam IMEI is required/unique; SN and GSM are optional.
+- Dashcam IMEI is required/unique across active GPS and Dashcam IMEI records; SN and GSM are optional.
 - Dismantle Master uses linked transaction history (accepted option B).
 - Customer Code is unique and immutable after creation/use. Customer can have multiple locations; Location Code is unique per Customer.
 - PIC1 and phone mandatory; PIC2 optional, but phone is mandatory if PIC2 is supplied.
