@@ -132,7 +132,7 @@ Allowed query parameters:
 
 Unknown or duplicate parameters are rejected. Page size is fixed at 10. No search/status/order parameters. Backend enforces actionable states REVISION, QUEUED, PENDING and active Work Location scope; Report Ticket visibility uses matching Customer scope when Work Location is null.
 
-Final urgent-vs-overdue comparator remains OPEN-002 and must be frozen before queue API v1 is declared final.
+Accepted UI v2 queue order is REVISION first, then oldest created time, then stable Ticket ID. No urgent/overdue sort is applied.
 
 ## 6. Mobilization Batch endpoints
 
