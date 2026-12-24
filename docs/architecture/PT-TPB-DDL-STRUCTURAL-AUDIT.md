@@ -1,3 +1,5 @@
+> **HISTORICAL AUDIT SNAPSHOT — POLICY OVERRIDE 2026-12-24.** DDL-A02 and all competency lookup/index recommendations are superseded for MVP. No competency or safety workflow is to be implemented. Use the owner-approved Policy Decision Register and current DDL draft. This file is historical evidence, not current implementation authority.
+
 # PT TPB DDL v0.1 — Structural Audit
 
 **Status:** Architecture review only; not approved for deployment  

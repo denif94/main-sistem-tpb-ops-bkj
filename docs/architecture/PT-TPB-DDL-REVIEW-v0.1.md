@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** This review contains historical competency-table/index findings that are superseded. The owner has removed Competency Matrix calculations, competency gates, and all in-app safety workflows from the MVP. Current DDL contains no skills, user_skills, or ticket_skill_requirements tables/indexes. Use the current DDL draft and Policy Decision Register as implementation authority; old competency benchmark data is historical only.
+
 # PT TPB DDL v0.1 — Design Review Notes
 
 **Status:** Draft for architecture review; not approved for deployment  

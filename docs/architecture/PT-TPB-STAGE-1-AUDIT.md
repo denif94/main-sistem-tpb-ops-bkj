@@ -1,3 +1,5 @@
+> **HISTORICAL STAGE-1 AUDIT — POLICY OVERRIDE 2026-12-24.** Former configured competency checks and skill-matrix requirements are superseded. MVP has no competency gates or in-app safety workflow. Team membership and Work Location authorization remain separate access-control rules, not competency checks. Use the current policy register and API contract.
+
 # PT TPB Stage 1 — Audit of Business Rules and ERD
 
 **Status:** Completed review; corrective edits applied  

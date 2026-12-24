@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDES — 2026-12-24.** For MVP, remove configured competency requirements from recommendations, Claim, and Execution authorization. Do not implement Competency Matrix or in-app occupational-safety workflows. All business dates/times use WITA (`Asia/Makassar`); claimed unfinished QUEUED and IN_PROGRESS Tickets become PENDING at 00:00 WITA, while AWAITING_VERIFICATION is unchanged. Receipt response detail retention is 30 days with permanent idempotency tombstones and encrypted daily Google Drive backup; compaction is disabled until backup/restore verification. Recurring Reports run at 00:00 WITA, Daily covers every calendar day, schedules created/activated before period end may generate the current period immediately, and missed periods are skipped without catch-up. These owner decisions override conflicting older paragraphs below.
+
 # PT TPB Operational Management System — Consolidated Engineering Baseline v1.0
 
 **Status:** Consolidated engineering baseline; not production deployment approval  
