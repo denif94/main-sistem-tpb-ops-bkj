@@ -26,7 +26,7 @@ The current draft set establishes a Ticket-centric baseline and identifies major
 | Mobilization Batch | PASS at draft level | Physical trip, optional membership, separate Ticket lifecycle |
 | Claim/execution | PASS at draft level | Separate records; one active owner/execution |
 | Daily Pending | PASS at draft level | WITA midnight; unfinished claimed/started Tickets become Pending; Batch remains open |
-| Queue | PARTIAL | Customer-only filter, page size 10, keyset and scope specified; urgent/overdue comparator open |
+| Queue | PASS at draft level | Customer-only filter, page size 10, keyset, scope, Revision-first then oldest order specified; existing POC alignment still to test |
 | Master Data | PARTIAL | Current core fields listed; exact full option lists and installation-period FK design remain open |
 | Permissions | PARTIAL | Default deny and scope separation; Manager/cancellation/PIC edge permissions unresolved |
 | Stage/evidence | PARTIAL | Photo-based review/no scoring retained; exact stage names/order and per-type photo matrix not frozen |
@@ -63,10 +63,10 @@ Status: aligned in State Machine v2.0 and Architecture v2.0. Transaction/concurr
 
 ### 3.3 Queue ordering
 - Revision first.
-- Urgent/overdue next.
+- Oldest created time next.
 - Oldest next.
 - Ticket ID stable tie-break.
-- Exact precedence between priority and overdue remains undecided.
+- Stable Ticket ID tie-break. No extra priority/overdue sort.
 
 Status: current product rule is resolved from accepted UI v2. Existing POC queue ordering must be reviewed against this comparator before reuse.
 
