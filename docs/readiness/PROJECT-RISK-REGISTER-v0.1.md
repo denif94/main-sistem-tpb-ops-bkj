@@ -36,6 +36,8 @@ Risk ratings are qualitative planning assessments, not measured probabilities. O
 | R-023 | Ticket claim and Batch membership are incorrectly coupled | Work blocked or wrong owner | Medium | High | Separate entities/commands; invariant and race tests | Design drafted |
 | R-024 | Daily Pending automatically closes/detaches Batch by mistake | Lost trip accountability or premature release | Medium | High | Separate state machines; scheduler tests confirm Batch remains open/membership retained | Design drafted |
 
+| R-025 | Six-stage photo evidence growth exceeds R2/Drive free storage capacity | Permanent evidence loss or forced paid storage | High | Critical | Measure actual compressed size distribution; verify company-controlled archive capacity; quota admission control; no deletion/paid fallback | Critical — not proven |
+
 ## 2. Risk escalation rules
 
 - Critical or High risks block build authorization unless the owner explicitly accepts a documented residual risk and a compensating control exists.
