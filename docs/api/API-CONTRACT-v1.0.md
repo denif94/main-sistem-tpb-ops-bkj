@@ -265,7 +265,7 @@ API v1 is not final until:
 - Recurring Report period creation: 00:00 WITA for the just-completed daily/weekly/monthly period, no backfill.
 - Attachment policy: JPEG 960x960 / 1 MB, PDF 5 MB, maximum 20 photos and 5 PDFs per Ticket. Batch evidence: outbound/return photos only; no GPS/odometer.
 - Backup A: 30-day full receipt payload, permanent idempotency tombstone, daily encrypted Google Drive backup; no compaction until RESTORE_VERIFIED.
-The OpenAPI draft still requires complete schema and lint validation; this addendum does not claim that validation has passed.
+The OpenAPI draft passed Redocly minimal lint on the preparation branch and on main. Full semantic request/response schema review and runtime contract tests remain technical gates; lint validity alone does not prove endpoint behavior.
 
 
 ## Additional final endpoints
