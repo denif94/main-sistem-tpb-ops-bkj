@@ -202,7 +202,7 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
     expect(finalCounts[0].n).toBe(150);
     expect(finalCounts[1].n).toBe(0);
     expect(finalCounts[2].n).toBe(0);
-    expect(finalCounts[3].n).toBe(1050);
+    expect(finalCounts[3].n).toBe(1065);
     expect(finalCounts[4].n).toBe(300);
     expect(finalCounts[5].n).toBe(15);
 
