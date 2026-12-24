@@ -260,7 +260,7 @@ Evidence boundary: these are local SQLite/D1-compatible, Work Packet, IndexedDB 
 - Main merge commit: `05bfae6651f8e3f833c1de4cfd11033a52144af1`.
 - Main Actions run: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51541906440 — PASS.
 - DDL/Worker compatibility 62/62; Work Packet 6/6; IndexedDB/offline 27/27; Chromium offline browser 10/10; total 105/105.
-- Documentation/API validation on latest main: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51542098237 — PASS.
+- Documentation/API validation on latest main: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51542266470 — PASS.
 - This remains local CI evidence only, not hosted Cloudflare D1/R2 or physical Android validation.
 
 **End of Technical Proof of Concept v2.0**
