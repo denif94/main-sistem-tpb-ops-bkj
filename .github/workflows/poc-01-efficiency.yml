@@ -8,6 +8,7 @@ on:
       - architecture/pttpb-redesign-stage-1
       - consolidation/pttpb-mainline-2026-12-23
       - main
+      - docs/pre-implementation-readiness
   workflow_dispatch:
 
 permissions:
