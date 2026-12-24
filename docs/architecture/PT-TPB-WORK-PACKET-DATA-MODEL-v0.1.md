@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 # PT TPB Ticket Work Packet Data Model — Draft v0.1
 
 **Status:** Architecture proposal; not yet added to the DDL draft or approved for implementation.  
