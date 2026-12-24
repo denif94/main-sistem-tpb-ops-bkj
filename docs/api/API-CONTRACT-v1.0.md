@@ -252,3 +252,17 @@ API v1 is not final until:
 9. Contract tests are mapped in the traceability matrix.
 
 **End of API Contract v1.0**
+
+
+## Binding API Decision Addendum (2026-12-24)
+
+- Final six Ticket stages, two Batch mobilization activities, per-type evidence and attachment constraints are defined in [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md).
+- Master Data request schemas must follow [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md). No Vehicle Master endpoint/table is allowed.
+- Customer Master must not expose combined GPS/Dashcam dismantle history. Dismantle history is a linked transaction resource.
+- Ticket cancellation is Superuser-executed only; non-Superuser roles may submit a cancellation request, not execute the terminal state change.
+- Manager cannot claim, execute or verify. Manager has scoped monitoring/report export only.
+- Selected Supervisor must be independent of Ticket creator and execution owner.
+- Recurring Report period creation: 00:00 WITA for the just-completed daily/weekly/monthly period, no backfill.
+- Attachment policy: JPEG 960x960 / 1 MB, PDF 5 MB, maximum 20 photos and 5 PDFs per Ticket. Batch evidence: outbound/return photos only; no GPS/odometer.
+- Backup A: 30-day full receipt payload, permanent idempotency tombstone, daily encrypted Google Drive backup; no compaction until RESTORE_VERIFIED.
+The OpenAPI draft still requires complete schema and lint validation; this addendum does not claim that validation has passed.
