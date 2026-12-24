@@ -1,3 +1,5 @@
+> **HISTORICAL AUDIT SNAPSHOT — NOT CURRENT STATUS.** This partial consistency audit predates the final decisions and final pre-implementation audit. Use `docs/readiness/FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md` for current status and `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md` for current business authority.
+
 # Current Documentation Consistency Audit v0.1 — PT TPB OMS
 
 | Field | Value |
