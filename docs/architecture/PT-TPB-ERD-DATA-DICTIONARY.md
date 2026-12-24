@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 **SUPERSEDED LOGICAL MODEL — NOT CURRENT DATA AUTHORITY.** This version includes Competency Matrix and other assumptions removed or changed by later owner decisions. Use [Data Dictionary/ERD v2.0](../data/DATA-DICTIONARY-ERD-v2.0.md) and the [Pre-Implementation Readiness Pack](../readiness/PRE-IMPLEMENTATION-READINESS.md).
 
 # PT TPB Operational System — ERD & Data Dictionary (Stage 1)
