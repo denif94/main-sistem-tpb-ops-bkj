@@ -125,3 +125,17 @@ Every rejected or unresolved record receives:
 - Owner approves the import scope and go/no-go.
 
 **End of Data Migration and Initial Data Preparation Plan v2.0**
+
+
+## Final Migration Policy Addendum (2026-12-24)
+
+- No Vehicle Master migration or creation.
+- Import Customer, controlled Work Location, GPS Master, Dashcam Master and linked Dismantle history only after source inventory, authorization and profiling.
+- Customer Code is immutable; duplicate/ambiguous codes are quarantined, never auto-merged.
+- Device identities are normalized by same field type; do not compare unlike identifiers.
+- Vehicle ID may repeat across Customers; enforce at most one active GPS and one active Dashcam for the same Customer + Vehicle ID.
+- GPS requires SN/IMEI/Unit ID/GSM; Dashcam requires IMEI, with SN/GSM optional under status rules.
+- Pending Validation rows are provisional and cannot support Maintenance/Dismantle until Superuser validation.
+- Dismantle history is imported as linked transactions; installation periods remain separate and immutable.
+- Customer active device counts are recalculated from validated ACTIVE device rows; never trust imported count totals.
+- Initial migration scope is active Customer/Location/device records plus history required to preserve identity, installation and dismantle audit. Legacy Ticket history is excluded unless a separate quality-reviewed mapping is approved.
