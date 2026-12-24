@@ -143,3 +143,22 @@ The exact schedule and report template defaults are now defined:
 - Generated Ticket owner is the schedule creator; verifier is the selected Supervisor. Schedule versions are append-only; changes affect future periods only.
 - Report Ticket work uses six progress stages as a control framework, but evidence is source/document-based rather than six field photos. Final PDF/output is mandatory.
 See [Final Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md).
+
+
+
+## Final Report Ticket Form Contract
+
+Required fields:
+- Customer.
+- Report Category: Daily, Weekly, Monthly or Ad Hoc.
+- Report Title.
+- Period Start and Period End (WITA business dates).
+- Selected Supervisor verifier.
+
+Optional:
+- Requestor display name and contact; defaults to Ticket creator if blank.
+- Request details/context.
+- Supporting source files.
+
+Report Ticket must not require Vehicle ID or Work Location and cannot join a Mobilization Batch. For recurring generation, requestor/owner is the schedule owner. Final PDF output is mandatory before completion. Requestor and verifier are separate identities.
+
