@@ -184,3 +184,25 @@ The following remain objective proof obligations, not questions to the owner:
 These decisions close specification questions. They do not authorize frontend/core implementation, production migration, production deployment, KKH integration or paid services. Build remains HOLD until every technical gate is proven and the owner explicitly authorizes implementation.
 
 **End of Final Business and Analyst Decisions v1.0**
+
+
+
+## 12. Additional owner Master Data constraints
+
+The following exact rules are OWNER decisions recovered from prior project conversations:
+- No Vehicle Master; Master Data includes GPS Master, Dashcam Master and Dismantle linked transaction history.
+- Vehicle ID is required but may duplicate. Same Vehicle ID may repeat across Customers; within one Customer + Vehicle ID, at most one active GPS and one active Dashcam.
+- License plate is optional and is not the primary identity.
+- GPS SN, IMEI, Unit ID and GSM are required and unique by same field type.
+- Dashcam IMEI is required/unique; SN and GSM are optional.
+- Dismantle Master uses linked transaction history (accepted option B).
+- Customer Code is unique and immutable after creation/use. Customer can have multiple locations; Location Code is unique per Customer.
+- PIC1 and phone mandatory; PIC2 optional, but phone is mandatory if PIC2 is supplied.
+- Device can be active under one Customer only. Pending Validation is unusable until Superuser validates. Dismantle only from Active and sets Nonactive.
+- Maintenance/Dismantle only for Active; Pending Validation and Nonactive cannot be processed.
+- Device identity uniqueness is checked by same field type across active GPS and Dashcam records. A dismantled identity may be reused after its active period ends; historical identity remains preserved.
+
+## 13. Backup A compaction precision
+
+Compaction is permitted only when all are true: (1) a daily encrypted Google Drive backup is less than 48 hours old; (2) the backup is marked RESTORE_VERIFIED from an isolated restore; and (3) the verified snapshot is newer than the receipt/detail being compacted. Until then, compaction and destructive deletion remain disabled.
+
