@@ -58,17 +58,26 @@ The isolated Work Packet schema experiment replayed 150 Work Packets, 300 eviden
 | Packet insert + evidence links + submit | 1,350 | 2,100 | 600 |
 | Attachment metadata | 300 | 1,800 | 300 |
 
-The primary Ticket replay already counts 300 attachment metadata rows: 300 Reads / 1,500 Writes. To avoid double-counting those same rows, the combined measured subtotal adds the Work Packet packet/link/submit path and only the observed incremental attachment-index delta (300 additional Writes):
+The primary Ticket replay already counts 300 attachment metadata rows: 300 Reads / 1,500 Writes. The Work Packet experiment's same 300 rows cost 300 Reads / 1,800 Writes. The experiment also measured the additional composite-index write cost on the Ticket and Execution prerequisite inserts:
+
+| Insert type | Base DDL Rows Written | Work Packet DDL Rows Written | Increment |
+|---|---:|---:|---:|
+| Ticket insert × 150 | 750 | 900 | +150 |
+| Execution insert × 150 | 600 | 750 | +150 |
+| Attachment metadata × 300 | 1,500 | 1,800 | +300 |
+| **Total incremental index maintenance** | | | **+600** |
+
+To avoid double-counting Ticket, Execution, and attachment base writes already included in the primary replay, the combined subtotal adds the Work Packet packet/link/submit path (1,350 Reads / 2,100 Writes) plus only the measured index-maintenance delta (+600 Writes):
 
 | Combined measured subtotal | Rows Read | Rows Written |
 |---|---:|---:|
-| Primary Ticket replay + incremental Work Packet path | **9,860** | **18,510** |
+| Primary Ticket replay + Work Packet incremental path | **9,860** | **18,810** |
 | Internal daily ceiling | 3,500,000 | 70,000 |
-| Share of internal ceiling | 0.28% | 26.44% |
+| Share of internal ceiling | 0.28% | 26.87% |
 
 ### Remaining measurement limitations
 
-- The Work Packet experiment adds composite indexes on Tickets and Executions. Their incremental daily index-maintenance cost is not included in the combined subtotal yet.
+- Work Packet remains a separate DDL experiment, not integrated into the primary DDL; measured incremental index-maintenance cost is included in the subtotal above.
 - Work Packet DDL remains a separate experiment and is not integrated into the primary DDL.
 - Report Ticket-specific stages, verifier policy, recurring schedules, and catch-up are not implemented in the schema.
 - Attachment binary uploads, R2 transfer/storage/cleanup, actual Worker handlers, and IndexedDB-to-Worker transport are not measured.
