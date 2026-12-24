@@ -1,0 +1,47 @@
+# Test Evidence Register v1.0
+
+**As of:** 2026-12-24 | **Branch:** main
+
+A green CI run proves only the exact tests and code revision in that run.
+
+## Verified CI runs
+
+| Run | Commit tested | Result | Scope | URL |
+|---|---|---|---|---|
+| POC #482 | `05bfae6651f8e3f833c1de4cfd11033a52144af1` | PASS, 105/105 | DDL/Worker 62/62; Work Packet 6/6; IndexedDB/offline outbox 27/27; Chromium offline browser smoke 10/10 | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51541906440 |
+| Docs #70 | `b8a64b78a27a34fa879b8892e4b867f60608a09b` | PASS | Python documentation link/invariant validator; Redocly minimal OpenAPI lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51542714706 |
+
+POC #482 ran before later documentation-only commits. POC implementation/test files were not changed between the tested commit and the documented main head. This does not extend the test to hosted services or production conditions.
+
+## What the passing results establish
+- Selected local DDL/Worker compatibility tests passed.
+- Selected Work Packet tests passed.
+- Selected IndexedDB/offline outbox tests passed.
+- Selected Chromium offline browser smoke tests passed.
+- Documentation validator and Redocly minimal lint passed at the exact docs run commit.
+
+## What they do NOT establish
+- Hosted Cloudflare D1 atomicity/concurrency or production workload behavior.
+- Whole-system D1 read/write, Workers request/CPU, R2 storage/operations quotas with 30% reserve.
+- Sustainable Rp0 long-term photo/PDF storage or five-year retention.
+- Hosted R2 integrity, retry, orphan cleanup, lifecycle or recovery.
+- Physical Android camera, IndexedDB durability, encryption, secure key storage, device registration/revocation or offline lease.
+- Firebase Authentication production configuration, billing safety or real user lifecycle.
+- Daily encrypted Google Drive backup upload and isolated restore.
+- Production security, penetration testing, full end-to-end API semantics or UAT.
+- Real Customer/Device/User migration source quality, mapping or dry-run correctness.
+
+## Excluded / historical test suites
+Historical Group-centric POC-01 A-E stress tests were excluded from successful POC #482. They are not the current target model and must not be cited as a passing final test. Historical branch runs, old bug-hunt reports and local experiment reports are evidence only for their exact version/setup.
+
+## Required next validation sequence
+1. Confirm company-controlled Rp0 archive capacity, access control, encryption, retention, retrieval and restore.
+2. Run provider-backed D1/R2/Workers experiments with synthetic data and 30% quota reserve.
+3. Validate R2 integrity/retry/orphan cleanup and realistic photo/PDF distributions.
+4. Validate physical Android camera, IndexedDB, encryption/key storage, device registration and revocation.
+5. Prove encrypted Google Drive backup and isolated restore; only then consider compaction.
+6. Inventory actual migration sources and perform a quarantining dry run.
+7. Freeze API schemas and run semantic contract tests, then UAT.
+8. Re-audit readiness and obtain explicit owner approval before implementation/deployment.
+
+**Current technical verdict: HOLD.**
