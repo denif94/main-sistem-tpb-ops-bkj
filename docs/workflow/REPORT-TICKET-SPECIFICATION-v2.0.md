@@ -4,7 +4,7 @@
 |---|---|
 | Document ID | PTTPB-REPORT-002 |
 | Version | 2.0 |
-| Status | Consolidated draft; report templates and period convention require owner review |
+| Status | Consolidated specification; final form and schedule addenda are binding |
 | Depends on | PRD v2.0; State Machine v2.0; Decision Register |
 | Build authorization | Not granted |
 
@@ -23,16 +23,16 @@ A Report Ticket is not automatically an export job. The Ticket tracks the reques
 | Vehicle ID | Not required; do not make it mandatory |
 | Work Location | Not required; do not make it mandatory |
 | Report Title | Required |
-| Report Category | Daily / Weekly / Monthly / Custom, subject to supported schedule rules |
+| Report Category | Daily / Weekly / Monthly / Ad Hoc |
 | Reporting Period | Required and normalized in WITA |
 | Request Source | Controlled list; final values to be confirmed from request channels |
-| Requestor Name | Required snapshot if external requestor is recorded |
+| Requestor Name | Optional; defaults to creator/schedule owner when blank |
 | Requestor Contact | Optional |
 | Request Description / Scope | Required enough to define deliverable; exact field constraints in API schema |
 | Ticket Creator | Authenticated user |
 | Selected Supervisor | Required at creation as verifier, per common Ticket rule |
 | Processor | Assigned through normal claim/dispatch process |
-| Final Output | At least one final file or permitted reference before completion submission; allowed formats/limits unresolved |
+| Final Output | Final PDF output required before completion; supporting source files may be attached under the global evidence policy |
 
 A Report Ticket without Vehicle ID or Work Location is valid. No hidden validation may infer or demand these fields.
 
@@ -89,7 +89,7 @@ Recurring schedule rules already decided:
 - edits affect future generated Tickets only;
 - generated Tickets are not automatically claimed, started, completed, or closed.
 
-The precise meaning of “current period” at the schedule execution instant, lead time, weekday selection, duplicate manual request behavior, and exact report templates must be frozen in a report schedule contract before implementation.
+Binding schedule semantics and standard report contents are defined in the Binding Report Schedule Addendum below. No custom recurring schedule is part of MVP; Ad Hoc is a manual Report Ticket category.
 
 ## 7. Permissions and data scope
 
@@ -100,7 +100,7 @@ The precise meaning of “current period” at the schedule execution instant, l
 - No Report Ticket access is granted by a fake Work Location.
 - Standard export permission is separate from Report Ticket creation/processing.
 
-Manager verification/export permissions and cancellation roles remain unresolved in the Permission Matrix v2.0. Do not grant them by inference.
+Final role permissions are closed in Permission Matrix v2.0 and its Final Permission Addendum: Manager is view/monitor/report-export only; Manager cannot verify or cancel. Only Superuser executes cancellation.
 
 ## 8. Report Ticket data integrity
 
@@ -162,3 +162,8 @@ Optional:
 
 Report Ticket must not require Vehicle ID or Work Location and cannot join a Mobilization Batch. For recurring generation, requestor/owner is the schedule owner. Final PDF output is mandatory before completion. Requestor and verifier are separate identities.
 
+
+
+## Consistency correction notice (2026-12-24)
+
+Where earlier paragraphs retain candidate values, the binding rules are: Category Daily/Weekly/Monthly/Ad Hoc; requestor fields optional and default to creator/schedule owner; Customer, Report Title, Period Start/End and selected independent Supervisor required; Vehicle ID and Work Location not required; no Batch membership; final PDF required before completion. Manager cannot verify; only Superuser executes cancellation. Do not implement older Custom recurring or Group workflow rules.
