@@ -144,7 +144,7 @@ No NEW or REJECTED status. A failed verification returns the Ticket to REVISION.
 - Page size 10; stable keyset pagination.
 - No free-text search, status filter, or user-selectable business sort in MVP.
 - Server always enforces Work Location authorization; Customer filtering never bypasses scope.
-- Revision first; then urgent/overdue; then oldest; stable Ticket ID as final tie-breaker.
+- Revision first, then oldest created time, then stable Ticket ID. No additional priority/overdue sort in accepted UI v2.
 - due_at remains null until an approved SLA policy exists. No overdue ordering is applied while there is no SLA policy.
 
 ### 7.3 Claim and Execution
@@ -252,10 +252,10 @@ Offline is limited to work on previously authorized Tickets:
 
 - Mandatory recurring service cost: Rp0. No paid plan, paid overage, automatic upgrade, or paid fallback without explicit approval.
 - Modular Monolith; no microservices.
-- Cloudflare Pages/Workers/D1/R2 remain candidate components pending cost, quota, atomicity, and recovery proof.
+- Cloudflare Pages/Workers/D1/R2 are the owner-accepted target platform; D1 atomicity, free-tier capacity, R2 lifecycle and recovery still require proof before build/deployment.
 - Firebase Authentication Spark is a candidate identity provider only; it is not yet configured and must not be linked to paid billing without approval.
-- D1 is authoritative for canonical state, ownership, authorization, verification, and audit if the candidate architecture is accepted.
-- R2 is candidate private object storage; local company archive and independent backup are required.
+- D1 is the selected authoritative store for canonical state, ownership, authorization, verification, and audit, subject to required transaction proof.
+- R2 is the selected private object store; local company archive and independent backup are required.
 - KKH remains independent.
 - Business timestamps use WITA; server persistence should use a consistent UTC instant plus explicit WITA business-date derivation.
 - Responsive mobile-first PWA is a target, but no frontend is authorized in this preparation stage.
