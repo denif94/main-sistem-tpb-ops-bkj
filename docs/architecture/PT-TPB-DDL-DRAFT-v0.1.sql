@@ -593,6 +593,7 @@ CREATE TABLE command_receipts (
   entity_type      TEXT,
   entity_id        TEXT,
   response_json    TEXT NOT NULL,
+  response_compacted_at INTEGER,
   created_at       INTEGER NOT NULL,
   FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -605,7 +606,29 @@ CREATE TABLE command_receipts (
   CHECK (length(payload_sha256) = 64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*')
 );
 
+-- External backup evidence. Only a verified and restore-tested Google Drive backup
+-- may authorize receipt response compaction.
+CREATE TABLE backup_runs (
+  backup_id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL CHECK (provider IN ('GOOGLE_DRIVE')),
+  object_id TEXT NOT NULL,
+  snapshot_at INTEGER NOT NULL,
+  started_at INTEGER NOT NULL,
+  completed_at INTEGER NOT NULL,
+  verified_at INTEGER NOT NULL,
+  restore_verified_at INTEGER NOT NULL,
+  snapshot_sha256 TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0),
+  status TEXT NOT NULL CHECK (status IN ('RESTORE_VERIFIED','FAILED')),
+  error_code TEXT,
+  CHECK (length(trim(object_id)) > 0),
+  CHECK (length(snapshot_sha256)=64 AND snapshot_sha256 NOT GLOB '*[^0-9a-f]*'),
+  CHECK (status <> 'RESTORE_VERIFIED' OR (completed_at >= started_at AND verified_at >= completed_at AND restore_verified_at >= verified_at))
+);
+
 -- Idempotency for server-scheduled/system operations (e.g. automatic PENDING).
+CREATE INDEX ix_backup_runs_verified_snapshot ON backup_runs(status, snapshot_at, restore_verified_at);
+
 CREATE TABLE system_job_receipts (
   job_key TEXT PRIMARY KEY,
   job_type TEXT NOT NULL,
