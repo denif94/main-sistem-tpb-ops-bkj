@@ -112,3 +112,17 @@ These cannot be resolved by analyst judgement or by writing a policy:
 The project may proceed to controlled technical proof-of-concept work and document maintenance. It may not proceed to production frontend/core implementation, production migration or deployment until all technical gates pass and the owner explicitly authorizes the build.
 
 **End of Final Pre-Implementation Audit v1.0**
+
+
+
+## 8. Critical Rp0 storage finding
+
+Public provider limits reviewed on 2026-12-24 show:
+- D1 Free: 500 MB per database, 5 GB total account storage, 5M rows read/day, 100K rows written/day.
+- Workers Free: 100K requests/day and 10 ms CPU per HTTP request.
+- R2 Free Standard: 10 GB-month storage, 1M Class A and 10M Class B operations/month.
+- A six-photo Operational Ticket at 1 MB/photo and 50–100 operational Tickets/day produces an estimated 9–18 GB of new evidence per 30 days, before report PDFs, object versions and backups.
+- A personal Google Account has up to 15 GB shared across Gmail, Drive and Photos; actual company account capacity is unknown.
+
+Therefore the present free-tier storage design is **not proven sustainable** for the current volume and five-year retention planning target. The project must verify a company-controlled archive with sufficient existing capacity or revise the technical storage design without weakening required evidence or violating Rp0. Until then, TECH-002/005 remain critical blockers. See [Rp0 Provider and Evidence Capacity Baseline](../technical/RP0-PROVIDER-CAPACITY-BASELINE-2026-12-24.md).
+
