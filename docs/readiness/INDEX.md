@@ -2,13 +2,13 @@
 
 ## 1. Start here
 
-1. [Pre-Implementation Readiness Pack](PRE-IMPLEMENTATION-READINESS.md) — current gate and build hold.
-2. [PRD v2.0](../product/PRD-v2.0.md) — current product requirements baseline.
-3. [Owner Decision Register](OPEN-DECISIONS-AND-ASSUMPTIONS.md) — locked decisions and unresolved questions.
-4. [Implementation Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) — preparation-first sequence.
-5. [Requirement Traceability](REQUIREMENT-TRACEABILITY.md) — requirements to design and tests.
-6. [Project Risk Register](PROJECT-RISK-REGISTER-v0.1.md) — current technical, security, cost and operational risks.
-7. [Current Consistency Audit](CURRENT-CONSISTENCY-AUDIT-v0.1.md) — partial cross-document review; not final readiness approval.
+1. [Final Pre-Implementation Audit](FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md) — latest audit verdict and technical gates.\n2. [Final Business and Analyst Decisions](FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) — closed owner decisions and analyst defaults.\n3. [Master Data Final Specification](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) — Customer/GPS/Dashcam/Dismantle rules.\n4. [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) — six Ticket stages and two Batch activities.\n5. [Pre-Implementation Readiness Pack](PRE-IMPLEMENTATION-READINESS.md) — current gate and build hold.
+6. [PRD v2.0](../product/PRD-v2.0.md) — current product requirements baseline.
+7. [Owner Decision Register](OPEN-DECISIONS-AND-ASSUMPTIONS.md) — locked decisions and unresolved questions.
+8. [Implementation Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) — preparation-first sequence.
+9. [Requirement Traceability](REQUIREMENT-TRACEABILITY.md) — requirements to design and tests.
+10. [Project Risk Register](PROJECT-RISK-REGISTER-v0.1.md) — current technical, security, cost and operational risks.
+11. [Historical Partial Consistency Audit](CURRENT-CONSISTENCY-AUDIT-v0.1.md) — partial cross-document review; not final readiness approval.
 
 ## 2. Current working documents
 
