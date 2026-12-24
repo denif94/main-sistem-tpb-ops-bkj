@@ -266,3 +266,12 @@ API v1 is not final until:
 - Attachment policy: JPEG 960x960 / 1 MB, PDF 5 MB, maximum 20 photos and 5 PDFs per Ticket. Batch evidence: outbound/return photos only; no GPS/odometer.
 - Backup A: 30-day full receipt payload, permanent idempotency tombstone, daily encrypted Google Drive backup; no compaction until RESTORE_VERIFIED.
 The OpenAPI draft still requires complete schema and lint validation; this addendum does not claim that validation has passed.
+
+
+## Additional final endpoints
+
+- `POST /api/v1/tickets/{ticketId}/cancel-request`: any authenticated role may submit a reasoned cancellation request; Ticket status remains unchanged. Superuser alone executes final cancellation.
+- `POST /api/v1/admin/users/{userId}/activation-code`: Superuser issues a random single-use activation code expiring after 24 hours. Code must never be written to logs.
+- `DELETE /api/v1/mobilization-batches/{batchId}/tickets/{ticketId}`: end membership with explicit disposition; Ticket status remains unchanged.
+- `POST /api/v1/attachments/{attachmentId}/confirm`: verify object read-back and SHA-256 before marking VERIFIED.
+- `GET /api/v1/sync/changes`: bounded authorized change feed using opaque cursor.
