@@ -97,6 +97,17 @@ Rules:
 | POST `/api/v1/tickets/{ticket_id}/cancel` | Cancel Ticket with reason and required release/disposition | Authorized role |
 | GET `/api/v1/tickets/{ticket_id}/recommendations` | Return other eligible Tickets after a successful claim or explicit refresh | Authorized claimant |
 
+Ticket create request contract:
+
+- `POST /api/v1/tickets` is online-only and requires the common authentication/device/request headers plus `Idempotency-Key`.
+- Request JSON fields: `ticketTypeCode`, `customerId`, `workLocationId`, `vehicleId`, `priority`, `summary`, and `verifierUserId`.
+- `ticketTypeCode` must be one of `INSTALLATION`, `MAINTENANCE_PM`, `MAINTENANCE_UNPLANNED`, `DISMANTLE`, `DOWNLOAD_LOG_DATA`, or `REPORT`.
+- The five operational types require Customer, exact Work Location, and non-empty free-text Vehicle ID. Vehicle ID is not validated against a Vehicle Master.
+- `REPORT` requires Customer only. `workLocationId` and `vehicleId` must be null or omitted.
+- `priority` must be `LOW`, `NORMAL`, `HIGH`, or `URGENT`. `summary` is required. No SLA `due_at` is assigned automatically.
+- `verifierUserId` must identify an active Supervisor. For operational Tickets, the creator and verifier must both have effective scope to the exact Work Location. For Report Tickets, both must have effective scope to at least one active Work Location belonging to the selected Customer; this maps Customer-only Report records to the existing location-based permission model.
+- The server generates the opaque Ticket ID and online human reference. The year in the reference is the WITA business year. Client-supplied IDs/references are ignored.
+- The create transaction stores the Ticket, active verifier assignment, `TICKET_CREATED` event, and canonical idempotency receipt atomically. Same key + same normalized payload returns the original Ticket; same key + different payload is rejected.
 Queue contract:
 - No free-text search, Ticket ID search, Vehicle ID search, or status filter in the queue.
 - One optional Customer filter only.
