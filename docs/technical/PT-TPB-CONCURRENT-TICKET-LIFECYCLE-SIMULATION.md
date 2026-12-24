@@ -1,3 +1,5 @@
+> **EXPERIMENTAL TEST EVIDENCE — NOT A PRODUCTION READINESS CERTIFICATE.** This report applies only to the exact POC version, test data, environment and test scope recorded below. Do not infer hosted-provider, production, Android-device, capacity, security or operational readiness. For current verified CI results and remaining gates, use `docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md` and `AI-START-HERE.md`.
+
 # PT TPB Concurrent Ticket Lifecycle Simulation — 10 Actors
 
 **Status:** PASS for the local D1-compatible SQL simulation only. Not a hosted Cloudflare D1 measurement and not a production Worker integration test.
