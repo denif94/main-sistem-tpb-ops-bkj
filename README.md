@@ -4,7 +4,7 @@ Repository untuk persiapan, konsolidasi spesifikasi, arsitektur, eksperimen tekn
 
 ## Current preparation authority
 
-**Start here:** [Documentation Index](docs/readiness/INDEX.md) · [Pre-Implementation Readiness Pack](docs/readiness/PRE-IMPLEMENTATION-READINESS.md) · [Current Consistency Audit](docs/readiness/CURRENT-CONSISTENCY-AUDIT-v0.1.md)
+**Start here:** [Documentation Index](docs/readiness/INDEX.md) · [Pre-Implementation Readiness Pack](docs/readiness/PRE-IMPLEMENTATION-READINESS.md) · [Final Pre-Implementation Audit](docs/readiness/FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md) · [Final Decisions](docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md)
 
 **Current product baseline:** [PRD v2.0](docs/product/PRD-v2.0.md)
 
@@ -14,7 +14,7 @@ Repository untuk persiapan, konsolidasi spesifikasi, arsitektur, eksperimen tekn
 
 **Current architecture:** [Architecture v2.0](docs/architecture/ARCHITECTURE-SPECIFICATION-v2.0.md) · [Data Dictionary/ERD v2.0](docs/data/DATA-DICTIONARY-ERD-v2.0.md) · [Ticket/Batch State Machine v2.0](docs/workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) · [API Contract v1.0](docs/api/API-CONTRACT-v1.0.md) · [OpenAPI v1 draft](docs/api/openapi-v1-draft.yaml)
 
-**Product/workflow design:** [Use-Case Catalogue](docs/product/USE-CASE-CATALOGUE-v0.1.md) · [UI/UX Specification](docs/product/UI-UX-SPECIFICATION-v0.1.md) · [Work Stage/Evidence](docs/workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v0.1.md) · [Report Ticket v2.0](docs/workflow/REPORT-TICKET-SPECIFICATION-v2.0.md)
+**Product/workflow design:** [Use-Case Catalogue](docs/product/USE-CASE-CATALOGUE-v0.1.md) · [UI/UX Specification](docs/product/UI-UX-SPECIFICATION-v0.1.md) · [Work Stage/Evidence v1.0](docs/workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) · [Master Data Final Specification](docs/data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) · [Report Ticket v2.0](docs/workflow/REPORT-TICKET-SPECIFICATION-v2.0.md)
 
 **Security, UX and operations:** [Permission Matrix v2.0](docs/security/PERMISSION-MATRIX-v2.0.md) · [Threat Model](docs/security/THREAT-MODEL-v0.1.md) · [UI/UX Specification](docs/product/UI-UX-SPECIFICATION-v0.1.md) · [Test Strategy v2.0](docs/testing/TEST-STRATEGY-v2.0.md) · [POC Plan v2.0](docs/technical/TECHNICAL-PROOF-OF-CONCEPT-v2.0.md) · [Migration Plan v2.0](docs/migration/DATA-MIGRATION-PLAN-v2.0.md) · [Deployment/Recovery Plan v2.0](docs/operations/DEPLOYMENT-AND-RECOVERY-PLAN-v2.0.md)
 
@@ -66,3 +66,13 @@ These documents are useful inputs but are not automatically current implementati
 - No production DDL deployment.
 - No broad hosted stress tests before local workload simulation has met the approved target.
 - Any future build starts only after the readiness checklist passes and explicit owner authorization.
+
+
+## Final preparation decision set (2026-12-24)
+
+- [Final Business and Analyst Decisions v1.0](docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) is the authority for closed business/specification gaps.
+- [Master Data Final Specification v1.0](docs/data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) is the canonical Master Data policy.
+- [Work Stage/Evidence v1.0](docs/workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) defines six Ticket stages and two Batch mobilization activities.
+- [Final Pre-Implementation Audit v1.0](docs/readiness/FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md) records the final specification audit and outstanding technical gates.
+
+**Specification consolidation is complete; technical readiness is not proven. Frontend/core implementation remains HOLD.**
