@@ -87,7 +87,7 @@ Use the [Requirement Traceability Matrix](../readiness/REQUIREMENT-TRACEABILITY.
 - Customer filter does not bypass scope;
 - Report Ticket visibility with null Work Location;
 - page size 10 and stable keyset cursor;
-- deterministic queue sort including unresolved urgent/overdue comparator;
+- deterministic queue sort: REVISION first, then oldest created time, then stable Ticket ID;
 - duplicate/invalid query parameters.
 
 ### Claim and execution
