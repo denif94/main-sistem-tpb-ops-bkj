@@ -265,7 +265,9 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
   it("measures 150 daily Work Packets and 300 evidence links in 10 concurrent waves", async () => {
     const metrics = {
       packetAndLinkSubmit: { rowsRead: 0, rowsWritten: 0, statements: 0 },
-      attachmentMetadata: { rowsRead: 0, rowsWritten: 0, statements: 0 }
+      attachmentMetadata: { rowsRead: 0, rowsWritten: 0, statements: 0 },
+      ticketInsertWithWorkPacketIndexes: { rowsRead: 0, rowsWritten: 0, statements: 0 },
+      executionInsertWithWorkPacketIndexes: { rowsRead: 0, rowsWritten: 0, statements: 0 }
     };
     const add = (target, result) => {
       target.rowsRead += Number(result.meta?.rows_read ?? 0);
@@ -280,18 +282,18 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
         const executionId = "wp-daily-execution-" + String(n).padStart(4, "0");
         const packetId = "wp-daily-packet-" + String(n).padStart(4, "0");
         const at = 1000 + n * 10;
-        await run(
+        add(metrics.ticketInsertWithWorkPacketIndexes, await run(
           "INSERT INTO tickets (ticket_id,ticket_ref,customer_id,work_location_id,ticket_type_id,priority,status,summary,created_by,created_at,updated_at,due_at,version,pending_reason_code,revision_reason_code,closed_at,cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [ticketId, null, "wp-c1", "wp-l1", "wp-type1", "NORMAL", "IN_PROGRESS", "Daily Work Packet Ticket " + n, "wp-u1", at, at, null, 1, null, null, null, null]
-        );
+        ));
         await run(
           "INSERT INTO ticket_claims (claim_id,ticket_id,claim_mode,requested_by,assigned_to,state,created_at) VALUES (?,?, 'SELF_CLAIM', ?, ?, 'ACTIVE', ?)",
           [claimId, ticketId, "wp-u1", "wp-u1", at + 1]
         );
-        await run(
+        add(metrics.executionInsertWithWorkPacketIndexes, await run(
           "INSERT INTO ticket_executions (execution_id,claim_id,ticket_id,technician_id,started_by,started_at,ended_at,end_reason_code,version) VALUES (?,?,?,?,?,?,NULL,NULL,1)",
           [executionId, claimId, ticketId, "wp-u1", "wp-u1", at + 2]
-        );
+        ));
 
         add(metrics.packetAndLinkSubmit, await insertPacket({
           id: packetId, ticketId, ticketTypeId: "wp-type1",
