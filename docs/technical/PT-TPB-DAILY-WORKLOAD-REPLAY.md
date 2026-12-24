@@ -1,6 +1,6 @@
 # PT TPB Daily Workload Replay
 
-**Status:** Test harness added; final replay measurement pending successful CI run.  
+**Status:** Test harness added; CI has identified and corrected harness setup/assertion issues; a clean replay result is still pending.  
 **Environment:** Local Workers D1-compatible runtime only. No hosted D1 load test.  
 **Branch:** `fix/phase-1-timestamp-units`.
 
