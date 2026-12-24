@@ -242,3 +242,8 @@ The previous `docs/api/API-SPECIFICATION.md` describes a legacy Ticket Group/Gro
 The Master Data and account concepts may be reused only after review against the current ERD, DDL, and Permission Matrix. This target contract is a draft and does not authorize migration, production endpoints, hosted D1/R2 tests, or deployment.
 
 **Gate: HOLD.** Implement local protocol models and full workload simulations first. Do not merge PR #1 or touch KKH.
+
+
+### Ticket type-specific creation fields — owner clarification 2026-12-24
+
+Operational Ticket types are `INSTALLATION`, `MAINTENANCE_PM`, `MAINTENANCE_UNPLANNED`, `DISMANTLE`, and `DOWNLOAD_LOG_DATA`. Each requires `customer_id`, `work_location_id`, and non-empty free-text `vehicle_id`; `vehicle_id` is not validated against a vehicle master in the initial MVP. `REPORT` requires `customer_id` only; `work_location_id` and `vehicle_id` must be null. Any other Ticket Type is rejected in the MVP. Report schedule create/update commands must carry an active `customer_id`; generated Report Tickets inherit it.
