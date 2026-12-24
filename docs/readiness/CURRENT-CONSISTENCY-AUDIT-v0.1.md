@@ -83,7 +83,7 @@ Status: intentionally PARTIAL. Deny unresolved capabilities until owner approval
 - Photo evidence required for approved work-progress stages.
 - Verifier directly reviews; no automatic photo scoring.
 - Legacy Group-level stages are superseded.
-- Exact Ticket stage list, photo categories, repair-specific required fields, and Batch trip evidence remain open.
+- Structure is six individual Ticket work stages plus two physical Mobilization Batch activities; exact names/order, photo categories, repair-specific required fields and Batch trip evidence remain open.
 
 Status: PARTIAL. No frontend stage UI or stage API implementation should begin.
 
