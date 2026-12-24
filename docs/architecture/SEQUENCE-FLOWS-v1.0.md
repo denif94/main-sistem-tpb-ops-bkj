@@ -75,7 +75,9 @@ sequenceDiagram
     participant Reporting
     participant Ticketing
     participant D1
-    Scheduler->>Reporting: Trigger 00:00 WITA
+    Scheduler->>Worker: Trigger boundary orchestrator at 00:00 WITA
+    Worker->>D1: Apply eligible daily Pending transitions first
+    Worker->>Reporting: Generate due recurring Reports after Pending snapshot
     Reporting->>Reporting: Determine just-completed period
     Reporting->>D1: Check schedule + Customer + period idempotency key
     alt Period not generated and schedule active
