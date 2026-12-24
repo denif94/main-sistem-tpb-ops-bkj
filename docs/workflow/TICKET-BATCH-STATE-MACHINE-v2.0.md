@@ -101,7 +101,7 @@ At 00:00 Asia/Makassar, a scheduled idempotent system job processes unfinished c
 | REVISION without active claim | REVISION | No change |
 | CLOSED/CANCELLED | unchanged | No change |
 
-The job must be safe to retry. It must not create duplicate events or receipts. Batch membership remains unchanged and the Batch remains open until its PIC/Supervisor closes it.
+The job must be safe to retry. It must not create duplicate events or receipts. Batch membership remains unchanged and the Batch remains open until its PIC/Supervisor closes it. The same 00:00 WITA boundary orchestrator runs Pending transitions before recurring Report generation; report snapshots reflect the post-Pending period-close state.
 
 ## 6. Mobilization Batch states
 
