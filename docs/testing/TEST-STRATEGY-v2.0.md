@@ -248,3 +248,17 @@ Every release candidate must publish:
 - UAT sign-off.
 
 **End of Test Strategy v2.0**
+
+
+## Binding Acceptance Addendum (2026-12-24)
+
+Add these required test groups to the test catalogue:
+- **Stage progression:** six ordered Ticket stages; required per-type evidence; stage skip denied; corrected evidence append-only.
+- **Master Data:** immutable Customer Code; PIC1/PIC2 pair rules; no Vehicle Master; duplicate Vehicle ID across Customers; one active GPS and one active Dashcam per Customer+Vehicle ID; GPS four required identity fields; Dashcam identity/status rules; Pending Validation restrictions; linked Dismantle transaction; reinstallation period.
+- **Batch evidence:** outbound and return photo required; no GPS/odometer collection; Ticket evidence remains separate.
+- **Permission final matrix:** Manager cannot Claim/Execute/Verify; only Superuser cancels; independent selected Supervisor; no self-verification; PIC/Supervisor Batch close.
+- **Report schedules:** daily 00:00 previous day; weekly Monday 00:00 previous Monday-Sunday; monthly first day 00:00 previous month; missed schedule not backfilled; idempotent per Customer/schedule/period.
+- **Attachment limits:** JPEG <=1 MB and 960x960; PDF <=5 MB; <=20 photos and <=5 PDFs per Ticket; five-year retention target; no deletion before verified archive.
+- **Backup A:** 30-day full receipt payload, permanent tombstone, daily encrypted Google Drive backup, restore-verification before compaction.
+- **Account/device:** one-time random activation code, 24-hour expiry, forced password creation, one active device/user, 24-hour offline lease, offline revocation residual-access tests.
+All new test cases require executable evidence on the exact tested commit. This addendum does not mark any test passed.
