@@ -53,3 +53,17 @@ Review this register:
 - after any incident or restore drill.
 
 **End of Project Risk Register v0.1**
+
+
+## 4. Final decision status update (2026-12-24)
+
+The following risks are closed at specification level by Final Decisions v1.0; technical mitigations remain test obligations where applicable:
+- R-008 attachment limits and retention defaults are defined; image legibility, quota and archive proof remain technical gates.
+- R-010 legacy Group/Competency conflicts are controlled by authority hierarchy and superseded notices; final scan remains required.
+- R-011 queue order is fixed as REVISION, oldest created, stable Ticket ID; POC implementation alignment still requires test.
+- R-012 six Ticket stages, two Batch activities and evidence matrix are defined in Work Stage/Evidence v1.0.
+- R-013 Manager/cancellation/self-verification permissions are defined in Final Decisions v1.0.
+- R-014 secure one-time activation code and forced password creation are defined; identity-provider implementation proof remains required.
+- R-019 report templates and period convention are defined; scheduler proof remains required.
+
+Still open as technical/operational risks: R-001 through R-007, R-009, R-015 through R-018, R-021 and R-022. R-016 source data inventory and R-015 initial roster/location scope require actual company inputs before migration/UAT; they are not guessed by the analyst.
