@@ -127,3 +127,27 @@ A change to a locked decision requires a direct owner instruction. Before changi
 6. Owner approval and effective version/date.
 
 **End of Owner Decision Register**
+
+
+## 7. Final decision closure (2026-12-24)
+
+The analyst has closed the prior owner-input questions using conservative defaults where no explicit owner instruction was recoverable. This does not reclassify analyst choices as owner decisions.
+
+See [Final Business and Analyst Decisions v1.0](FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) for the binding decisions. The previous OPEN items are resolved at specification level as follows:
+- OPEN-001 secure activation code + forced password creation; legacy NIK-derived password prohibited.
+- OPEN-002 queue sort resolved by owner: REVISION, oldest created, stable Ticket ID.
+- OPEN-003 Batch outbound/return photos only; no GPS/odometer.
+- OPEN-004 report templates defined in final decision register.
+- OPEN-005 week is Monday-Sunday; schedule runs Monday 00:00 WITA for prior week.
+- OPEN-006 JPEG/PDF formats and file/count limits defined.
+- OPEN-007 five-year operational evidence/audit retention target; no deletion until archive/restore verified.
+- OPEN-008 Backup A uses encrypted daily Google Drive backup; capacity/restore remains a technical gate.
+- OPEN-009 revoked device cannot sync; encrypted offline data remains inaccessible after lease/key expiry; no remote wipe claim; preserve unsynced evidence for recovery.
+- OPEN-010 one active registered device per user.
+- OPEN-011 no SLA/deadline/overdue behavior until owner establishes a formal SLA; no due_at.
+- OPEN-012 in-app notices only in MVP; no automated email/WhatsApp.
+- OPEN-013 support baseline Android 10+ with current Chrome stable; physical-device validation is still mandatory before pilot.
+- OPEN-014 one authoritative Batch PIC; no Batch membership-based execution rights.
+- OPEN-015 cancellation request may be made by any role with reason; only Superuser executes cancellation online with reason and audit.
+Manager permissions, self-verification, Batch PIC/closure and stage/evidence rules are also closed in Final Decisions v1.0.
+The remaining items in Section 4 of the final register are technical proof obligations, not questions awaiting user response.
