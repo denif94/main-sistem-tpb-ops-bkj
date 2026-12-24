@@ -173,3 +173,19 @@ Audit fields: event ID, authenticated actor, optional supervised-person metadata
 Until these are approved, use the safer restrictive behavior: deny the unresolved action and route to Superuser, without silently granting broader access.
 
 **End of Permission Matrix v2.0**
+
+
+## Binding Final Permission Addendum (2026-12-24)
+
+This section supersedes all TBD/conditional rows above:
+- All four roles may create Tickets online and view records within their assigned scope.
+- Technician, Supervisor and Superuser may claim/execute; Manager is monitoring/reporting only and cannot claim or execute.
+- Supervisor dispatches Tickets to named Technicians. Technician cannot verify.
+- Only the selected independent Supervisor verifies/returns a Ticket. Manager cannot verify. Superuser may reassign the verifier to another Supervisor or perform a documented emergency override; no self-verification.
+- Technician/Supervisor/Manager may request cancellation with reason. Only Superuser executes cancellation online with reason and audit.
+- Technician, Supervisor and Superuser may create a Batch. Manager is view-only. Batch creator is default PIC. Supervisor/Superuser may reassign PIC. PIC or Supervisor closes; Superuser may override with reason/audit.
+- Supervisor may release a claimed-but-unstarted Ticket within scope with reason. Releasing another user's active execution is Superuser-only and must preserve unsynced evidence as a conflict.
+- Official Customer, Work Location, GPS, Dashcam, Dismantle Master, user, role, scope and settings changes are Superuser-only.
+- Manager may view scoped dashboards and standard reports and export standard reports within assigned scope; no privileged Master Data or system settings.
+- Self-verification is prohibited for every role.
+These are analyst decisions closing prior permission gaps. See [Final Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md).
