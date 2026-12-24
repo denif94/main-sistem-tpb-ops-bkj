@@ -90,7 +90,7 @@ Each generated Ticket enters Queued; it is never auto-claimed, started, document
 
 Idempotency key is Schedule ID + normalized Reporting Period; at most one generated Ticket per schedule and period. A manual matching Ticket only produces a warning; it does not suppress a scheduled Ticket. If a previous period's Ticket remains unfinished, the next period's Ticket is still generated.
 
-Pausing/deactivating stops future generation but does not delete issued Tickets. Deleting a schedule means soft deactivation. Configuration changes affect future Tickets only. Every generated Ticket snapshots schedule ID, schedule version, selected weekdays, and relevant configuration values; prior Tickets never mutate when a schedule changes.
+Pausing/deactivating stops future generation but does not delete issued Tickets. Deleting a schedule means soft deactivation. Configuration changes affect future Tickets only. Every generated Ticket snapshots schedule ID, schedule version, normalized reporting period, and relevant configuration values; prior Tickets never mutate when a schedule changes.
 
 Missed periods are skipped; there is no catch-up/backfill. Failed generation may be retried only for the same current eligible period and must be idempotent. A unique `(schedule_id, normalized_period_start, normalized_period_end)` key prevents duplicate generation.
 
@@ -99,7 +99,7 @@ In-app notifications are MVP. Notify the selected Supervisor verifier and schedu
 ## 9. Data and integrity rules
 
 - Requestor fields are immutable snapshots for the issued Ticket; later schedule edits do not change them.
-- Verifier changes, if supported, must use a common authorized assignment/change command with reason and audit; exact assignment policy remains open (POL-08).
+- Verifier is selected as an authorized Supervisor at Ticket creation. Any later substitution requires an authorized change command, reason, and audit history.
 - Report Ticket cancellation is Superuser-only with mandatory reason.
 - Ticket and schedule references are stable and globally unique under common reference rules.
 - Report Ticket status, ownership, verification, and audit changes use common atomic transaction/idempotency requirements.
@@ -109,7 +109,7 @@ In-app notifications are MVP. Notify the selected Supervisor verifier and schedu
 
 ## 10. MVP scope
 
-**Included in the reconciled discovery scope:** independent manual Report Ticket, four report categories, three Report progress stages, documentation, final output file/link, authorized Ticket verification, daily/weekly/monthly recurring schedules, weekday selection for Daily, schedule version history, skip-missed-period/idempotency, audit, and in-app notifications. No Report-only Mobilization Batch.
+**Included in the owner-approved business scope:** independent manual Report Ticket, four report categories, three Report progress stages, documentation, final output file/link, authorized Supervisor verification selected at creation, daily/weekly/monthly recurring schedules, every-calendar-day Daily schedule, schedule version history, skip-missed-period/idempotency, audit, and in-app notifications. No Report-only Mobilization Batch.
 
 **Excluded:** automatic report authoring/analytics, WhatsApp/email delivery automation, Customer PIC Master Data integration for Requestor, Custom recurring schedules, AI report writing, and a dedicated Report analytics dashboard.
 
@@ -123,13 +123,13 @@ In-app notifications are MVP. Notify the selected Supervisor verifier and schedu
 6. Only Start Work, Documentation, Complete Work are available as Report progress stages.
 7. Completion without at least one final file or link is rejected.
 8. Invalid external link format is rejected; valid link is stored as a reference only.
-9. Automatic validation precedes AWAITING_VERIFICATION; an authorized verifier approval closes and rejection creates REVISION with reason. Verifier assignment must follow POL-08.
-10. Daily schedules generate only on selected weekdays, including arbitrary subsets and all seven days.
+9. Automatic validation precedes AWAITING_VERIFICATION; the selected authorized Supervisor may approve to CLOSED or reject to REVISION with reason.
+10. Daily schedules generate every calendar day, Monday through Sunday.
 11. Weekly and Monthly schedules create exactly one Ticket per calendar reporting period.
-12. Repeated scheduler execution, retry, and catch-up never create duplicate schedule-period Tickets.
+12. Repeated scheduler execution/retry never creates duplicate schedule-period Tickets; missed periods are skipped without catch-up.
 13. Pausing/deactivating a schedule stops future Tickets and preserves already issued Tickets.
 14. Editing a schedule does not alter previously generated Ticket snapshots.
 15. An unfinished prior-period Ticket does not block the next period's Ticket.
 16. Technician creation permission does not grant standard export or Ticket verification permission.
-17. Every creation, schedule edit, generation, retry, catch-up, verifier assignment/change (if enabled), cancellation, and verification is audited.
+17. Every creation, schedule edit, generation, retry, verifier assignment/change, cancellation, and verification is audited.
 18. All scheduler period calculations use WITA and mandatory recurring service cost remains Rp0.

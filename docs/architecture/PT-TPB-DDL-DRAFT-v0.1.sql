@@ -739,8 +739,8 @@ END;
 --   partitioned feed must be benchmarked before choosing a table design.
 -- * Reporting aggregates: create only after dashboard queries and write cost
 --   are specified.
--- * Competency enforcement rules: catalogue exists, but no requirements are
---   invented. Runtime enforcement is only for approved configured policies.
+-- * Competency Matrix and in-app occupational-safety workflows are explicitly
+--   outside the MVP; no competency/safety schema or gates are modeled.
 -- -- * Batch cancellation per-Ticket disposition detail: command payload/transaction
 --   contract must be specified before adding persistent disposition rows.
 --   On Batch CLOSED/CANCELLED, the same transaction MUST end every active

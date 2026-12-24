@@ -136,7 +136,7 @@ The seven audit groups have been reviewed. Some technical gaps were mitigated on
 
 ## Additional reconciliation finding — Report Ticket and open policy decisions
 
-The Report Ticket specification now reflects owner-approved Ticket-centric business rules: Report is independent; Supervisor verifier is selected at creation; Ticket Creator owns the schedule; recurring generation is at 00:00 WITA every calendar day; missed periods are skipped without catch-up. Report detail/schedule schema and Worker generation endpoints remain technical gaps.
+The Report Ticket specification reflects owner-approved Ticket-centric business rules: Report is independent; Supervisor verifier is selected at creation; Ticket Creator owns the schedule; recurring generation is at 00:00 WITA every calendar day; missed periods are skipped without catch-up. Report detail/schedule schema and Worker generation endpoints remain technical gaps.
 
 An owner-approved policy register is maintained at [PT-TPB-OPEN-POLICY-DECISION-REGISTER.md](PT-TPB-OPEN-POLICY-DECISION-REGISTER.md). Business decisions are complete; remaining items are engineering implementation and validation.
 
@@ -145,7 +145,7 @@ This is an additional cross-document finding beyond the original seven groups. I
 
 ## Report Ticket reconciliation progress
 
-The discovery specification has been revised to remove operative Ticket Group, Group PIC inheritance, and Report-only Mobilization Batch assumptions. It now defines Report as an independent Ticket Type, preserves Requestor as an external snapshot, and leaves verifier assignment explicitly open under POL-08. Recurring schedule verifier assignment is also blocked pending that policy decision.
+The Report specification now defines Report as an independent Ticket Type, preserves Requestor as an external snapshot, assigns an authorized Supervisor verifier at Ticket creation, and makes Ticket Creator the schedule owner. Daily schedules cover all calendar days; generation is at 00:00 WITA; missed periods are skipped without catch-up.
 
 **Not yet implementation-ready:** Report-specific request fields, normalized reporting period storage, versioned schedule tables, idempotent schedule-period generation, and report-output evidence validation are not yet implemented. Business rules are approved; these engineering components must be designed, implemented, and tested.
 
@@ -242,9 +242,9 @@ Remaining security risks/gates, not proven deployed exploits:
 The owner approved POL-01 through POL-10 in `PT-TPB-OPEN-POLICY-DECISION-REGISTER.md`. Key implementation consequences:
 
 - Official Ticket/Batch references are sequential and server-generated online only.
-- Receipt payload retention starts at 90 days; a reduction to 30 days is conditional on safe compaction and permanent idempotency tombstones. External automatic backup and tested restore are required before retention cleanup.
+- Full canonical receipt response detail is retained 30 days, then compacted to a permanent idempotency tombstone only after encrypted daily Google Drive backup is verified and restore tests pass.
 - Offline recovery uses a user-held recovery secret; authorization lease is 24 hours.
-- Stuck Claim recovery is manual Superuser action after 12 hours inactivity. Separately, unfinished claimed/in-progress work Tickets automatically transition to PENDING at 00:00 WITA.
+- Stuck Claim recovery is manual Superuser action after 12 hours inactivity. Separately, unfinished claimed QUEUED (not started) and IN_PROGRESS (active Execution) Tickets automatically transition to PENDING at 00:00 WITA.
 - All business-time calculations and displayed times use `Asia/Makassar` (WITA). Persist UTC/epoch instants and explicitly convert for WITA business rules; never rely on device/browser timezone.
 - No automatic SLA in MVP.
 - Competency Matrix calculations/gates and in-app occupational-safety workflows are explicitly deferred from MVP. This does not waive legal/company field-safety duties; operational safety remains managed outside the application for this release.

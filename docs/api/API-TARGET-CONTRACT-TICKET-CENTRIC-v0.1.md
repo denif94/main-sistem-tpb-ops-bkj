@@ -223,7 +223,7 @@ Rules:
 
 Whole-system internal D1 ceiling remains 3.5M Rows Read/day and 70K Rows Written/day, including all modules, indexes, audit, receipts, sync, and attachment metadata. Hosted D1 remains blocked until local full-system simulations meet the reserve threshold.
 
-## 9. Unresolved API inputs — must not be guessed
+## 9. Remaining technical/API implementation gaps
 
 1. Maximum `/sync/commands` batch size and per-command payload size.
 2. Incremental change-feed cursor design and retention.
