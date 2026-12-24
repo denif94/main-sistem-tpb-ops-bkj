@@ -1,3 +1,5 @@
+> **OWNER POLICY ADDENDUM — 2026-12-24.** Offline authorization lease is 24 hours. Recovery uses a user-held recovery secret. On lease expiry, new offline work is blocked, but encrypted unsynced work is preserved and may be safely synchronized/revalidated online. All displayed timestamps and business calendar calculations use WITA (`Asia/Makassar`), independent of device timezone. Late sync after automatic PENDING must produce an explicit version conflict/reconciliation; it must not restore an old active status or discard evidence.
+
 # PT TPB Offline Sync Protocol — Local Prototype v0.2
 
 **Status:** Local client-side protocol prototype and CI evidence only. Not approved for production deployment.  

@@ -1,3 +1,5 @@
+> **HISTORICAL / SUPERSEDED.** This transaction specification predates the current Ticket-centric model and owner policy decisions dated 2026-12-24. It is not operative workflow authority. Use WITA for all business times; claimed unfinished QUEUED and IN_PROGRESS Tickets become PENDING at 00:00 WITA; AWAITING_VERIFICATION remains unchanged; Batch closure stays PIC/Supervisor-controlled; competency and safety workflows are out of MVP scope. Do not implement the old Group-level state model below.
+
 > **HISTORICAL / SUPERSEDED DOCUMENT — RECONCILIATION REQUIRED.** This document predates the current Ticket-centric redesign and may contain Ticket Group, Group Claim, Processor Lock, or Group-level workflow assumptions. It is retained for traceability and may be reused only after each section is reconciled with the [Consolidated Engineering Baseline v1.0](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md). It is not current implementation authority or production approval.
 
 # State & Transaction Specification — PT TPB Operational Management System

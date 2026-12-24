@@ -1,3 +1,5 @@
+> **SUPERSEDED FOR MVP — 2026-12-24.** This benchmark is historical only. PT TPB has removed Competency Matrix calculations, skill requirements, and competency gates from the MVP. Do not use this benchmark to retain skill tables, indexes, or Claim/Execution filters. It is preserved only as historical research for a possible later phase.
+
 # PT TPB Competency Claim Gate and Index Benchmark
 
 **Status:** local D1-compatible SQL evidence; draft design only. No real employee competency data or production API handler is used.

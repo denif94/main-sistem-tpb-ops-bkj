@@ -1,3 +1,5 @@
+> **OWNER POLICY ADDENDUM — 2026-12-24.** All business-time rules use WITA (`Asia/Makassar`). Claimed QUEUED and IN_PROGRESS Tickets automatically become PENDING at 00:00 WITA; unclaimed QUEUED, already-PENDING, AWAITING_VERIFICATION, CLOSED, and CANCELLED remain unchanged. Batch status/membership remains under PIC/Supervisor control. Recurring Report generation is at 00:00 WITA; Daily covers every calendar day; schedules created/activated before period end may generate the current period immediately; missed periods are skipped without catch-up. Receipt response detail is 30 days; encrypted daily Google Drive backup and verified restore are required before compaction. Any 90-day receipt language below is superseded; 90-day evidence-storage scenarios are separate.
+
 # PT TPB Daily Workload Replay
 
 **Status:** Test harness added; CI has identified and corrected harness setup/assertion issues; a clean replay result is still pending.  
@@ -98,9 +100,21 @@ Total: **153 automated tests + 10 browser checks passed**.
 
 - Work Packet remains a separate DDL experiment, not integrated into the primary DDL; measured incremental index-maintenance cost is included in the subtotal above.
 - Work Packet DDL remains a separate experiment and is not integrated into the primary DDL.
-- Report Ticket-specific stages, verifier policy, recurring schedules, and catch-up are not implemented in the schema.
+- Report Ticket-specific fields, verifier enforcement, recurring schedule persistence/generation, and Worker automation are not implemented in the schema. Missed periods are skipped; there is no catch-up.
 - Attachment binary uploads, R2 transfer/storage/cleanup, actual Worker handlers, and IndexedDB-to-Worker transport are not measured.
 - KKH, SK24J, P2H, and other module DAU/activity are not supplied as concrete transaction volumes and are excluded.
 - Local D1-compatible metadata is not hosted D1 billing evidence.
 
 **Gate:** the measured Ticket + Work Packet subset is below the internal Rows Read/Written ceilings. Whole-system capacity remains **HOLD**, because the listed omissions and extra index costs are not yet included.
+
+
+## Re-run after MVP competency removal and WITA scheduler implementation
+
+GitHub Actions run #414 (`51486334323`) passed the local suites after removal of the competency tables/index and associated eligibility benchmark. Updated local D1-compatible measurements:
+
+- Primary Ticket replay: 150 Tickets, 10 concurrent actors, 15 waves, 4,865 SQL statements, 8,510 Rows Read / 15,810 Rows Written; 150 closed, zero active executions, zero active Batch memberships, 1,065 command receipts.
+- Work Packet isolated experiment: 150 packets, 300 evidence links, 300 attachment metadata rows. Packet/link/submit: 1,350 Reads / 2,100 Writes. Attachment metadata experiment: 300 Reads / 1,500 Writes.
+- Incremental Work Packet index write delta: +150 Ticket insert, +150 Execution insert, +300 attachment metadata = +600 Writes.
+- Combined measured subset (without double-counting attachment metadata): 9,860 Rows Read / 18,510 Rows Written. Against internal ceilings 3.5M Reads / 70K Writes, this is 0.28% Reads / 26.44% Writes.
+
+This is still a measured subset, not a whole-system forecast or hosted D1 billing proof. It excludes actual Worker handlers, Report schedule generation, Google Drive backup, binary R2 transfer, browser-to-Worker transport, Firebase production auth, KKH/SK24J/P2H activity, and other unmeasured paths. Production capacity remains NOT PROVEN.
