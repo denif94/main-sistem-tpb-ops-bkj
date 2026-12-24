@@ -35,7 +35,7 @@
 | Stage/evidence | [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) | Six Ticket stages, two Batch activities |
 | Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Baseline plus completed period/template addendum |
 | API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) | Endpoint/command contract; schema lint remains |
-| OpenAPI | [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Draft contract; lint and full schema validation pending |
+| OpenAPI | [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Redocly minimal lint PASS (run #70); full semantic contract/runtime validation pending |
 | Permissions | [Permission Matrix v2.0](../security/PERMISSION-MATRIX-v2.0.md) | Final analyst permission addendum |
 | Threat model | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Risk analysis; technical controls require proof |
 | Testing | [Test Strategy v2.0](../testing/TEST-STRATEGY-v2.0.md) | Strategy and required test groups |
@@ -79,3 +79,12 @@ If two current documents conflict, the final decision register wins for business
 No document or merge authorizes frontend/core implementation, production migration, hosted deployment, paid service, or KKH integration. Build authorization requires all technical gates to pass and explicit owner approval.
 
 **End of Documentation Index**
+
+
+## Repository-wide reading contract (2026-12-24)
+
+Read [AI-START-HERE.md](../../AI-START-HERE.md) first. It is the mandatory handoff for a new AI/developer and is designed to preserve continuity without prior chat history.
+
+Use [Repository Document Register](REPOSITORY-DOCUMENT-REGISTER-v1.0.md) to identify authority: CANONICAL, SUPPORTING, HISTORICAL or EXPERIMENTAL. A file's presence does not make it authoritative. Use [Test Evidence Register](../testing/TEST-EVIDENCE-REGISTER-v1.0.md) for exact CI run IDs and limitations.
+
+The `Arsip` branch is historical/testing evidence only. `main` is the sole active source of truth.
