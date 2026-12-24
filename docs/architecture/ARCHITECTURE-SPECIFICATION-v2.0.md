@@ -36,9 +36,9 @@ External actors:
 
 The application must not depend on KKH for Phase 1. Any later integration requires a separate interface contract, data ownership definition, security review, and owner approval.
 
-## 4. Candidate deployment shape
+## 4. Owner-accepted target deployment shape
 
-| Layer | Candidate | Responsibility | Status |
+| Layer | Selected target | Responsibility | Status |
 |---|---|---|---|
 | Client | Cloudflare Pages-hosted responsive PWA / browser app | UI, bounded authorized cache, IndexedDB outbox, camera/file capture | Selected target platform; no frontend yet |
 | Edge/API | Cloudflare Workers | Authentication validation, authorization, domain commands, bounded reads, sync | Selected target platform; no production Worker |
@@ -215,7 +215,7 @@ The architecture must provide:
 
 - Final identity provider and secure account provisioning.
 - Canonical data model and exact ownership of all historical records.
-- Final queue priority-vs-overdue comparator.
+- Queue order is Revision first, then oldest created time, then stable Ticket ID (accepted UI v2).
 - Batch trip evidence and participant/visibility model.
 - Attachment size/type/retention constraints.
 - Offline revocation and key recovery behavior.
