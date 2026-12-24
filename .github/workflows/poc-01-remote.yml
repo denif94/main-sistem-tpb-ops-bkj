@@ -1,12 +1,8 @@
 name: POC-01 Hosted Cloudflare D1 Test
 
 on:
-  push:
-    branches:
-      - poc/poc-01-d1-atomicity
-    paths:
-      - "poc/poc-01/**"
-      - ".github/workflows/poc-01-remote.yml"
+  # Hosted deployment is manual only. A routine code push must never deploy
+  # the legacy POC Worker or touch the dedicated remote D1 database.
   workflow_dispatch:
 
 permissions:
