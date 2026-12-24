@@ -39,7 +39,7 @@ function ticketEvent(ticket, event, actor, at, prior, next, version, command) {
 
 describe("PT TPB daily workload replay — local D1-compatible only", () => {
   it("replays 150 Tickets with 10 actors, Batch lifecycle, evidence metadata, retries and bounded queue reads", async () => {
-    const totals = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
+    const totals = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };\n    const evidenceMetadataCost = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
     const actors = Array.from({ length: 10 }, (_, i) => ({
       user: id("daily-user", i + 1),
       device: id("daily-device", i + 1)
@@ -129,10 +129,15 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
           receipt(actor.user, actor.device, startCmd, "START_WORK", ticket, baseTime + 3)
         ]);
         // Two evidence metadata records per Ticket; binary transfer and R2 are not modeled here.
+        const evidenceBefore = { ...totals };
         await batch(totals, [1, 2].map((e) => [
           "INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
           [id("daily-attachment-" + e, n), ticket, null, actor.user, "WORK_EVIDENCE", null, hash, 250000, "image/jpeg", "LOCAL_PENDING", baseTime + 4, null]
         ]));
+        evidenceMetadataCost.rowsRead += totals.rowsRead - evidenceBefore.rowsRead;
+        evidenceMetadataCost.rowsWritten += totals.rowsWritten - evidenceBefore.rowsWritten;
+        evidenceMetadataCost.sqlStatements += totals.sqlStatements - evidenceBefore.sqlStatements;
+        evidenceMetadataCost.durationMs += totals.durationMs - evidenceBefore.durationMs;
         await batch(totals, [
           ["UPDATE tickets SET status='AWAITING_VERIFICATION', updated_at=?, version=3 WHERE ticket_id=? AND status='IN_PROGRESS' AND version=2",
             [baseTime + 5, ticket]],
@@ -209,7 +214,7 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
     const report = {
       mode: "local Workers D1-compatible synthetic replay; not hosted D1 or production",
       workload: { ticketsPerDay: 150, concurrentActors: 10, waves: 15, operationalAndReportMixed: true, batchPerTicket: true, evidenceMetadataPerTicket: 2, replayLookups: 15, staleVersionConflicts: 15, queueAndRecommendationReaders: 10 },
-      results: { ...totals, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, verifier: "separate SUPERVISOR actor", evidenceMetadata: finalCounts[4].n, conflictReceipts: finalCounts[5].n },
+      results: { ...totals, evidenceMetadataCost, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, verifier: "separate SUPERVISOR actor", evidenceMetadata: finalCounts[4].n, conflictReceipts: finalCounts[5].n },
       limits: { rowsRead: 3500000, rowsWritten: 70000 },
       pass: totals.rowsRead <= 3500000 && totals.rowsWritten <= 70000,
       caveats: ["Work Packet/checklist/finding schema is not in the primary DDL.", "Report Ticket-specific verification and recurring schedule logic are not implemented.", "Attachment rows model metadata only; no binary upload, R2, or transfer metering.", "No actual Worker handler, IndexedDB sync transport, KKH, SK24J, P2H, or other module daily activity is included.", "D1-compatible local metadata is not hosted D1 billing evidence."]
