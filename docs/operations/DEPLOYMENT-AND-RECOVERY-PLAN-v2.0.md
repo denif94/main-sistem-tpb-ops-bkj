@@ -139,3 +139,15 @@ Incident record: ID, detection time, scope, severity, affected users/data, accou
 - KKH remains independent.
 
 **End of Deployment, Backup and Recovery Plan v2.0**
+
+
+## Binding Backup A Addendum (2026-12-24)
+
+Backup A is the accepted owner policy:
+1. Retain complete command receipt payload for 30 days.
+2. Retain permanent idempotency tombstones indefinitely.
+3. Run daily automatic encrypted backup to company-controlled Google Drive.
+4. Backup includes D1 data, configuration, audit, receipts/tombstones, attachment inventory and evidence references/objects required for restoration.
+5. Verify backup manifest/checksums; perform isolated restore and record RPO/RTO.
+6. Keep compaction and destructive retention disabled until the backup is RESTORE_VERIFIED and newer than the data considered for compaction.
+A successful upload is not proof of restore. Current implementation/proof remains outstanding.
