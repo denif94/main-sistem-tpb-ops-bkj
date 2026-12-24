@@ -224,3 +224,64 @@ export function unconditionalReceiptStatement(db, receipt) {
       receipt.now + 30 * 24 * 60 * 60 * 1000
     );
 }
+
+export async function computeBatchCommandHash({ commandType, batchId = null, ticketId = null, expectedVersion = null, payload }) {
+  return sha256Hex(
+    stableStringify({
+      commandType,
+      batchId: batchId ?? null,
+      ticketId: ticketId ?? null,
+      expectedVersion: expectedVersion ?? null,
+      payload
+    })
+  );
+}
+
+/** Batch receipt insert gated by the Batch row reaching the expected new version. */
+export function gatedBatchReceiptStatement(db, receipt) {
+  return db
+    .prepare(
+      `INSERT INTO command_receipts (
+         command_id, actor_user_id, actor_role, command_type, entity_type, entity_id,
+         payload_hash, result_status, result_json, committed_at, detail_expires_at, permanent_tombstone
+       )
+       SELECT ?, ?, ?, ?, 'MOBILIZATION_BATCH', ?, ?, ?, ?, ?, ?, 1
+       WHERE EXISTS (SELECT 1 FROM mobilization_batches WHERE batch_id = ? AND version = ?)`
+    )
+    .bind(
+      receipt.commandId,
+      receipt.actor.userId,
+      receipt.actor.role,
+      receipt.commandType,
+      receipt.batchId,
+      receipt.payloadHash,
+      receipt.resultStatus,
+      JSON.stringify(receipt.resultBody),
+      receipt.now,
+      receipt.now + 30 * 24 * 60 * 60 * 1000,
+      receipt.batchId,
+      receipt.nextVersion
+    );
+}
+
+export function unconditionalBatchReceiptStatement(db, receipt) {
+  return db
+    .prepare(
+      `INSERT INTO command_receipts (
+         command_id, actor_user_id, actor_role, command_type, entity_type, entity_id,
+         payload_hash, result_status, result_json, committed_at, detail_expires_at, permanent_tombstone
+       ) VALUES (?, ?, ?, ?, 'MOBILIZATION_BATCH', ?, ?, ?, ?, ?, ?, 1)`
+    )
+    .bind(
+      receipt.commandId,
+      receipt.actor.userId,
+      receipt.actor.role,
+      receipt.commandType,
+      receipt.batchId,
+      receipt.payloadHash,
+      receipt.resultStatus,
+      JSON.stringify(receipt.resultBody),
+      receipt.now,
+      receipt.now + 30 * 24 * 60 * 60 * 1000
+    );
+}

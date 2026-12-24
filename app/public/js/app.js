@@ -1,5 +1,8 @@
 import { createApiClient, getSelectedDevRole, setSelectedDevRole } from "./api.js";
 import { escapeHtml } from "./validation.js";
+import { mountBatchDetail } from "./views/batch-detail.js";
+import { mountBatchForm } from "./views/batch-form.js";
+import { mountBatchList } from "./views/batch-list.js";
 import { mountCustomerDetail } from "./views/customer-detail.js";
 import { mountCustomerForm } from "./views/customer-form.js";
 import { mountCustomerList } from "./views/customer-list.js";
@@ -30,8 +33,18 @@ const state = {
     canCancelTicket: false,
     canRequestCancellation: false
   },
+  batchCapabilities: {
+    canViewBatches: false,
+    canCreateBatch: false,
+    canModifyBatch: false,
+    canStartBatch: false,
+    canCloseBatch: false,
+    canCancelBatch: false,
+    canReassignPic: false
+  },
   customerSearch: "",
   customerStatusFilter: "ALL",
+  batchFilters: { status: "ALL", customerId: "" },
   ticketQueueFilters: { customerId: "" },
   ticketHistoryFilters: { status: "ALL", ticketType: "", customerId: "", q: "" }
 };
@@ -89,10 +102,10 @@ function renderAuthBanner() {
         <div class="dev-role-control">
           <label for="dev-role-select">Dev Role:</label>
           <select id="dev-role-select" aria-label="Select local development role">
-            <option value="SUPERUSER" ${selected === "SUPERUSER" ? "selected" : ""}>Superuser (Master Data write, cancel, claim/execute)</option>
-            <option value="SUPERVISOR" ${selected === "SUPERVISOR" ? "selected" : ""}>Supervisor (Master Data read, claim/execute, verify selected Tickets)</option>
-            <option value="MANAGER" ${selected === "MANAGER" ? "selected" : ""}>Manager (monitoring/report only; no claim/execute/verify)</option>
-            <option value="TECHNICIAN" ${selected === "TECHNICIAN" ? "selected" : ""}>Technician (Master Data read, claim/execute own Tickets)</option>
+            <option value="SUPERUSER" ${selected === "SUPERUSER" ? "selected" : ""}>Superuser (Master Data write, cancel, claim/execute, manage Batches)</option>
+            <option value="SUPERVISOR" ${selected === "SUPERVISOR" ? "selected" : ""}>Supervisor (claim/execute, verify, manage Batches, reassign Batch PIC)</option>
+            <option value="MANAGER" ${selected === "MANAGER" ? "selected" : ""}>Manager (view-only monitoring/reporting; no claim/execute/verify/Batch changes)</option>
+            <option value="TECHNICIAN" ${selected === "TECHNICIAN" ? "selected" : ""}>Technician (claim/execute own Tickets, create Batches, manage own PIC Batches)</option>
           </select>
         </div>
       </div>
@@ -120,6 +133,7 @@ async function loadIdentity() {
     state.user = me.user;
     state.canManageMasterData = Boolean(me.canManageMasterData);
     state.ticketCapabilities = me.ticketCapabilities ?? state.ticketCapabilities;
+    state.batchCapabilities = me.batchCapabilities ?? state.batchCapabilities;
   } catch {
     state.user = null;
     state.canManageMasterData = false;
@@ -130,6 +144,15 @@ async function loadIdentity() {
       canVerifyTicket: false,
       canCancelTicket: false,
       canRequestCancellation: false
+    };
+    state.batchCapabilities = {
+      canViewBatches: false,
+      canCreateBatch: false,
+      canModifyBatch: false,
+      canStartBatch: false,
+      canCloseBatch: false,
+      canCancelBatch: false,
+      canReassignPic: false
     };
   }
 }
@@ -159,6 +182,16 @@ function parseRoute() {
   const ticketDetailMatch = path.match(/^\/tickets\/([^/]+)$/);
   if (ticketDetailMatch) {
     return { view: "ticket-detail", ticketId: decodeURIComponent(ticketDetailMatch[1]) };
+  }
+  if (path === "/batches") {
+    return { view: "batch-list" };
+  }
+  if (path === "/batches/new") {
+    return { view: "batch-create", ticketId: query.get("ticketId") || null };
+  }
+  const batchDetailMatch = path.match(/^\/batches\/([^/]+)$/);
+  if (batchDetailMatch) {
+    return { view: "batch-detail", batchId: decodeURIComponent(batchDetailMatch[1]) };
   }
   if (path === "/customers/new") {
     return { view: "customer-create" };
@@ -200,9 +233,13 @@ function renderRoute() {
   const route = parseRoute();
   const navCustomers = document.getElementById("nav-customers");
   const navTickets = document.getElementById("nav-tickets");
+  const navBatches = document.getElementById("nav-batches");
   const isTicketRoute = route.view.startsWith("ticket-");
-  navCustomers?.classList.toggle("active", !isTicketRoute);
+  const isBatchRoute = route.view.startsWith("batch-");
+  const isCustomerRoute = !isTicketRoute && !isBatchRoute;
+  navCustomers?.classList.toggle("active", isCustomerRoute);
   navTickets?.classList.toggle("active", isTicketRoute);
+  navBatches?.classList.toggle("active", isBatchRoute);
   switch (route.view) {
     case "customer-list":
       return mountCustomerList({
@@ -303,6 +340,29 @@ function renderRoute() {
         container: appContainer,
         api,
         ticketId: route.ticketId,
+        notify
+      });
+    case "batch-list":
+      return mountBatchList({
+        container: appContainer,
+        api,
+        state,
+        canCreate: state.batchCapabilities.canCreateBatch
+      });
+    case "batch-create":
+      return mountBatchForm({
+        container: appContainer,
+        api,
+        notify,
+        onNavigate: navigate,
+        actorUserId: state.user?.userId ?? null,
+        initialTicketId: route.ticketId
+      });
+    case "batch-detail":
+      return mountBatchDetail({
+        container: appContainer,
+        api,
+        batchId: route.batchId,
         notify
       });
     default:

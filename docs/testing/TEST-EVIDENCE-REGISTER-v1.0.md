@@ -16,6 +16,11 @@ These runs are local engineering checks, not CI runs, hosted proof, UAT or indep
 | Task 02 — local server smoke | `c4ca31e2f050bd2b4bd70e8e6a35ade158cdeeeb` | `npm run dev -- --port 3000`; `GET /api/v1/health`; `GET /api/v1/tickets` | PASS — HTTP 200 health; HTTP 200 empty queue with dev Technician headers | Local dev auth adapter only; no browser click-through |
 | Task 02 — docs validator | Task 02 docs update | `python3 scripts/validate_pttpb_docs.py` | PASS — 10 required documents and all invariant checks | Validator checks document invariants, not runtime behavior |
 | Browser / Playwright E2E, independent audit, hosted D1/R2/Cron, offline sync | — | — | NOT RUN | Out of scope / not implemented; see `docs/handover/TASK-02-TICKETING-CORE-HANDOVER.md` |
+| Task 03 — Mobilization Batch | `9991220a188116ee50b08c8f4fe26604c837328c` | `cd app && npx vitest run` | PASS — 14 files, 99/99 tests (Task 01 36/36 + Task 02 32/32 + Task 03 31/31) | Local Vitest + local D1 only; covers Batch creation/numbering, membership/suggestions, optional batching, lifecycle/close guards, concurrency, role/PIC security, DB immutability triggers, frontend rendering/API client, Ticket regression |
+| Task 03 — build and migration | `9991220a188116ee50b08c8f4fe26604c837328c` | `npm run build:check`; `npm run db:migrate:local` | PASS — dry-run build 240.84 KiB (gzip 40.84 KiB), 19 assets; migration `0003_mobilization_batches.sql` 26 commands applied locally | No deployment; `ENVIRONMENT=production` + `ALLOW_DEV_AUTH_ADAPTER=false` in config |
+| Task 03 — local server smoke | `9991220a188116ee50b08c8f4fe26604c837328c` | `npm run dev -- --port 8799`; `GET /api/v1/health`; `GET /api/v1/mobilization-batches`; `GET /` | PASS — HTTP 200 health, 200 empty Batch list with dev Technician headers, 200 index containing `nav-batches` | Local dev auth adapter only; no browser click-through; process stopped after smoke |
+| Task 03 — docs validator | Task 03 docs update | `python3 scripts/validate_pttpb_docs.py` | PASS — 10 required documents and all invariant checks | Validator checks document invariants, not runtime behavior |
+| Task 03 — browser / Playwright E2E, independent audit, hosted D1/R2/Cron, offline sync | — | — | NOT RUN | Out of scope / not implemented; see `docs/handover/TASK-03-MOBILIZATION-BATCH-HANDOVER.md` |
 
 ## Verified CI runs
 

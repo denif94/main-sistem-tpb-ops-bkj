@@ -43,6 +43,18 @@ export const ERROR_CODES = Object.freeze({
   EVIDENCE_INCOMPLETE: "EVIDENCE_INCOMPLETE",
   AUTOMATIC_VALIDATION_FAILED: "AUTOMATIC_VALIDATION_FAILED",
   CURSOR_INVALID: "CURSOR_INVALID",
+  BATCH_NOT_FOUND: "BATCH_NOT_FOUND",
+  BATCH_HARD_DELETE_FORBIDDEN: "BATCH_HARD_DELETE_FORBIDDEN",
+  BATCH_NOT_ADDABLE: "BATCH_NOT_ADDABLE",
+  BATCH_MODIFY_FORBIDDEN: "BATCH_MODIFY_FORBIDDEN",
+  BATCH_OPERATION_FORBIDDEN: "BATCH_OPERATION_FORBIDDEN",
+  BATCH_CLOSE_BLOCKED: "BATCH_CLOSE_BLOCKED",
+  BATCH_MEMBERSHIP_NOT_FOUND: "BATCH_MEMBERSHIP_NOT_FOUND",
+  DUPLICATE_BATCH_MEMBERSHIP: "DUPLICATE_BATCH_MEMBERSHIP",
+  TICKET_ALREADY_IN_ACTIVE_BATCH: "TICKET_ALREADY_IN_ACTIVE_BATCH",
+  TICKET_NOT_ELIGIBLE_FOR_BATCH: "TICKET_NOT_ELIGIBLE_FOR_BATCH",
+  PIC_FORBIDDEN: "PIC_FORBIDDEN",
+  BATCH_REF_CONFLICT: "BATCH_REF_CONFLICT",
   METHOD_NOT_ALLOWED: "METHOD_NOT_ALLOWED",
   NOT_FOUND: "NOT_FOUND",
   INVALID_JSON: "INVALID_JSON",
@@ -112,6 +124,52 @@ export function mapDatabaseError(err) {
       "A Report Ticket completion requires a final PDF output reference.",
       { finalOutputRef: "Final PDF output reference is required for a Report Ticket." }
     );
+  }
+  if (msg.includes("BATCH_HARD_DELETE_FORBIDDEN")) {
+    return new ApiError(
+      405,
+      ERROR_CODES.BATCH_HARD_DELETE_FORBIDDEN,
+      "Mobilization Batches cannot be hard-deleted. Preserve batch history."
+    );
+  }
+  if (msg.includes("BATCH_TICKET_INELIGIBLE")) {
+    return new ApiError(
+      409,
+      ERROR_CODES.TICKET_NOT_ELIGIBLE_FOR_BATCH,
+      "This Ticket is not eligible to join the Batch. It must be an actionable Operational Ticket matching the Batch Customer and exact Work Location."
+    );
+  }
+  if (msg.includes("BATCH_INVALID_STATE_TRANSITION") || msg.includes("BATCH_TERMINAL_IMMUTABLE")) {
+    return new ApiError(409, ERROR_CODES.INVALID_STATE_TRANSITION, "This Batch state transition is not allowed.");
+  }
+  if (msg.includes("BATCH_IDENTITY_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Batch identity fields cannot be modified.");
+  }
+  if (msg.includes("BATCH_EVIDENCE_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Batch evidence references cannot be modified.");
+  }
+  if (msg.includes("BATCH_MEMBERSHIP_IMMUTABLE") || msg.includes("BATCH_MEMBERSHIP_HISTORY_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Batch membership history records are immutable.");
+  }
+  if (msg.includes("MOBILIZATION_EVENT_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Batch events are immutable.");
+  }
+  if (
+    msg.includes("idx_batch_memberships_one_active_pair") ||
+    (msg.includes("UNIQUE constraint failed") &&
+      msg.includes("mobilization_ticket_memberships.batch_id") &&
+      msg.includes("mobilization_ticket_memberships.ticket_id"))
+  ) {
+    return new ApiError(409, ERROR_CODES.DUPLICATE_BATCH_MEMBERSHIP, "This Ticket is already an active member of this Batch.");
+  }
+  if (
+    msg.includes("idx_batch_memberships_one_active_ticket") ||
+    (msg.includes("UNIQUE constraint failed") && msg.includes("mobilization_ticket_memberships.ticket_id"))
+  ) {
+    return new ApiError(409, ERROR_CODES.TICKET_ALREADY_IN_ACTIVE_BATCH, "This Ticket already has an active membership in another Batch.");
+  }
+  if (msg.includes("UNIQUE constraint failed") && msg.includes("mobilization_batches.batch_ref")) {
+    return new ApiError(409, ERROR_CODES.BATCH_REF_CONFLICT, "Batch reference allocation conflicted. Retry with a new command.");
   }
   if (msg.includes("TICKET_HARD_DELETE_FORBIDDEN")) {
     return new ApiError(

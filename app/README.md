@@ -1,13 +1,13 @@
-# PT TPB OMS — Local Development App (Tasks 01–02)
+# PT TPB OMS — Local Development App (Tasks 01–03)
 
-Local-only implementation of **Customer Master & Work Location** (Task 01) and **Ticketing Core & Ticket Lifecycle** (Task 02) for PT Trisatria Persada Borneo (PT TPB).
+Local-only implementation of **Customer Master & Work Location** (Task 01), **Ticketing Core & Ticket Lifecycle** (Task 02) and **Mobilization Batch** (Task 03) for PT Trisatria Persada Borneo (PT TPB).
 
 > **Important:** This is a local development implementation only. It is **not** approved for production, has **no** production authentication provider configured, and does **not** deploy any hosted cloud resources.
 
 ## Architecture (Rp0 Target Stack)
 
 - **Backend API:** Cloudflare Workers (`src/`) — zero runtime dependencies.
-- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql`, `migrations/0002_ticketing_core.sql`).
+- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql`, `migrations/0002_ticketing_core.sql`, `migrations/0003_mobilization_batches.sql`).
 - **Frontend UI:** Responsive vanilla ES-module SPA compatible with Cloudflare Pages (`public/`).
 - **Tests:** Vitest + `@cloudflare/vitest-plugin` against the local D1/Workers runtime (`test/`).
 
@@ -31,7 +31,7 @@ npm run dev:strict
 To run automated checks:
 
 ```bash
-npm test                    # Vitest suite (68 tests)
+npm test                    # Vitest suite (99 tests)
 npm run build:check         # wrangler deploy --dry-run
 ```
 
@@ -78,4 +78,24 @@ Ticket mutations use the canonical command envelope `{ commandId, schemaVersion:
 - `GET /api/v1/supervisors` — local synthetic eligible Supervisor list.
 - `DELETE /api/v1/tickets/:ticketId` → `405 TICKET_HARD_DELETE_FORBIDDEN`.
 
-WITA day-boundary Pending transition logic lives in `src/jobs/wita-boundary.js` and is exported through the Worker `scheduled` entry. No Cloudflare Cron Trigger is configured in this local-only task. Offline sync, attachments/R2, Mobilization Batch and production authentication are not implemented.
+### Task 03 Mobilization Batch endpoints
+
+Batch mutations use the same canonical command envelope `{ commandId, schemaVersion: 1, expectedVersion?, payload }` and flat error contract. `expectedVersion` is required for commands on an existing Batch and forbidden on create. Batch commands are online-only, idempotent and version-checked.
+
+- `GET /api/v1/mobilization-batches` — list Batches with `status`, `customerId`, `workLocationId`, `limit` (1–100), `offset`.
+- `POST /api/v1/mobilization-batches` — create Batch (`customerId`, `workLocationId`, optional `picUserId`, optional initial `ticketIds[]` max 50). Server allocates `TPB-BAT-YYYY-NNNNNN`; creator is default PIC. Technician/Supervisor/Superuser only.
+- `GET /api/v1/mobilization-batches/suggestions?ticketId=...` — read-only eligible same-Customer/exact-Work-Location suggestions; no auto-claim or auto-attach. `batchId` may replace `ticketId`.
+- `GET /api/v1/mobilization-batches/:batchId` — Batch detail with `activeMembers`, `memberships`, `events`, `progress`, `allowedActions`.
+- `GET /api/v1/mobilization-batches/:batchId/suggestions` — read-only eligible suggestions for the Batch scope.
+- `POST /api/v1/mobilization-batches/:batchId/tickets` — add eligible Ticket while Batch is `OPEN`/`IN_PROGRESS` (does not claim it).
+- `DELETE /api/v1/mobilization-batches/:batchId/tickets/:ticketId` — detach Ticket with command-envelope body while `OPEN`/`IN_PROGRESS`/`RETURNING`; blocked during active execution.
+- `POST /api/v1/mobilization-batches/:batchId/start` — `OPEN` → `IN_PROGRESS`; requires `departurePhotoRef` (or `photoRef`).
+- `POST /api/v1/mobilization-batches/:batchId/return` — `IN_PROGRESS` → `RETURNING`; requires `returnPhotoRef` (or `photoRef`).
+- `POST /api/v1/mobilization-batches/:batchId/close` — `RETURNING` → `CLOSED`; blocked by active execution or claimed-unstarted member Tickets; non-PIC Superuser needs `reason`. Does not change Ticket status.
+- `POST /api/v1/mobilization-batches/:batchId/cancel` — non-terminal → `CANCELLED`; Superuser only, mandatory reason; leaves Ticket status/claims/executions unchanged.
+- `POST /api/v1/mobilization-batches/:batchId/pic` — reassign PIC; Supervisor/Superuser only.
+- `DELETE /api/v1/mobilization-batches/:batchId` → `405 BATCH_HARD_DELETE_FORBIDDEN`.
+
+Batch photo evidence is stored as interim reference strings until the R2/attachment module is implemented. `GET /api/v1/me` now also returns `batchCapabilities`. Batch membership never grants Ticket claim/execution rights; one physical trip covers one Customer and one exact Work Location; Report Tickets cannot join a Batch.
+
+WITA day-boundary Pending transition logic lives in `src/jobs/wita-boundary.js` and is exported through the Worker `scheduled` entry. No Cloudflare Cron Trigger is configured in this local-only task. Offline sync, attachments/R2 and production authentication are not implemented.

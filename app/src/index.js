@@ -2,6 +2,7 @@ import {
   canManageMasterData,
   defaultAuthAdapter,
   getAuthMode,
+  getBatchCapabilities,
   getTicketCapabilities
 } from "./auth/authorization.js";
 import { runWitaBoundaryPending } from "./jobs/wita-boundary.js";
@@ -20,6 +21,17 @@ import {
   handleListCustomerLocations,
   handleUpdateLocation
 } from "./routes/locations.js";
+import {
+  handleAttachTicket,
+  handleBatchCommand,
+  handleCreateBatch,
+  handleDeleteBatch,
+  handleDetachTicket,
+  handleGetBatch,
+  handleListBatchSuggestionsForBatch,
+  handleListBatchSuggestionsForTicket,
+  handleListBatches
+} from "./routes/batches.js";
 import {
   handleCreateTicket,
   handleDeleteTicket,
@@ -100,6 +112,7 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
             authMode: mode,
             canManageMasterData: canManageMasterData(identity),
             ticketCapabilities: getTicketCapabilities(identity),
+            batchCapabilities: getBatchCapabilities(identity),
             user: {
               userId: identity.userId,
               displayName: identity.displayName,
@@ -110,6 +123,82 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
           200,
           correlationId
         );
+      }
+
+      // /api/v1/mobilization-batches/suggestions — read-only same-Customer/Location suggestions
+      if (pathname === "/api/v1/mobilization-batches/suggestions") {
+        if (method === "GET") {
+          return await handleListBatchSuggestionsForTicket(request, env, url, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/mobilization-batches — list (GET) and online create (POST)
+      if (pathname === "/api/v1/mobilization-batches") {
+        if (method === "GET") {
+          return await handleListBatches(request, env, url, correlationId, authAdapter);
+        }
+        if (method === "POST") {
+          return await handleCreateBatch(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/mobilization-batches/:batchId/suggestions
+      const batchSuggestionsMatch = pathname.match(/^\/api\/v1\/mobilization-batches\/([^/]+)\/suggestions$/);
+      if (batchSuggestionsMatch) {
+        const batchId = decodeSegment(batchSuggestionsMatch[1]);
+        if (method === "GET") {
+          return await handleListBatchSuggestionsForBatch(request, env, batchId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/mobilization-batches/:batchId/tickets/:ticketId — detach Ticket
+      const batchTicketMatch = pathname.match(/^\/api\/v1\/mobilization-batches\/([^/]+)\/tickets\/([^/]+)$/);
+      if (batchTicketMatch) {
+        const batchId = decodeSegment(batchTicketMatch[1]);
+        const ticketId = decodeSegment(batchTicketMatch[2]);
+        if (method === "DELETE") {
+          return await handleDetachTicket(request, env, batchId, ticketId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/mobilization-batches/:batchId/tickets — add Ticket
+      const batchTicketsMatch = pathname.match(/^\/api\/v1\/mobilization-batches\/([^/]+)\/tickets$/);
+      if (batchTicketsMatch) {
+        const batchId = decodeSegment(batchTicketsMatch[1]);
+        if (method === "POST") {
+          return await handleAttachTicket(request, env, batchId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/mobilization-batches/:batchId/:action — start, return, close, cancel, pic
+      const batchActionMatch = pathname.match(
+        /^\/api\/v1\/mobilization-batches\/([^/]+)\/(start|return|close|cancel|pic)$/
+      );
+      if (batchActionMatch) {
+        const batchId = decodeSegment(batchActionMatch[1]);
+        const action = batchActionMatch[2];
+        if (method === "POST") {
+          return await handleBatchCommand(request, env, batchId, action, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/mobilization-batches/:batchId — detail (GET) or forbidden hard delete
+      const batchMatch = pathname.match(/^\/api\/v1\/mobilization-batches\/([^/]+)$/);
+      if (batchMatch) {
+        const batchId = decodeSegment(batchMatch[1]);
+        if (method === "GET") {
+          return await handleGetBatch(request, env, batchId, correlationId, authAdapter);
+        }
+        if (method === "DELETE") {
+          return await handleDeleteBatch();
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
       }
 
       // /api/v1/supervisors — local-development eligible Supervisor directory

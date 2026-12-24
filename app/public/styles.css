@@ -819,3 +819,21 @@ dialog.modal::backdrop {
   .tab-link { flex: 1 1 auto; text-align: center; }
   .toolbar-wrap select, .toolbar-wrap input, .toolbar-wrap button { width: 100%; }
 }
+
+/* Task 03: Mobilization Batch */
+.badge-batch-open { background: #e0ecff; color: #1d4ed8; border-color: #bfdbfe; }
+.badge-batch-progress { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.badge-batch-returning { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.badge-batch-closed { background: #dcfce7; color: #14532d; border-color: #a7dfbc; }
+.badge-batch-cancelled { background: #e5e7eb; color: #374151; border-color: #cbd5e1; text-decoration: line-through; }
+.suggestion-list { display: flex; flex-direction: column; gap: 0.55rem; }
+.suggestion-row { display: flex; align-items: flex-start; gap: 0.65rem; border: 1px solid var(--border, #d5dbe3); border-radius: 8px; padding: 0.7rem 0.8rem; background: #fff; cursor: pointer; }
+.suggestion-row input[type="checkbox"] { width: 20px; height: 20px; min-height: 20px; margin-top: 0.15rem; flex: 0 0 auto; }
+.suggestion-row span { display: flex; flex-direction: column; gap: 0.15rem; }
+.suggestion-row .badge { align-self: flex-start; margin-left: 0.35rem; }
+.suggestion-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.65rem; }
+
+@media (max-width: 720px) {
+  .suggestion-actions .btn { flex: 1 1 auto; }
+  #batch-actions .btn { width: 100%; }
+}

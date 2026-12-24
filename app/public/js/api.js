@@ -98,6 +98,19 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
     });
   }
 
+  function batchCommand(batchId, action, payload = {}, expectedVersion) {
+    const body = {
+      commandId: newCommandId(),
+      schemaVersion: 1,
+      expectedVersion,
+      payload
+    };
+    return request(`/api/v1/mobilization-batches/${encodeURIComponent(batchId)}/${action}`, {
+      method: "POST",
+      body
+    });
+  }
+
   return {
     getAuthMode: () => request("/api/v1/auth-mode"),
     getMe: () => request("/api/v1/me"),
@@ -166,6 +179,49 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
     cancelTicket: (ticketId, expectedVersion, reason) =>
       ticketCommand(ticketId, "cancel", { reason }, expectedVersion),
     requestCancellation: (ticketId, expectedVersion, reason) =>
-      ticketCommand(ticketId, "cancel-request", { reason }, expectedVersion)
+      ticketCommand(ticketId, "cancel-request", { reason }, expectedVersion),
+
+    // Task 03 Mobilization Batch
+    listBatches: ({ status = "ALL", customerId = "", workLocationId = "", limit = 20, offset = 0 } = {}) => {
+      const params = new URLSearchParams();
+      if (status && status !== "ALL") params.set("status", status);
+      if (customerId) params.set("customerId", customerId);
+      if (workLocationId) params.set("workLocationId", workLocationId);
+      params.set("limit", String(limit));
+      params.set("offset", String(offset));
+      return request(`/api/v1/mobilization-batches?${params.toString()}`);
+    },
+    getBatch: (batchId) => request(`/api/v1/mobilization-batches/${encodeURIComponent(batchId)}`),
+    createBatch: (payload) =>
+      request("/api/v1/mobilization-batches", {
+        method: "POST",
+        body: { commandId: newCommandId(), schemaVersion: 1, payload }
+      }),
+    getBatchSuggestionsForTicket: (ticketId) =>
+      request(`/api/v1/mobilization-batches/suggestions?ticketId=${encodeURIComponent(ticketId)}`),
+    getBatchSuggestions: (batchId) =>
+      request(`/api/v1/mobilization-batches/${encodeURIComponent(batchId)}/suggestions`),
+    attachTicketToBatch: (batchId, ticketId, expectedVersion) =>
+      batchCommand(batchId, "tickets", { ticketId }, expectedVersion),
+    detachTicketFromBatch: (batchId, ticketId, expectedVersion, reasonCode = "") =>
+      request(`/api/v1/mobilization-batches/${encodeURIComponent(batchId)}/tickets/${encodeURIComponent(ticketId)}`, {
+        method: "DELETE",
+        body: {
+          commandId: newCommandId(),
+          schemaVersion: 1,
+          expectedVersion,
+          payload: reasonCode ? { reasonCode } : {}
+        }
+      }),
+    startBatch: (batchId, expectedVersion, departurePhotoRef) =>
+      batchCommand(batchId, "start", { departurePhotoRef }, expectedVersion),
+    startBatchReturn: (batchId, expectedVersion, returnPhotoRef) =>
+      batchCommand(batchId, "return", { returnPhotoRef }, expectedVersion),
+    closeBatch: (batchId, expectedVersion, reason = "") =>
+      batchCommand(batchId, "close", reason ? { reason } : {}, expectedVersion),
+    cancelBatch: (batchId, expectedVersion, reason) =>
+      batchCommand(batchId, "cancel", { reason }, expectedVersion),
+    reassignBatchPic: (batchId, expectedVersion, picUserId, reason = "") =>
+      batchCommand(batchId, "pic", reason ? { picUserId, reason } : { picUserId }, expectedVersion)
   };
 }

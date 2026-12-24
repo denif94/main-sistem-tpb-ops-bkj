@@ -151,3 +151,33 @@ export function isFieldExecutionRole(identity) {
       [ROLES.TECHNICIAN, ROLES.SUPERVISOR, ROLES.SUPERUSER].includes(identity.role)
   );
 }
+
+/**
+ * Mobilization Batch capability summary per Final Decisions v1.0 section 6.
+ * Only a summary for UI visibility; routes and repository enforce guards server-side.
+ * Relation-based permissions (Batch PIC) are evaluated against each Batch record.
+ */
+export function getBatchCapabilities(identity) {
+  const active = Boolean(identity && identity.status === "ACTIVE" && VALID_ROLE_SET.has(identity.role));
+  if (!active) {
+    return {
+      canViewBatches: false,
+      canCreateBatch: false,
+      canModifyBatch: false,
+      canStartBatch: false,
+      canCloseBatch: false,
+      canCancelBatch: false,
+      canReassignPic: false
+    };
+  }
+  const isManager = identity.role === ROLES.MANAGER;
+  return {
+    canViewBatches: true,
+    canCreateBatch: !isManager,
+    canModifyBatch: !isManager,
+    canStartBatch: !isManager,
+    canCloseBatch: !isManager,
+    canCancelBatch: identity.role === ROLES.SUPERUSER,
+    canReassignPic: identity.role === ROLES.SUPERVISOR || identity.role === ROLES.SUPERUSER
+  };
+}

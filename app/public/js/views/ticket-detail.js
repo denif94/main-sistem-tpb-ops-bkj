@@ -186,6 +186,11 @@ export function renderTicketDetailHtml({ ticket, actionError = null }) {
         </p>
       </div>
       <div class="header-actions">
+        ${
+          ticket.ticketKind === "OPERATIONAL" && ["QUEUED", "PENDING", "REVISION"].includes(ticket.status)
+            ? `<a href="#/batches/new?ticketId=${encodeURIComponent(ticket.ticketId)}" class="btn btn-secondary" id="btn-plan-batch">Plan Mobilization Batch</a>`
+            : ""
+        }
         <a href="#/tickets" class="btn btn-secondary">Back to Tickets</a>
       </div>
     </div>
