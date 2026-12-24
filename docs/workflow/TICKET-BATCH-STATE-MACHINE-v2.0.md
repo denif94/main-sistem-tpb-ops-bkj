@@ -4,7 +4,7 @@
 |---|---|
 | Document ID | PTTPB-WF-STATE-002 |
 | Version | 2.0 |
-| Status | Draft business/transaction contract; unresolved inputs are explicit |
+| Status | Consolidated business/transaction baseline; final addenda supersede historical TBD items; technical validation pending |
 | Depends on | PRD v2.0; Owner Decision Register |
 | Build authorization | Not granted |
 
@@ -191,7 +191,9 @@ Every command must enforce and test:
 - no duplicate active claim/execution/membership;
 - local unsynced payload preserved on conflict.
 
-## 10. Items intentionally not frozen
+## 10. Historical pre-finalization open items (superseded)
+
+The following list records the state before final decisions. It is retained for audit context only; the binding final addendum below resolves these items. Do not treat this list as current open decisions.
 
 The following are not inferred from legacy Group-stage documentation:
 - exact names/order of the six individual Ticket work stages and the two physical Mobilization Batch activities;
