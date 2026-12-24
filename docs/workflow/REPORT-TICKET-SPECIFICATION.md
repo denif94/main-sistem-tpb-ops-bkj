@@ -18,9 +18,9 @@ The MVP manages the request, assignment, work documentation, delivery evidence, 
 
 ## 2. Ticket Type and grouping
 
-Ticket Types: Installation, Maintenance, Dismantle, Feature Addition, Report.
+Ticket Types: Installation, Maintenance (PM), Maintenance (Unplanned), Dismantle, Download Log Data, Report.
 
-Report is a Ticket Type in the common Ticket entity. There is no Ticket Group entity, Report Group, Group Claim, or Group lifecycle in the target architecture. A Report Ticket may exist without Customer, Work Location, Vehicle, Device, or Mobilization Batch. A Mobilization Batch represents a physical trip only and must not be used to group Report Tickets. Report Tickets are created independently through the common Ticket creation command.
+Report is a Ticket Type in the common Ticket entity. There is no Ticket Group entity, Report Group, Group Claim, or Group lifecycle in the target architecture. A Report Ticket requires one Customer; Work Location and Vehicle ID are not required and must remain empty. A Report Ticket has no Mobilization Batch. A Mobilization Batch represents a physical trip only and must not be used to group Report Tickets. Report Tickets are created independently through the common Ticket creation command.
 
 ## 3. Report Ticket fields
 
@@ -82,7 +82,7 @@ A Report Ticket is created independently and is not attached to a Mobilization B
 
 The authenticated Ticket Creator owns and manages their schedule. Superuser may administer schedules under global administrative permissions. MVP frequencies are Daily, Weekly, Monthly. Custom scheduled Reports are out of scope.
 
-Schedule fields: Schedule ID and Name; Report Type and Title Template; Frequency; Start Date and optional End Date; Requestor Name and optional Contact; Request Source; Report Scope; Ticket Creator as schedule owner; required Supervisor verifier selected at schedule creation; optional Default Processor; Active/Paused/Inactive status; immutable configuration version.
+Schedule fields: Schedule ID and Name; required Customer; Report Type and Title Template; Frequency; Start Date and optional End Date; Requestor Name and optional Contact; Request Source; Report Scope; Ticket Creator as schedule owner; required Supervisor verifier selected at schedule creation; optional Default Processor; Active/Paused/Inactive status; immutable configuration version.
 
 Daily schedule creates one Ticket for every calendar day, Monday through Sunday. There is no weekday exclusion. Weekly schedule creates one Ticket per Monday–Sunday reporting week. Monthly schedule creates one Ticket per calendar month. The scheduler runs at 00:00 WITA (`Asia/Makassar`). A schedule created or activated at any time before the current reporting period ends may generate the current period Ticket immediately. New periods are generated at their WITA boundary.
 
@@ -116,7 +116,7 @@ In-app notifications are MVP. Notify the selected Supervisor verifier and schedu
 ## 11. Acceptance criteria
 
 1. Each of the four roles can create a Report Ticket online; API authorization matches UI.
-2. A Report Ticket can exist without Customer, Location, Vehicle, or Device.
+2. A Report Ticket requires Customer and can exist without Work Location, Vehicle ID, or Device.
 3. Report Tickets are independent Ticket records and are never grouped through a Ticket Group or a Report-only Mobilization Batch.
 4. Request Source and Report Type accept only enumerated values.
 5. Daily, Weekly, Monthly, and Custom period validation follows Section 4.
@@ -138,3 +138,8 @@ In-app notifications are MVP. Notify the selected Supervisor verifier and schedu
 ## Implementation validation — 2026-12-24
 
 The Report DDL, WITA period normalizer, idempotent current-period generator, and schedule create/update service pass local D1-compatible tests in GitHub Actions run #423 (`51489115253`). Coverage includes Daily (all calendar days), Weekly (Monday–Sunday), Monthly, schedule creation midday generating the current period, no catch-up, idempotent retries, owner-only updates, version history, and Supervisor verifier enforcement. Authenticated Worker endpoints, Firebase integration, manual Report Ticket APIs, Work Packet evidence flow, and end-to-end Supervisor verification are still incomplete.
+
+
+## Owner clarification — 2026-12-24: Customer and Vehicle ID
+
+Every Report Ticket must be associated with one Customer. Report Tickets do not require Vehicle ID or Work Location. Recurring Report schedules also require a Customer; each generated Report Ticket inherits the schedule's Customer. Operational Ticket types are Installation, Maintenance (PM), Maintenance (Unplanned), Dismantle, and Download Log Data; each requires Customer, Work Location, and a free-text Vehicle ID. Vehicle ID is not validated against a vehicle master in the initial MVP.
