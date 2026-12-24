@@ -28,6 +28,9 @@ Report is a Ticket Type in the common Ticket entity. There is no Ticket Group en
 |---|---|
 | Ticket Number | Automatically generated, unique, immutable |
 | Ticket Type | Fixed value REPORT |
+| Customer | Required; selected from active Customer Master |
+| Work Location | Not required; must remain empty |
+| Vehicle ID | Not required; must remain empty |
 | Report Title | Required; suggested from type/period, editable before submission |
 | Request Source | Required: WhatsApp, Verbal, Email |
 | Requestor Name | Required manual snapshot; not a Customer PIC foreign key |
