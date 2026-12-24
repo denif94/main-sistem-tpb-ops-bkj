@@ -55,6 +55,7 @@ Customer Code is immutable. If a code is entered incorrectly, Superuser performs
 | Unit ID | Yes | Unique by Unit ID field across active GPS and Dashcam records |
 | GSM | Yes | Unique by GSM field across active GPS and Dashcam records |
 | Vehicle Type | Yes | Controlled or Other |
+| Features | No | Optional feature selections from the approved device feature catalogue; Other requires explanation |
 | Installation Date | Yes | Installation period start |
 | Lastcheck | Yes | Last maintenance date; if never maintained, installation date |
 | Status | Yes | PENDING_VALIDATION / ACTIVE / NONACTIVE |
@@ -76,7 +77,9 @@ GPS has no Online/Offline field. SN, IMEI, Unit ID and GSM are all mandatory and
 | Unit ID | Conditional | Required when Online; blank when Offline |
 | Connection Status | Yes | ONLINE / OFFLINE |
 | Memory Card | Yes | 64GB, 128GB, 256GB, 512GB, 1TB, Other |
+| Channel Count | Conditional | Positive integer supported by the Dashcam model; blank if not applicable |
 | Vehicle Type | Yes | Controlled or Other |
+| Features | No | Optional feature selections from the approved device feature catalogue; Other requires explanation |
 | Installation Date | Yes | Installation period start |
 | Lastcheck | Yes | Last maintenance date; if never maintained, installation date |
 | Status | Yes | PENDING_VALIDATION / ACTIVE / NONACTIVE |
