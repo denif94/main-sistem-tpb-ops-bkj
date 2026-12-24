@@ -58,7 +58,7 @@ Field photo JPEG max 960x960px/1MB; unreadable labels retaken. Per Ticket max 20
 ## Test results and limits
 See docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md.
 - POC CI #483: all DDL/Worker, Work Packet, IndexedDB/offline and Chromium offline workflow jobs passed on 160d375c087632ebae064a88ff7c738c8caa2d26. Prior run #482 recorded 105/105 pass (DDL/Worker 62/62; Work Packet 6/6; IndexedDB/offline 27/27; Chromium offline smoke 10/10).
-- Docs CI #116: documentation validator + Redocly OpenAPI 3.1 lint passed on 73a912270bd7cde623c46d0367985f12c982b569.
+- Docs CI #121: documentation validator + Redocly OpenAPI 3.1 lint passed on fcc1427b4d377e8682bd88aa416f8e5a3401c37b.
 These do NOT prove hosted Cloudflare D1/R2/Workers, whole-system quota capacity, physical Android camera/device-key behavior, Firebase production config, Google Drive backup/restore, production security, or migration correctness.
 
 ## Blocking gates — HOLD
