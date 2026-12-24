@@ -21,7 +21,7 @@ This matrix prevents a requirement from being implemented without a defined desi
 | REQ-008 | Ticket reference format and online allocation | PRD v2; DEC-023 | Reference ADR; DB constraints | REF-CONCURRENCY-* | Partial POC only |
 | REQ-009 | Queue actionable states and Customer filter | PRD v2; DEC-010 | Queue API schema | QUEUE-FILTER-* | Partial POC only |
 | REQ-010 | Queue server-side location scope | PRD v2; DEC-011 | Permission Matrix; query design | QUEUE-SCOPE-* | Partial POC only |
-| REQ-011 | Queue sort precedence | PRD v2; DEC-012 | Queue ordering ADR | QUEUE-SORT-* | Open comparator |
+| REQ-011 | Queue sort precedence | PRD v2; DEC-012 | Queue ordering ADR | QUEUE-SORT-* | Spec locked; implementation test pending |
 | REQ-012 | Atomic Ticket claim and single active owner | PRD v2; DEC-013/014 | Claim command contract; transaction design | CLAIM-CONCURRENCY-* | Not implemented as final |
 | REQ-013 | Start and execution ownership separate from claim | PRD v2; DEC-013/014 | Ticket state machine | EXEC-STATE-* | Spec pending |
 | REQ-014 | Daily automatic Pending at WITA midnight | PRD v2; DEC-020/021 | Scheduler contract; state machine | PENDING-BOUNDARY-* | Partial POC only |
