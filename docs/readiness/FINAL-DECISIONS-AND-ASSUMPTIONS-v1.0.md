@@ -23,6 +23,7 @@ An analyst decision is not represented as an earlier owner statement. This regis
 The full locked list remains in [OPEN-DECISIONS-AND-ASSUMPTIONS.md](OPEN-DECISIONS-AND-ASSUMPTIONS.md), including:
 - PT Trisatria Persada Borneo (PT TPB); Rp0 mandatory recurring cost; KKH independent.
 - Phase 1: Customer/Location/Device Master Data, Ticketing, Mobilization Batch and recurring/operational reporting.
+- Target technology: Cloudflare Pages, Workers, D1 and R2 (owner-accepted target; deployment remains gated by Rp0 quota, atomicity, security and restore proof).
 - Four roles: Technician, Supervisor, Manager, Superuser. Two Superusers have equal privileges; Primary/Backup is operational only.
 - Operational Ticket requires Customer, controlled Work Location and free-text Vehicle ID. No Vehicle Master.
 - Report Ticket requires Customer only; no Vehicle ID or Work Location; cannot join Mobilization Batch.
@@ -206,3 +207,8 @@ The following exact rules are OWNER decisions recovered from prior project conve
 
 Compaction is permitted only when all are true: (1) a daily encrypted Google Drive backup is less than 48 hours old; (2) the backup is marked RESTORE_VERIFIED from an isolated restore; and (3) the verified snapshot is newer than the receipt/detail being compacted. Until then, compaction and destructive deletion remain disabled.
 
+
+
+## 14. Authentication provider status
+
+Firebase Authentication Spark remains a candidate identity provider only; it is not configured or approved for production. Validate Email/Password or Google sign-in on Spark without enabling Cloud Billing, Blaze or Identity Platform. Application roles and authorization remain in D1. If the Spark candidate cannot satisfy security and Rp0 constraints, stop and propose an alternative for owner review; do not silently upgrade.
