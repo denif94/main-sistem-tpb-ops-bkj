@@ -76,3 +76,13 @@ These documents are useful inputs but are not automatically current implementati
 - [Final Pre-Implementation Audit v1.0](docs/readiness/FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md) records the final specification audit and outstanding technical gates.
 
 **Specification consolidation is complete; technical readiness is not proven. Frontend/core implementation remains HOLD.**
+
+
+## AI handoff and repository authority (binding)
+
+- Read [AI-START-HERE.md](AI-START-HERE.md) before any work. It is the durable handoff if all chat sessions are deleted.
+- Only `main` is the active product/specification baseline. `Arsip` is historical/testing evidence only.
+- Use [Repository Document Register](docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md) to distinguish canonical, supporting, historical and experimental files.
+- Use [Test Evidence Register](docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md) for verified runs, tested scope and limitations.
+- Current readiness remains HOLD: Rp0 evidence storage, hosted D1/R2/Workers behavior, physical Android/device security, Google Drive restore and migration-source inventory are not proven.
+- No frontend/core production implementation, production deployment, production migration, KKH integration or paid service is authorized until all gates pass and the owner explicitly approves.
