@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: PT TPB Operations Management API
-  version: 1.0.0-draft
+  version: 1.0.0
   description: >
-    Contract draft only. Not production approval. Ticket is the independent
+    Consolidated contract baseline. Not production approval; schema lint and contract-test validation remain mandatory. Ticket is the independent
     work item; Mobilization Batch represents one physical trip. See PRD v2.0,
     Decision Register, State Machine v2.0 and API Contract v1.0.
 servers:
@@ -261,7 +261,7 @@ paths:
       - $ref: '#/components/parameters/TicketId'
     post:
       summary: Cancel Ticket online
-      description: Cancellation actor/approval matrix remains OPEN-015.
+      description: Only Superuser executes cancellation; other roles may submit a separate cancellation request. Reason and audit are mandatory.
       requestBody:
         required: true
         content:
@@ -401,7 +401,7 @@ paths:
   /api/v1/attachments/upload-intents:
     post:
       summary: Create scoped attachment upload intent
-      description: Attachment size/type constraints remain OPEN-006.
+      description: JPEG <=1 MB/960x960; PDF <=5 MB; maximum 20 photos and 5 PDFs per Ticket.
       requestBody:
         required: true
         content:
@@ -419,6 +419,324 @@ paths:
       responses:
         '201':
           description: Short-lived scoped upload authorization
+  /api/v1/tickets/{ticketId}/release:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    post:
+      summary: Release own unstarted claim or perform authorized release
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ExistingEntityCommand'
+                - type: object
+                  properties:
+                    payload:
+                      type: object
+                      required: [reasonCode]
+                      properties:
+                        reasonCode: { type: string, minLength: 1 }
+      responses:
+        '200': { description: Claim released, Ticket status unchanged }
+        '403': { description: Release permission denied }
+        '409': { description: Active execution or stale version }
+  /api/v1/tickets/{ticketId}/events:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      summary: Read permitted Ticket event history
+      responses:
+        '200':
+          description: Bounded event page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenericListResponse' }
+  /api/v1/tickets/{ticketId}/recommendations:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      summary: Optional same-Customer and exact-Work-Location queued Ticket suggestions
+      responses:
+        '200':
+          description: Optional candidate list; maximum 20; no automatic claim
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenericListResponse' }
+  /api/v1/customers:
+    get:
+      summary: List authorized Customer Master records
+      responses:
+        '200': { description: Bounded Customer page }
+    post:
+      summary: Create Customer (Superuser only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEntityCommand' }
+      responses:
+        '201': { description: Customer created }
+        '409': { description: Duplicate immutable Customer Code }
+  /api/v1/customers/{customerId}:
+    parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Read Customer and linked history
+      responses:
+        '200': { description: Customer detail }
+        '404': { description: Not found or not in scope }
+    patch:
+      summary: Audited Superuser Customer update excluding ordinary Customer Code mutation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '200': { description: Customer updated }
+        '403': { description: Superuser required }
+  /api/v1/customers/{customerId}/locations:
+    parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List Work Locations for Customer
+      responses:
+        '200': { description: Bounded Work Location list }
+    post:
+      summary: Create Work Location (Superuser only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEntityCommand' }
+      responses:
+        '201': { description: Work Location created }
+        '409': { description: Duplicate Location Code within Customer }
+  /api/v1/devices/gps:
+    get:
+      summary: List authorized GPS Master records
+      responses:
+        '200': { description: Bounded GPS page }
+    post:
+      summary: Create provisional or validated GPS Master record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEntityCommand' }
+      responses:
+        '201': { description: GPS record created }
+        '409': { description: Active identity collision }
+  /api/v1/devices/dashcams:
+    get:
+      summary: List authorized Dashcam Master records
+      responses:
+        '200': { description: Bounded Dashcam page }
+    post:
+      summary: Create provisional or validated Dashcam Master record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEntityCommand' }
+      responses:
+        '201': { description: Dashcam record created }
+        '409': { description: Active IMEI collision }
+  /api/v1/devices/{deviceId}/installation-periods:
+    parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Read immutable installation/reinstallation periods
+      responses:
+        '200': { description: Installation period history }
+  /api/v1/devices/{deviceId}/dismantles:
+    parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Dismantle an Active device and create linked transaction history
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '201': { description: Device Nonactive; installation period closed; linked history created }
+        '409': { description: Device not Active or validation pending }
+  /api/v1/mobilization-batches/{batchId}/pic:
+    parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Designate/reassign Batch PIC (Supervisor/Superuser)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '200': { description: PIC changed with audit }
+  /api/v1/mobilization-batches/{batchId}/start:
+    parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Start outbound mobilization with required photo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '200': { description: Batch IN_PROGRESS }
+  /api/v1/mobilization-batches/{batchId}/return:
+    parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Start return mobilization with required photo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '200': { description: Batch RETURNING }
+  /api/v1/mobilization-batches/{batchId}/cancel:
+    parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Cancel physical trip with reason and Ticket dispositions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '200': { description: Batch CANCELLED; member Ticket states unchanged }
+  /api/v1/sync/changes:
+    get:
+      summary: Pull bounded changes authorized for the current user/device
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200': { description: Bounded change page and opaque next cursor }
+  /api/v1/attachments/{attachmentId}/confirm:
+    parameters:
+      - name: attachmentId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Confirm uploaded object and verify SHA-256 integrity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '200': { description: Attachment VERIFIED after object read-back and hash match }
+        '409': { description: Integrity mismatch or object unavailable }
+  /api/v1/attachments/{attachmentId}:
+    parameters:
+      - name: attachmentId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Read attachment metadata and scoped access URL
+      responses:
+        '200': { description: Attachment metadata; no permanent object credentials }
+        '403': { description: Scope denied }
+  /api/v1/report-schedules:
+    get:
+      summary: List report schedules in authorized scope
+      responses:
+        '200': { description: Bounded schedule list }
+    post:
+      summary: Create recurring schedule for a Customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEntityCommand' }
+      responses:
+        '201': { description: Schedule created }
+  /api/v1/report-schedules/{scheduleId}:
+    parameters:
+      - name: scheduleId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Append a new immutable schedule version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExistingEntityCommand' }
+      responses:
+        '200': { description: New schedule version created; old versions retained }
+  /api/v1/report-schedules/{scheduleId}/pause:
+    parameters:
+      - name: scheduleId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Pause future recurring generation
+      responses:
+        '200': { description: Schedule paused }
+  /api/v1/report-schedules/{scheduleId}/activate:
+    parameters:
+      - name: scheduleId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Activate future recurring generation
+      responses:
+        '200': { description: Schedule activated }
+  /api/v1/reports:
+    get:
+      summary: List generated reports/periods in authorized scope
+      responses:
+        '200': { description: Bounded report page }
+  /api/v1/reports/exports:
+    post:
+      summary: Create scoped standard report export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEntityCommand' }
+      responses:
+        '202': { description: Export request accepted }
 components:
   securitySchemes:
     bearerAuth:
@@ -564,3 +882,12 @@ components:
         retryable: { type: boolean }
         commandId: { type: [string, 'null'] }
         preserveLocalPayload: { type: boolean, default: false }
+
+    GenericListResponse:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { type: object }
+        nextCursor: { type: [string, 'null'] }
