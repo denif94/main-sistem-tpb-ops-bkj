@@ -80,3 +80,27 @@ A test group is marked **PASS** only when:
 Existing POC test results must be labelled **prototype evidence** until their fixtures, scope, security assumptions, and expected behavior are reconciled with the current specification.
 
 **End of Traceability Matrix**
+
+
+
+## Final requirement traceability extension (2026-12-24)
+
+| Requirement ID | Requirement | Final design | Acceptance tests | Evidence status |
+|---|---|---|---|---|
+| REQ-041 | Six ordered individual Ticket work stages | Work Stage/Evidence v1.0 | AT-EVD-001/002 | Spec complete; execution pending |
+| REQ-042 | Two Batch physical mobilization activities | Work Stage/Evidence v1.0 | AT-BAT-004/005 | Spec complete; execution pending |
+| REQ-043 | Batch photo evidence only; no GPS/odometer | Work Stage/Evidence v1.0 | AT-BAT-006 | Spec complete; execution pending |
+| REQ-044 | Customer PIC1/PIC2 rules and immutable Customer Code | Master Data Final v1.0 | AT-MD-001–006 | Spec complete; execution pending |
+| REQ-045 | No Vehicle Master; duplicate Vehicle ID policy | Master Data Final v1.0 | AT-MD-008–010 | Spec complete; execution pending |
+| REQ-046 | GPS/Dashcam identity and status constraints | Master Data Final v1.0 | AT-MD-011–020 | Spec complete; execution pending |
+| REQ-047 | Linked Dismantle transaction and installation periods | Master Data Final v1.0 | AT-MD-017/018 | Spec complete; execution pending |
+| REQ-048 | Manager cannot Claim/Execute/Verify | Final Decisions v1.0 / Permission Matrix | AT-SEC-001–004 | Spec complete; execution pending |
+| REQ-049 | Superuser-only final Ticket cancellation | Final Decisions v1.0 / API Contract | AT-SEC-006–008 | Spec complete; execution pending |
+| REQ-050 | Independent selected Supervisor verification | Final Decisions v1.0 | AT-SEC-005 | Spec complete; execution pending |
+| REQ-051 | Secure one-time activation code and one active device | Final Decisions v1.0 | AT-SEC-010–012 | Spec complete; execution pending |
+| REQ-052 | Daily/weekly/monthly completed-period reporting at 00:00 WITA | Final Decisions v1.0 / Report Ticket v2.0 | AT-RPT-001–006 | Spec complete; scheduler proof pending |
+| REQ-053 | Backup A and compaction guard | Final Decisions v1.0 / Operations Plan | AT-BKP-001–004 | Policy complete; restore proof pending |
+| REQ-054 | Attachment type/size/count and retention | Final Decisions v1.0 / Evidence v1.0 | AT-EVD-006–009 | Spec complete; quota/legibility proof pending |
+
+The full executable acceptance catalogue is [ACCEPTANCE-TEST-CATALOGUE-v1.0.md](../testing/ACCEPTANCE-TEST-CATALOGUE-v1.0.md). Role-based UAT scripts are [UAT-TEST-SCRIPTS-v1.0.md](../testing/UAT-TEST-SCRIPTS-v1.0.md). A planned test ID is not a PASS result.
+
