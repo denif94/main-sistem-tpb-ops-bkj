@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pttpb-work-packet-local-experiment",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-22",
+  "d1_databases": [
+    {
+      "binding": "WORK_PACKET_DB",
+      "database_name": "pttpb-work-packet-local",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+name: POC-01 D1 Efficiency Local Tests
+
+on:
+  push:
+    branches:
+      - poc/poc-01-d1-efficiency-audit
+      - poc/poc-01-bug-hunt-hardening
+      - architecture/pttpb-redesign-stage-1
+      - consolidation/pttpb-mainline-2026-12-23
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-d1-efficiency-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: poc/poc-01
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+          cache: npm
+          cache-dependency-path: poc/poc-01/package.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Set up Python for DDL draft validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate DDL draft syntax and core constraints
+        run: python ../../scripts/validate_pttpb_ddl_draft.py
+
+      - name: Run existing POC-01 local D1 compatibility tests
+        run: npm test
+      - name: Run isolated PT TPB DDL draft local D1 compatibility tests
+        run: npm run test:ddl
+
+      - name: Run isolated Work Packet schema experiment tests
+        run: npm run test:workpacket
+
+      - name: Run browser-local IndexedDB outbox tests
+        run: npm run test:offline
+
+      - name: Install Chromium for real browser validation
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local test server
+        run: npx vite --host 127.0.0.1 --port 4173 > /tmp/pttpb-vite.log 2>&1 &
+
+      - name: Run real Chromium offline storage tests
+        run: npm run test:browser
+
+      - name: Upload local test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poc-01-efficiency-local-evidence
+          path: poc/poc-01/test-results/**
+          if-no-files-found: warn
+          retention-days: 30
