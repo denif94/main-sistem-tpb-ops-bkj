@@ -84,7 +84,8 @@ The audit identified and requires these corrections to be reflected in the curre
 | Google Drive encrypted backup/restore | NOT PROVEN | Upload, isolated restore and hashes required |
 | Live identity-provider/Rp0 | NOT PROVEN | Must validate without billing |
 | Source-data inventory/migration dry run | NOT PROVEN | Actual company source files not inventoried |
-| Documentation link/invariant validation | PASS | Python validator passed in Actions run 51541097642 on commit 3a3725d32bd4bc818da5d4d78483685aaf839904 |\n| Final CI on exact merge commit | PENDING | POC suite is running; merge commit must be revalidated |
+| Documentation link/invariant validation | PASS | Python validator passed in Actions run 51541097642 on commit 3a3725d32bd4bc818da5d4d78483685aaf839904 |
+| Final CI on exact merge commit | PENDING | POC suite is running; merge commit must be revalidated |
 
 ## 6. Remaining technical gates
 
