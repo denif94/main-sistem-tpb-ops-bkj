@@ -264,3 +264,14 @@ Exact browser/Android support matrix, minimum viewport, and performance budgets 
 - [ ] Accessibility and device support matrix approved.
 
 **End of UI/UX Specification v0.1**
+
+
+## Binding UX Decision Addendum (2026-12-24)
+
+- Ticket Queue remains search-free, with Customer filter only, page size 10, and REVISION → oldest created → Ticket ID ordering.
+- Ticket Detail progress uses the six ordered stages in [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md). Each operational stage presents a photo capture control and its structured checklist. Report Ticket presents source/document upload and final PDF output instead of field-photo requirements.
+- Batch screen presents two physical activities only: Outbound Mobilization and Return Mobilization. It requests one photo at each activity; no GPS/odometer controls.
+- Customer Master fields and GPS/Dashcam forms follow [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md). Do not display a combined dismantle-history field in Customer Master.
+- Role actions: Manager is monitoring/reporting only; no Claim/Execute/Verify. Ticket cancellation is requested by other roles and executed by Superuser only. Selected Supervisor cannot self-verify.
+- First-use account flow uses a one-time random activation code and forced password creation; no predictable NIK-derived credential.
+- Offline lease is 24 hours; revoked/offline state must not claim remote wipe. Unsynced evidence stays recoverable.
