@@ -9,6 +9,10 @@ on:
       - consolidation/pttpb-mainline-2026-12-23
       - main
       - docs/pre-implementation-readiness
+    paths:
+      - 'poc/poc-01/**'
+      - 'scripts/validate_pttpb_ddl_draft.py'
+      - '.github/workflows/poc-01-efficiency.yml'
   workflow_dispatch:
 
 permissions:
