@@ -139,3 +139,8 @@ Every rejected or unresolved record receives:
 - Dismantle history is imported as linked transactions; installation periods remain separate and immutable.
 - Customer active device counts are recalculated from validated ACTIVE device rows; never trust imported count totals.
 - Initial migration scope is active Customer/Location/device records plus history required to preserve identity, installation and dismantle audit. Legacy Ticket history is excluded unless a separate quality-reviewed mapping is approved.
+
+
+## Import Template Pack (2026-12-24)
+
+Use [IMPORT-TEMPLATES-AND-VALIDATION-v1.0.md](IMPORT-TEMPLATES-AND-VALIDATION-v1.0.md) and the header-only CSV files under `templates/`. The templates contain no company data. Source profiling and dry run remain pending because no actual Customer/Device/user source files were present in the repository during the final audit.
