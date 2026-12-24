@@ -19,7 +19,7 @@ describe("PT TPB 30-day receipt compaction gate",()=>{
     expect((await first("SELECT response_compacted_at,response_json FROM command_receipts WHERE receipt_id=?",[receipt])).response_compacted_at).toBeNull();
 
     await run("INSERT INTO backup_runs (backup_id,provider,object_id,snapshot_at,started_at,completed_at,verified_at,restore_verified_at,snapshot_sha256,size_bytes,status) VALUES (?,'GOOGLE_DRIVE','drive-file-123',?,?,?,?,?,?,1024,'RESTORE_VERIFIED')",
-      ["backup-retention-1",now-60000,now-70000,now-50000,now-40000,"b".repeat(64)]);
+      ["backup-retention-1",now-60000,now-70000,now-50000,now-40000,now-30000,"b".repeat(64)]);
     const result=await compactExpiredCommandReceipts(db,now);
     expect(result).toMatchObject({compacted:1,backupId:"backup-retention-1"});
     const row=await first("SELECT actor_user_id,device_id,command_id,payload_sha256,outcome,response_json,response_compacted_at FROM command_receipts WHERE receipt_id=?",[receipt]);
