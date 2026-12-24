@@ -272,3 +272,23 @@ Continue unaffected workstreams only when isolation is proven and no shared data
 5. Convert this plan into a repository issue backlog with traceability.
 
 **End of Implementation Plan**
+
+
+## Owner-policy implementation checkpoint — 2026-12-24
+
+### Implemented and locally validated on the isolated branch
+- WITA (Asia/Makassar) date utility and 00:00 WITA scheduled auto-PENDING transition for claimed QUEUED/IN_PROGRESS Tickets; AWAITING_VERIFICATION and terminal states remain unchanged. Batch state/membership is left to PIC/Supervisor.
+- Competency Matrix, skill tables/indexes, competency gates, and in-app safety workflow schema/filters removed from MVP.
+- Online-only year-scoped Ticket/Batch reference sequence storage and allocator utility, with concurrent allocation tests. Ticket/Batch create APIs do not yet consume it.
+- Report schedule/detail/period DDL, immutable schedule-version history, WITA Daily/Weekly/Monthly period normalization, idempotent current-period generation, and owner-only create/update service; local D1-compatible tests pass. Authenticated Worker CRUD endpoints and full Report execution/evidence/verification are not wired.
+- 30-day receipt response compaction metadata and fail-closed compaction service. It requires a recent Google Drive backup marked RESTORE_VERIFIED. The service is not scheduled/enabled; no receipt has been compacted.
+
+### Still open — production HOLD
+- Actual D1 export, encrypted daily Google Drive upload, integrity verification, restore automation, backup failure alerts, and credential/folder configuration.
+- Authenticated Ticket/Batch create/claim/dispatch/start/submit/verify/cancel APIs and integration of reference allocator.
+- Authenticated Report schedule APIs, manual Report Ticket lifecycle, Report evidence/Work Packet integration, and Supervisor verification.
+- Offline 24-hour authorization lease enforcement, user-held recovery-secret lifecycle/UI, physical-device revocation behavior, and 12-hour Superuser stuck-claim recovery workflow.
+- Production Firebase integration, full Worker/browser sync transport, R2 binary upload/verification/cleanup, Work Packet integration into primary DDL/Worker, and physical Android testing.
+- Production D1 configuration, hosted end-to-end tests, whole-system daily workload, backup/restore rehearsal, and deployment/UAT.
+
+No business-policy choices remain open in POL-01 through POL-10. The remaining blockers are implementation, credentials/environment configuration, and validation. No production deployment, migration, or main modification has been performed.
