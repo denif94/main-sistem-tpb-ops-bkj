@@ -129,3 +129,17 @@ Manager verification/export permissions and cancellation roles remain unresolved
 13. All create, update, generate, verify, revision, cancel and export actions are audited.
 
 **End of Report Ticket Specification v2.0**
+
+
+## Binding Report Schedule Addendum (2026-12-24)
+
+The exact schedule and report template defaults are now defined:
+- Daily schedule runs at 00:00 WITA and creates a Report Ticket for the immediately completed previous WITA calendar day.
+- Weekly schedule runs Monday 00:00 WITA for the immediately completed Monday-Sunday week.
+- Monthly schedule runs on the first calendar day at 00:00 WITA for the immediately completed previous calendar month.
+- One generated Report Ticket per active schedule + Customer + normalized completed period; generation is idempotent.
+- A missed run is not backfilled. Superuser may create a separate manual Report Ticket.
+- Standard report contents: Ticket counts by type/status; Customer/Work Location; Technician/processor; Pending/Revision reasons; repair outcomes/parts; Batch trip summary; completion/verification status. All period boundaries and generation timestamps use WITA.
+- Generated Ticket owner is the schedule creator; verifier is the selected Supervisor. Schedule versions are append-only; changes affect future periods only.
+- Report Ticket work uses six progress stages as a control framework, but evidence is source/document-based rather than six field photos. Final PDF/output is mandatory.
+See [Final Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md).
