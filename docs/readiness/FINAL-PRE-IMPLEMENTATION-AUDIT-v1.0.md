@@ -134,3 +134,22 @@ Therefore the present free-tier storage design is **not proven sustainable** for
 - Documentation/local-link/invariant validation: PASS — GitHub Actions run 51541097642, commit 3a3725d32bd4bc818da5d4d78483685aaf839904.
 - OpenAPI 3.1 syntax/lint: PASS — Redocly CLI reported “Your API description is valid” in the same run. This proves syntax/structural lint only; it does not prove all request/response schemas are semantically complete or runtime behavior correct.
 - Existing local POC-01 test suite: still running at the time of this audit update; no PASS claim until its final conclusion and test outputs are available.
+
+
+
+## 10. Latest local validation evidence (2026-12-24)
+
+GitHub Actions Run 481: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51541480939
+
+Tested commit: `fce155aced43645686c704569f20061220fb435e`.
+
+| Test group | Result |
+|---|---|
+| DDL syntax/core constraints | PASS |
+| DDL/Worker compatibility | 62/62 PASS |
+| Work Packet schema | 6/6 PASS |
+| IndexedDB/offline outbox | 27/27 PASS |
+| Chromium offline browser smoke | 10/10 PASS |
+| Total test cases | 105 PASS |
+
+The historical Group-centric POC-01 A-E suite was excluded. These local tests do not establish hosted Cloudflare D1/R2 behavior, whole-system quota, physical Android camera/encryption, live identity provider, Google Drive restore, or production security. The project remains HOLD for implementation.
