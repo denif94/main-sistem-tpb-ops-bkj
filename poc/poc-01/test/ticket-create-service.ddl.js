@@ -19,8 +19,8 @@ async function seed(prefix) {
   const deviceId = "device-" + suffix;
   const creatorSubject = "subject-" + suffix;
   const verifierSubject = "verifier-subject-" + suffix;
-  const installationTypeId = "type-install-" + suffix;
-  const reportTypeId = "type-report-" + suffix;
+  const installationTypeId = "ticket-type-installation";
+  const reportTypeId = "ticket-type-report";
   const now = Date.now();
 
   await db.batch([
@@ -38,7 +38,7 @@ async function seed(prefix) {
       .bind("scope-creator-" + suffix, creatorId, locationId, now - 1000, creatorId, now, now),
     db.prepare("INSERT INTO user_location_scopes (scope_id,user_id,work_location_id,valid_from,status,granted_by,reason_code,created_at,updated_at) VALUES (?,?,?,?,'ACTIVE',?,'TEST_SCOPE',?,?)")
       .bind("scope-verifier-" + suffix, verifierId, locationId, now - 1000, creatorId, now, now),
-    db.prepare("INSERT INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Installation','ACTIVE',?,?)")
+    db.prepare("INSERT OR IGNORE INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Installation','ACTIVE',?,?)")
       .bind(installationTypeId, "INSTALLATION", now, now),
     db.prepare("INSERT INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Report','ACTIVE',?,?)")
       .bind(reportTypeId, "REPORT", now, now)
