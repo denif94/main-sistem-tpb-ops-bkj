@@ -229,7 +229,7 @@ Whole-system internal D1 ceiling remains 3.5M Rows Read/day and 70K Rows Written
 2. Incremental change-feed cursor design and retention.
 3. Actual Worker endpoints for Ticket create/claim/start/submit/verify and Mobilization Batch lifecycle.
 4. Daily automatic PENDING cron integration and late-sync conflict handling.
-5. Report-specific schema, versioned recurring schedule, and idempotent generation Worker.
+5. Authenticated Report schedule CRUD and manual Report Ticket lifecycle APIs; Report schema and local generation service exist but are not yet exposed through the Worker.
 6. Google Drive OAuth/service authorization, backup export/encryption, key custody, and verified restore.
 7. Guarded 30-day receipt response compaction; append-only event retention remains separate.
 8. Maximum attachment bytes/media types and R2 orphan cleanup/retention/deletion authority.

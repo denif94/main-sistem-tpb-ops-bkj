@@ -136,7 +136,7 @@ The seven audit groups have been reviewed. Some technical gaps were mitigated on
 
 ## Additional reconciliation finding — Report Ticket and open policy decisions
 
-The Report Ticket specification reflects owner-approved Ticket-centric business rules: Report is independent; Supervisor verifier is selected at creation; Ticket Creator owns the schedule; recurring generation is at 00:00 WITA every calendar day; missed periods are skipped without catch-up. Report detail/schedule schema and Worker generation endpoints remain technical gaps.
+The Report Ticket specification reflects owner-approved Ticket-centric business rules: Report is independent; Supervisor verifier is selected at creation; Ticket Creator owns the schedule; recurring generation is at 00:00 WITA every calendar day; missed periods are skipped without catch-up. Report detail/schedule DDL, WITA period normalization, local idempotent generation, and schedule create/update services are implemented and pass local D1-compatible tests. Authenticated Worker endpoints, production cron configuration, and full Report lifecycle remain technical gaps.
 
 An owner-approved policy register is maintained at [PT-TPB-OPEN-POLICY-DECISION-REGISTER.md](PT-TPB-OPEN-POLICY-DECISION-REGISTER.md). Business decisions are complete; remaining items are engineering implementation and validation.
 
@@ -261,3 +261,8 @@ These are approved policy inputs only. They do not change the audit conclusion: 
 Implemented on this branch: WITA time utility, 00:00 WITA daily scheduler for claimed QUEUED and active IN_PROGRESS Tickets, per-Ticket system job idempotency/audit, year-scoped reference sequence storage/utility, and removal of competency/safety schema and claim benchmark from MVP.
 
 Still blocked/incomplete: recurring Report schedule/detail schema and generation Worker; Google Drive OAuth, encrypted backup/export/verification/restore; receipt compaction (must remain disabled); online Ticket/Batch create endpoints consuming reference allocator; full end-to-end and physical Android security tests. Production remains HOLD.
+
+
+## Latest local policy implementation CI — 2026-12-24
+
+GitHub Actions run #419 (`51488550053`) passed on the isolated branch after adding Report schedule creation/update services. It includes 7 default POC test files, 12 DDL suite files (including WITA, auto-PENDING, reference allocation, recurring Report and schedule service tests), 1 Work Packet suite, 4 offline suites, and Chromium browser validation. This is local/CI validation only; no production deployment or hosted D1 Report generation was performed.

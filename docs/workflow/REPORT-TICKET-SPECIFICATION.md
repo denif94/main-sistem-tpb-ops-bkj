@@ -1,4 +1,4 @@
-> **OWNER-APPROVED BUSINESS RULES — TECHNICAL IMPLEMENTATION INCOMPLETE.** Report is an independent Ticket Type. This document records approved verifier and recurring schedule policies; it does not imply the schema, Worker endpoints, or scheduler are implemented.
+> **OWNER-APPROVED BUSINESS RULES — LOCAL DDL/SCHEDULER IMPLEMENTED; API INTEGRATION INCOMPLETE.** Report is an independent Ticket Type. Report schema and recurring generation services have local D1-compatible tests; authenticated API endpoints and production integration remain incomplete.
 
 # Report Ticket Specification — PT TPB Operational Management System
 
