@@ -275,3 +275,10 @@ Exact browser/Android support matrix, minimum viewport, and performance budgets 
 - Role actions: Manager is monitoring/reporting only; no Claim/Execute/Verify. Ticket cancellation is requested by other roles and executed by Superuser only. Selected Supervisor cannot self-verify.
 - First-use account flow uses a one-time random activation code and forced password creation; no predictable NIK-derived credential.
 - Offline lease is 24 hours; revoked/offline state must not claim remote wipe. Unsynced evidence stays recoverable.
+
+
+
+## Binding Closed/History List Addendum
+
+The Closed/History list includes both CLOSED and CANCELLED Tickets, visibly distinguished by their canonical status. CANCELLED is not shown as successful completion. No hard-delete button/action is presented in the UI.
+
