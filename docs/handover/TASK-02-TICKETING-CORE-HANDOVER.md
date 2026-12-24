@@ -10,8 +10,8 @@
 | Repository | `https://github.com/denif94/main-sistem-tpb-ops-bkj` |
 | Active branch | `main` (`Arsip` is historical only and was not touched) |
 | Baseline commit SHA (Task 01 tip verified before work) | `c4ca31e2f050bd2b4bd70e8e6a35ade158cdeeeb` |
-| Task 02 implementation commit SHA | Recorded in the handover SHA-update commit immediately after this file; exact SHA also reported in the final response |
-| Handover SHA-update commit SHA | Exact remote `main` tip after push; reported in the final response and verified by `git ls-remote origin main` |
+| Task 02 implementation commit SHA | `058db3246085c5795d9ef172a9d731401fa34265` |
+| Handover SHA-update commit SHA | Created directly after this file update; exact remote `main` tip verified via `git ls-remote origin main` and reported in the final response |
 | Environment | Local development only; Rp0; no hosted or production resources created |
 | Data | Synthetic data only in tests and seeds |
 
@@ -238,4 +238,4 @@ Coverage highlights: each Operational type; Report without Vehicle/Location; mis
 ## 14. Git Verification
 
 - Baseline verified with `git ls-remote origin refs/heads/main` = `c4ca31e2f050bd2b4bd70e8e6a35ade158cdeeeb`.
-- Implementation and this handover were committed directly to `main` as authorized by the owner. Handover SHA values are updated in a follow-up commit; the exact remote `main` SHA is reported in the final response. No force push, no history rewrite, no new branch, no `Arsip` usage.
+- Implementation commit `058db3246085c5795d9ef172a9d731401fa34265` and this handover were committed directly to `main` as authorized by the owner. This handover file was then updated with that exact implementation SHA in a follow-up commit. The final remote `main` SHA after push is reported in the final response and was verified with `git ls-remote origin main`. No force push, no history rewrite, no new branch, no `Arsip` usage.
