@@ -10,7 +10,7 @@
 
 ## 1. Purpose
 
-Prove that the candidate technical platform can satisfy the approved business, security, offline, Rp0 and recovery requirements before frontend or core application development. Experiments use synthetic data only and must be isolated from production and KKH.
+Prove that the owner-accepted Cloudflare target platform can satisfy the approved business, security, offline, Rp0 and recovery requirements before frontend or core application development. Experiments use synthetic data only and must be isolated from production and KKH.
 
 A POC is a bounded experiment. It must not become a parallel unfinished product or be treated as production code.
 
@@ -198,7 +198,7 @@ Each POC report records:
 
 ## 14. Exit criteria
 
-The candidate stack is technically eligible for architecture approval only when:
+The selected stack is technically eligible for application build only when:
 - POC-01 atomicity/ownership tests pass;
 - POC-02 schema/query-budget tests pass;
 - POC-03 safe degradation is demonstrated;
