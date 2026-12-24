@@ -14,6 +14,8 @@ Repository untuk persiapan, konsolidasi spesifikasi, arsitektur, eksperimen tekn
 
 **Current architecture:** [Architecture v2.0](docs/architecture/ARCHITECTURE-SPECIFICATION-v2.0.md) · [Data Dictionary/ERD v2.0](docs/data/DATA-DICTIONARY-ERD-v2.0.md) · [Ticket/Batch State Machine v2.0](docs/workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) · [API Contract v1.0](docs/api/API-CONTRACT-v1.0.md)
 
+**Product/workflow design:** [Use-Case Catalogue](docs/product/USE-CASE-CATALOGUE-v0.1.md) · [UI/UX Specification](docs/product/UI-UX-SPECIFICATION-v0.1.md) · [Work Stage/Evidence](docs/workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v0.1.md) · [Report Ticket v2.0](docs/workflow/REPORT-TICKET-SPECIFICATION-v2.0.md)
+
 **Security, UX and operations:** [Permission Matrix v2.0](docs/security/PERMISSION-MATRIX-v2.0.md) · [Threat Model](docs/security/THREAT-MODEL-v0.1.md) · [UI/UX Specification](docs/product/UI-UX-SPECIFICATION-v0.1.md) · [Test Strategy v2.0](docs/testing/TEST-STRATEGY-v2.0.md) · [POC Plan v2.0](docs/technical/TECHNICAL-PROOF-OF-CONCEPT-v2.0.md) · [Migration Plan v2.0](docs/migration/DATA-MIGRATION-PLAN-v2.0.md) · [Deployment/Recovery Plan v2.0](docs/operations/DEPLOYMENT-AND-RECOVERY-PLAN-v2.0.md)
 
 ### Important status
