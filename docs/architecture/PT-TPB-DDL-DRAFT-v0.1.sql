@@ -1,3 +1,6 @@
+-- HISTORICAL / NON-CANONICAL — NOT A PRODUCTION MIGRATION.
+-- Retained for audit trail and POC context only. Do not deploy.
+-- Follow AI-START-HERE.md and docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md.
 -- PT TPB Operational System
 -- DDL v0.1 — REVIEW DRAFT ONLY
 -- Synthetic validator fixtures live in scripts/; they are not production data.
