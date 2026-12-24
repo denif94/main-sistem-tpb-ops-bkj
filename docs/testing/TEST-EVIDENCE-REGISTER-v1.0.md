@@ -6,9 +6,9 @@ A green CI run proves only the exact tests and code revision in that run.
 
 ## Verified CI runs
 
-| Docs #121 | `fcc1427b4d377e8682bd88aa416f8e5a3401c37b` | PASS | Python documentation link/invariant validator; Redocly OpenAPI 3.1 lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51545437720 |
 | Run | Commit tested | Result | Scope | URL |
 |---|---|---|---|---|
+| Docs #121 | `fcc1427b4d377e8682bd88aa416f8e5a3401c37b` | PASS | Python documentation link/invariant validator; Redocly OpenAPI 3.1 lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51545437720 |
 | POC #483 | `160d375c087632ebae064a88ff7c738c8caa2d26` | PASS; all workflow test jobs successful | DDL draft validation, local D1 compatibility, Work Packet, IndexedDB/offline outbox and Chromium offline browser smoke | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51544983085 |
 | POC #482 (prior successful run) | `05bfae6651f8e3f833c1de4cfd11033a52144af1` | PASS, 105/105 | DDL/Worker 62/62; Work Packet 6/6; IndexedDB/offline outbox 27/27; Chromium offline browser smoke 10/10 | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51541906440 |
 | Docs #116 | `73a912270bd7cde623c46d0367985f12c982b569` | PASS | Python documentation link/invariant validator; Redocly OpenAPI 3.1 lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51545175272 |
@@ -21,7 +21,7 @@ POC #483 ran before later documentation-only commits. POC implementation/test fi
 - Selected Work Packet tests passed.
 - Selected IndexedDB/offline outbox tests passed.
 - Selected Chromium offline browser smoke tests passed.
-- Documentation validator and Redocly minimal lint passed at the exact docs run commit.
+- Documentation validator and Redocly OpenAPI 3.1 lint passed at the exact docs run commit.
 
 ## What they do NOT establish
 - Hosted Cloudflare D1 atomicity/concurrency or production workload behavior.
