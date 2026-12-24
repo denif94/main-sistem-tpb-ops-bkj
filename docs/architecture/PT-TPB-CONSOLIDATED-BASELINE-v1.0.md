@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDES — 2026-12-24.** For MVP, do not implement configured competency requirements in recommendations, Claim, or Execution authorization. Do not implement Competency Matrix or in-app occupational-safety workflows. All business dates/times use WITA (`Asia/Makassar`); claimed unfinished QUEUED and IN_PROGRESS Tickets become PENDING at 00:00 WITA, while AWAITING_VERIFICATION is unchanged. Receipt response detail retention is 30 days with permanent idempotency tombstones and encrypted daily Google Drive backup; compaction is disabled until backup/restore verification. Recurring Reports run at 00:00 WITA, Daily covers every calendar day, schedules created/activated before period end may generate the current period immediately, and missed periods are skipped without catch-up. These decisions override conflicting older paragraphs below.
+
 > **OWNER POLICY OVERRIDES — 2026-12-24.** For MVP, remove configured competency requirements from recommendations, Claim, and Execution authorization. Do not implement Competency Matrix or in-app occupational-safety workflows. All business dates/times use WITA (`Asia/Makassar`); claimed unfinished QUEUED and IN_PROGRESS Tickets become PENDING at 00:00 WITA, while AWAITING_VERIFICATION is unchanged. Receipt response detail retention is 30 days with permanent idempotency tombstones and encrypted daily Google Drive backup; compaction is disabled until backup/restore verification. Recurring Reports run at 00:00 WITA, Daily covers every calendar day, schedules created/activated before period end may generate the current period immediately, and missed periods are skipped without catch-up. These owner decisions override conflicting older paragraphs below.
 
 # PT TPB Operational Management System — Consolidated Engineering Baseline v1.0
@@ -81,7 +83,7 @@ Mobilization Batch is not a work-order group and does not merge Ticket lifecycle
 - Actual departure origin is trip start; arrival at the designated return point is trip end. One start and one end per trip.
 - Ticket claim and Batch membership are independent operations.
 - A Ticket can be claimed individually. After a successful claim, the system may recommend other eligible queued Tickets for the same Customer and exact Work Location. Recommendation is optional and never auto-claims.
-- Recommendation must respect user scope, Team, configured competency, equipment access, priority, and eligibility. Maximum 20 candidates, keyset pagination, and server-side revalidation at selection.
+- Recommendation must respect user scope, Team, equipment access, priority, and eligibility. Maximum 20 candidates, keyset pagination, and server-side revalidation at selection.
 - A Batch may accept Tickets while OPEN or IN_PROGRESS, but not after RETURNING. PIC/Supervisor authorization is required. Adding a Ticket after trip start does not create another start event.
 - Batch states: OPEN, IN_PROGRESS, RETURNING, CLOSED, CANCELLED.
 - Closing/cancelling a Batch ends active membership atomically. It does not close, cancel, verify, or otherwise change member Ticket status.
@@ -123,7 +125,7 @@ Prototype encryption uses AES-GCM, but this does not establish production-grade 
 ## 8. Security and authorization
 
 - Server-side default-deny authorization on every protected command.
-- Validate identity, active user, device, role, effective-dated Work Location scope, Team membership, configured competency, current entity state, expected version, and idempotency within the command boundary.
+- Validate identity, active user, device, role, effective-dated Work Location scope, Team membership, current entity state, expected version, and idempotency within the command boundary.
 - Firebase UID is identity only; D1 owns role and application authorization.
 - Candidate device policy is one active registered device per user. Registration does not silently replace an existing device. Revocation is Superuser-only and audited; self-revocation is blocked.
 - Current device ID is an application registration identifier, not cryptographic proof-of-possession or hardware attestation.
@@ -171,7 +173,7 @@ Narrow hosted sync smoke Run #6 passed for one isolated synthetic command path, 
 5. Configure a real Firebase Spark project without Cloud Billing and validate live token/JWKS behavior; do not use production employee identities until approved.
 6. Complete device recovery, proof-of-possession decision, offline revocation behavior, and Superuser recovery procedure.
 7. Complete retention, deletion, archive integrity, restore testing, CSP/XSS/dependency review, and physical Android tests.
-8. Resolve policy gaps without inventing defaults: Superuser stuck-claim recovery grace period, SLA rules, competency matrix, Report Ticket requester/PIC details, and module-specific requirements.
+8. Resolve policy gaps without inventing defaults: Report Ticket requestor/verifier details and recurring schedule schema, and module-specific requirements.
 9. Obtain explicit owner approval before production deployment, production database migration, live employee onboarding, KKH integration, or paid service.
 
 ## 12. Canonical supporting documents

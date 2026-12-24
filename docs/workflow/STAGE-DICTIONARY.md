@@ -1,3 +1,5 @@
+> **HISTORICAL / SUPERSEDED.** This workflow dictionary predates the current Ticket-centric model and owner policy decisions dated 2026-12-24. It is not operative workflow authority. All business dates/times use WITA; claimed unfinished Tickets become PENDING at 00:00 WITA; AWAITING_VERIFICATION is unchanged; Batch closure remains PIC/Supervisor-controlled; Competency Matrix and in-app safety workflows are excluded from MVP. Do not implement the legacy Group-centric lifecycle below.
+
 > **HISTORICAL / SUPERSEDED DOCUMENT — RECONCILIATION REQUIRED.** This document predates the current Ticket-centric redesign and may contain Ticket Group, Group Claim, Processor Lock, or Group-level workflow assumptions. It is retained for traceability and may be reused only after each section is reconciled with the [Consolidated Engineering Baseline v1.0](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md). It is not current implementation authority or production approval.
 
 # Stage Dictionary — PT TPB Operational Management System
