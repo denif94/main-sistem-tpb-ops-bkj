@@ -70,3 +70,10 @@ Pass criteria: privileged actions audited; no shared credentials; scope/device c
 Pass criteria: Customer-only Report Ticket valid, no Batch membership, final PDF required, periods and idempotency correct.
 
 **Execution record template:** Test ID, tester, role, synthetic dataset ID, exact commit SHA, device/browser, steps, expected, actual, evidence link, defects, pass/fail, date/time WITA.
+
+
+
+### Report Ticket form details
+
+For UAT-RPT-01, confirm Report Category, Report Title, Period Start/End and selected Supervisor are required. Leave Requestor display name/contact blank and verify it defaults to creator/schedule owner. Confirm the selected verifier is a different authorized Supervisor.
+
