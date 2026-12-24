@@ -58,7 +58,7 @@ A response must include command ID, outcome, stable error code where not accepte
 | POST | /api/v1/admin/users | Create/provision user | Superuser |
 | PATCH | /api/v1/admin/users/{userId} | Update role/status/profile assignment with audit | Superuser |
 
-Secure initial credential provisioning is unresolved. Do not implement the old predictable initial-password rule.
+Credential provisioning is decided: Superuser issues a random, single-use activation code with 24-hour expiry; user must set their own password. Never use predictable initial passwords and never log activation codes.
 
 ## 4. Master Data
 
@@ -282,3 +282,16 @@ The OpenAPI draft passed Redocly minimal lint on the preparation branch and on m
 
 There is no Ticket hard-delete endpoint. Cancelled Tickets remain queryable in authorized Closed/History views with status CANCELLED. Permanent deletion is an out-of-band database maintenance action only, subject to retention/backup/audit policy.
 
+
+
+## Contract reconciliation notice (2026-12-24)
+
+This is an endpoint inventory/semantic draft, not frozen JSON Schema or production authorization. PRD v2.0 and Final Decisions v1.0 control business behavior. Closed decisions:
+- Activation: random single-use activation code, 24-hour expiry; user sets password; never log code.
+- Operational Ticket requires Customer + controlled Work Location + free-text Vehicle ID. Report Ticket requires Customer + Daily/Weekly/Monthly/Ad Hoc + Report Title + WITA period start/end + selected independent Supervisor; no Vehicle ID, Work Location or Batch.
+- Roles: Technician, Supervisor, Manager, Superuser. Manager cannot claim/execute/verify; only Superuser executes cancellation. No self-verification.
+- Claim, Start Work and Batch membership are separate. No automatic claim expiry.
+- At WITA 00:00 unfinished IN_PROGRESS and claimed-unstarted QUEUED become PENDING and release claim/execution; AWAITING_VERIFICATION remains unchanged; Batch stays open.
+- Recurring report schedule uses the just-completed period at 00:00 WITA; no backfill.
+- Ticket hard-delete is prohibited at application level; cancelled Tickets remain in authorized history.
+- Backup A and attachment constraints follow Final Decisions and Work Stage/Evidence v1.0.
