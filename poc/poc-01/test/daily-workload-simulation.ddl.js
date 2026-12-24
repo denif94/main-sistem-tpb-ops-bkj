@@ -24,6 +24,12 @@ function receipt(actor, device, command, type, ticket, at) {
     [id("receipt", command), actor, device, command, type, hash, "ACCEPTED", "TICKET", ticket, "{}", at]
   ];
 }
+function conflictReceipt(actor, device, command, ticket, at) {
+  return [
+    "INSERT INTO command_receipts (receipt_id, actor_user_id, device_id, command_id, command_type, payload_sha256, outcome, entity_type, entity_id, response_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    [id("receipt-conflict", command), actor, device, command, "SUBMIT_PENDING", hash, "CONFLICT", "TICKET", ticket, JSON.stringify({ code: "STALE_VERSION" }), at]
+  ];
+}
 function ticketEvent(ticket, event, actor, at, prior, next, version, command) {
   return [
     "INSERT INTO ticket_events (ticket_event_id, ticket_id, event_type, actor_user_id, occurred_at, prior_status, new_status, ticket_version, command_id, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -164,6 +170,17 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
       }));
     }
 
+    // Fifteen stale-version sync attempts record conflicts without mutating canonical Tickets.
+    for (let n = 1; n <= 15; n++) {
+      const actor = actors[(n - 1) % actors.length];
+      const ticket = ticketIds[n - 1];
+      const command = id("daily-command-conflict", n);
+      const expected = await db.prepare("SELECT ticket_id FROM tickets WHERE ticket_id=? AND version=?")
+        .bind(ticket, 3).run();
+      addMetrics(totals, expected);
+      await batch(totals, [conflictReceipt(actor.user, actor.device, command, ticket, 200000 + n)]);
+    }
+
     // Ten simultaneous actors each perform bounded queue and same-customer recommendation reads.
     await Promise.all(actors.map(async (actor, i) => {
       const loc = id("daily-location", i + 1);
@@ -179,18 +196,20 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
       db.prepare("SELECT COUNT(*) AS n FROM ticket_executions WHERE execution_id LIKE 'daily-execution-%' AND ended_at IS NULL").first(),
       db.prepare("SELECT COUNT(*) AS n FROM mobilization_ticket_memberships WHERE membership_id LIKE 'daily-batch-member-%' AND ended_at IS NULL").first(),
       db.prepare("SELECT COUNT(*) AS n FROM command_receipts WHERE command_id LIKE 'daily-command-%'").first(),
-      db.prepare("SELECT COUNT(*) AS n FROM attachments WHERE attachment_id LIKE 'daily-attachment-%'").first()
+      db.prepare("SELECT COUNT(*) AS n FROM attachments WHERE attachment_id LIKE 'daily-attachment-%'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM command_receipts WHERE command_id LIKE 'daily-command-conflict-%'").first()
     ]);
     expect(finalCounts[0].n).toBe(150);
     expect(finalCounts[1].n).toBe(0);
     expect(finalCounts[2].n).toBe(0);
     expect(finalCounts[3].n).toBe(1050);
     expect(finalCounts[4].n).toBe(300);
+    expect(finalCounts[5].n).toBe(15);
 
     const report = {
       mode: "local Workers D1-compatible synthetic replay; not hosted D1 or production",
-      workload: { ticketsPerDay: 150, concurrentActors: 10, waves: 15, operationalAndReportMixed: true, batchPerTicket: true, evidenceMetadataPerTicket: 2, replayLookups: 15, queueAndRecommendationReaders: 10 },
-      results: { ...totals, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, verifier: "separate SUPERVISOR actor", evidenceMetadata: finalCounts[4].n },
+      workload: { ticketsPerDay: 150, concurrentActors: 10, waves: 15, operationalAndReportMixed: true, batchPerTicket: true, evidenceMetadataPerTicket: 2, replayLookups: 15, staleVersionConflicts: 15, queueAndRecommendationReaders: 10 },
+      results: { ...totals, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, verifier: "separate SUPERVISOR actor", evidenceMetadata: finalCounts[4].n, conflictReceipts: finalCounts[5].n },
       limits: { rowsRead: 3500000, rowsWritten: 70000 },
       pass: totals.rowsRead <= 3500000 && totals.rowsWritten <= 70000,
       caveats: ["Work Packet/checklist/finding schema is not in the primary DDL.", "Report Ticket-specific verification and recurring schedule logic are not implemented.", "Attachment rows model metadata only; no binary upload, R2, or transfer metering.", "No actual Worker handler, IndexedDB sync transport, KKH, SK24J, P2H, or other module daily activity is included.", "D1-compatible local metadata is not hosted D1 billing evidence."]
