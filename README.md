@@ -4,7 +4,7 @@ Repository untuk persiapan, konsolidasi spesifikasi, arsitektur, eksperimen tekn
 
 ## Current preparation authority
 
-**Start here:** [Documentation Index](docs/readiness/INDEX.md) · [Pre-Implementation Readiness Pack](docs/readiness/PRE-IMPLEMENTATION-READINESS.md)
+**Start here:** [Documentation Index](docs/readiness/INDEX.md) · [Pre-Implementation Readiness Pack](docs/readiness/PRE-IMPLEMENTATION-READINESS.md) · [Current Consistency Audit](docs/readiness/CURRENT-CONSISTENCY-AUDIT-v0.1.md)
 
 **Current product baseline:** [PRD v2.0](docs/product/PRD-v2.0.md)
 
