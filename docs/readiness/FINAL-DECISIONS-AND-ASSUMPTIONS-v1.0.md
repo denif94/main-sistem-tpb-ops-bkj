@@ -214,3 +214,10 @@ Compaction is permitted only when all are true: (1) a daily encrypted Google Dri
 Firebase Authentication Spark remains a candidate identity provider only; it is not configured or approved for production. Validate Email/Password or Google sign-in on Spark without enabling Cloud Billing, Blaze or Identity Platform. Application roles and authorization remain in D1. If the Spark candidate cannot satisfy security and Rp0 constraints, stop and propose an alternative for owner review; do not silently upgrade.
 
 **End of Final Business and Analyst Decisions v1.0**
+
+
+
+## 15. Ticket cancellation visibility and deletion
+
+**OWNER DECISION:** A cancelled Ticket remains visible in the authorized Closed/History list with status CANCELLED. It is not physically deleted through the application UI or API. Permanent deletion is a direct database maintenance operation only, outside normal user workflows and subject to approved retention, backup and audit controls.
+
