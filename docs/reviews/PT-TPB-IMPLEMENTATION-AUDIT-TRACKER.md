@@ -233,3 +233,22 @@ Remaining security risks/gates, not proven deployed exploits:
 | Offline/security | HOLD | Encryption and device prototypes have local tests; production controls and physical-device validation are open |
 
 **Overall decision remains HOLD.** No hosted load test, production deployment, migration, employee onboarding, KKH integration, PR merge, or main-branch modification is authorized by this audit.
+
+
+## Owner policy decisions — 2026-12-24
+
+The owner approved POL-01 through POL-10 in `PT-TPB-OPEN-POLICY-DECISION-REGISTER.md`. Key implementation consequences:
+
+- Official Ticket/Batch references are sequential and server-generated online only.
+- Receipt payload retention starts at 90 days; a reduction to 30 days is conditional on safe compaction and permanent idempotency tombstones. External automatic backup and tested restore are required before retention cleanup.
+- Offline recovery uses a user-held recovery secret; authorization lease is 24 hours.
+- Stuck Claim recovery is manual Superuser action after 12 hours inactivity. Separately, unfinished claimed/in-progress work Tickets automatically transition to PENDING at 00:00 WITA.
+- All business-time calculations and displayed times use `Asia/Makassar` (WITA). Persist UTC/epoch instants and explicitly convert for WITA business rules; never rely on device/browser timezone.
+- No automatic SLA in MVP.
+- Competency Matrix calculations/gates and in-app occupational-safety workflows are explicitly deferred from MVP. This does not waive legal/company field-safety duties; operational safety remains managed outside the application for this release.
+- Report verifier is selected at Ticket creation and follows the common Ticket verification flow.
+- Recurring Reports are automatic, daily, WITA-based, owned by the Ticket Creator, with a Supervisor verifier; missed periods are skipped without catch-up.
+
+**New critical implementation gate:** POL-10 day-boundary processing must be atomic, idempotent, and auditable. It must end active Execution/release active Claim consistently, preserve Execution history and unsynced local evidence, and prevent late sync from silently restoring stale active status. Unclaimed QUEUED, already-PENDING, AWAITING_VERIFICATION, CLOSED, and CANCELLED Tickets are not changed by the boundary job.
+
+These are approved policy inputs only. They do not change the audit conclusion: production remains **HOLD** until implementation, end-to-end tests, security review, backup/restore validation, and capacity gates pass.
