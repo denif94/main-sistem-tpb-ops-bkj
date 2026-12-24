@@ -212,7 +212,7 @@ High-priority unresolved inputs include:
 Completed in this branch:
 - Created PRD v2.0 as the current consolidated product baseline.
 - Created draft Architecture v2.0, Data Dictionary/ERD v2.0, Ticket/Batch State Machine v2.0, API Contract v1.0, Permission Matrix v2.0, Report Ticket v2.0, Work Stage/Evidence v0.1, Security Threat Model v0.1, Test Strategy v2.0, Technical POC Plan v2.0, Migration Plan v2.0, Deployment/Recovery Plan v2.0, UI/UX Specification v0.1, and Implementation Roadmap v2.0.
-- Created the document index, owner decision register, initial project risk register, and requirement-to-design-to-test traceability matrix.
+- Created the document index, owner decision register, initial project risk register, requirement-to-design-to-test traceability matrix, and a partial cross-document consistency audit.
 - Audited the existing documentation hierarchy and identified major legacy conflicts.
 
 Not completed or not approved:
@@ -225,6 +225,7 @@ Not completed or not approved:
 - Complete executable acceptance test catalogue and passing CI evidence for the current requirements.
 - OpenAPI lint/schema validation and full request/response/error examples for every endpoint.
 - Final reviewed mobile/desktop wireframes, supported-device matrix, and Indonesian user-manual outline.
+- Final cross-document consistency audit after all owner decisions and technical evidence are complete.
 - Source data inventory (if migration is required), operational ownership/support model, and final cross-document audit.
 
 **No frontend or core application implementation is authorized by this document.**
