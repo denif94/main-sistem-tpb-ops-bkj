@@ -253,3 +253,15 @@ Architecture invariants:
 - Ticket cancellation is Superuser-executed only; requests from other roles are separate non-terminal records.
 - Daily/weekly/monthly report generation at 00:00 WITA covers the just-completed period; no backfill.
 - Backup A applies: encrypted daily Google Drive backup, 30-day full receipt payload, permanent idempotency tombstone; compaction disabled until isolated restore is RESTORE_VERIFIED.
+
+
+
+## Rp0 Capacity Addendum (2026-12-24)
+
+The [Rp0 Provider and Evidence Capacity Baseline](../technical/RP0-PROVIDER-CAPACITY-BASELINE-2026-12-24.md) records current public limits. Important corrections:
+- D1 Free is 500 MB per database and 5 GB total account storage; daily limits are 5M rows read and 100K rows written.
+- Workers Free is 100K requests/day and 10 ms CPU per HTTP invocation.
+- R2 Standard free allowance is 10 GB-month, 1M Class A and 10M Class B operations/month.
+- A six-photo operational Ticket creates a storage-growth risk: at 50–100 operational Tickets/day and 1 MB/photo, estimated new evidence is 9–18 GB per 30 days.
+The architecture cannot claim Rp0 long-term evidence retention until actual company archive capacity and whole-system quota tests prove sustainability. Do not reduce required evidence or enable paid services to hide this constraint.
+
