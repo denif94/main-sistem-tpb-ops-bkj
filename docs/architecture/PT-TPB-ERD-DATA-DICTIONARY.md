@@ -1,3 +1,5 @@
+**SUPERSEDED LOGICAL MODEL — NOT CURRENT DATA AUTHORITY.** This version includes Competency Matrix and other assumptions removed or changed by later owner decisions. Use [Data Dictionary/ERD v2.0](../data/DATA-DICTIONARY-ERD-v2.0.md) and the [Pre-Implementation Readiness Pack](../readiness/PRE-IMPLEMENTATION-READINESS.md).
+
 # PT TPB Operational System — ERD & Data Dictionary (Stage 1)
 
 **Document status:** Draft v0.1 — logical data design for review; not implementation approval  
