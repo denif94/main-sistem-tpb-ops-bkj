@@ -144,7 +144,7 @@ Additional guards:
 - Daily report is generated at 00:00 WITA for the immediately completed previous WITA calendar day.
 - Weekly report is generated Monday 00:00 WITA for the immediately completed Monday–Sunday week.
 - Monthly report is generated on the first calendar day at 00:00 WITA for the immediately completed previous calendar month.
-- Each active schedule creates one Report Ticket per Customer + schedule + completed period. Generation is idempotent.
+- At the 00:00 WITA boundary, the system runs one idempotent boundary orchestrator: first process daily Pending transitions; second generate due recurring Report Tickets for the immediately completed period. Report snapshot is taken after Pending transitions so unfinished work is represented as Pending at period close. Each active schedule creates one Report Ticket per Customer + schedule + completed period. Generation is idempotent.
 - If the scheduled run is missed, it is not backfilled. Superuser may create a separate manual Report Ticket; the scheduler must not silently catch up.
 - Standard templates include: Ticket counts by type/status; Customer and Work Location; Technician/processor; Pending and Revision reasons; repair outcomes/parts; Batch trip summary; completion/verification status. Each report carries period boundaries and generation timestamp in WITA.
 - Generated Report Ticket owner is the schedule creator; verifier is the selected Supervisor. Schedule versions are append-only; edits apply to future periods only.
