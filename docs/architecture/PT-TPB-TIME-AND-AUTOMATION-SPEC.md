@@ -48,7 +48,7 @@ The job does not close, return, cancel, or change Mobilization Batch status/memb
 - Restore must be tested. Receipt compaction stays disabled until a verified backup covers the data and a restore test passes.
 - Append-only business and security audit events are not shortened by this receipt policy.
 
-**Implementation status:** retention and backup policy approved; Google Drive OAuth/configuration, export/encryption, verification, restore, and guarded receipt compaction remain unimplemented. No compaction is enabled.
+**Implementation status:** DDL backup metadata and a fail-closed 30-day receipt compaction service are implemented and locally tested. The compaction service requires a recent `RESTORE_VERIFIED` Google Drive backup and is not scheduled/enabled. Actual D1 export, encrypted Google Drive upload, OAuth/configuration, integrity verification, restore automation, and backup failure alerts remain unimplemented. No receipt compaction is enabled.
 
 ## 5. Online-only references
 - Ticket: `TPB-TKT-YYYY-NNNNNN`; Mobilization Batch: `TPB-MOB-YYYY-NNNNNN`.

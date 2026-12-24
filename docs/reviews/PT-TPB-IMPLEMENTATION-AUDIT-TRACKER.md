@@ -51,15 +51,16 @@ A local Workers D1-compatible pass is not hosted Cloudflare D1 evidence. A local
 
 ### 4. Command receipt and event retention
 
-**Owner policy approved; implementation incomplete.**
+**Owner policy approved; guarded compaction logic implemented, external backup incomplete.**
 
 - Full canonical response detail: 30 days.
 - Permanent compact tombstone preserves actor, device, command ID/type, payload hash, outcome, and entity identity/version.
-- Encrypted full database backup to Google Drive is required daily.
-- Receipt compaction remains disabled until backup integrity is verified and a restore test passes.
+- DDL includes `response_compacted_at` and `backup_runs` with restore-verification metadata.
+- `compactExpiredCommandReceipts` is tested and refuses to compact unless a recent Google Drive backup is marked RESTORE_VERIFIED.
+- The compaction function is not scheduled or enabled. No receipt has been compacted by this implementation.
 - Append-only Ticket, Batch, device, and security events are not covered by the 30-day receipt rule.
 
-**Remaining technical gates:** Google Drive OAuth/service configuration, backup export/encryption format, key custody, versioning, integrity checks, failure alerts, restore automation, and guarded compaction tests.
+**Remaining technical gates:** actual D1 export, encrypted Google Drive upload, OAuth/service configuration, key custody, versioning, integrity verification, restore automation, backup failure alerts, and only then scheduled compaction.
 
 ### 5. Ticket and Batch human-reference allocation
 
