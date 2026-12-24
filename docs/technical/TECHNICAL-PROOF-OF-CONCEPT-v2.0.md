@@ -252,3 +252,14 @@ The six-stage photo requirement creates a critical storage risk: 50–100 operat
 - Historical Group-centric POC-01 A-E suite was intentionally excluded from this run.
 
 Evidence boundary: these are local SQLite/D1-compatible, Work Packet, IndexedDB and Chromium network-emulation tests. They do not prove hosted Cloudflare D1/R2, whole-system daily quota, real Android camera/browser behavior, live Firebase, Google Drive backup/restore, or production security. No production/KKH data was used.
+
+
+
+## Main branch final validation
+
+- Main merge commit: `05bfae6651f8e3f833c1de4cfd11033a52144af1`.
+- Main Actions run: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51541906440 — PASS.
+- DDL/Worker compatibility 62/62; Work Packet 6/6; IndexedDB/offline 27/27; Chromium offline browser 10/10; total 105/105.
+- Documentation/API validation on latest main: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51542098237 — PASS.
+- This remains local CI evidence only, not hosted Cloudflare D1/R2 or physical Android validation.
+
