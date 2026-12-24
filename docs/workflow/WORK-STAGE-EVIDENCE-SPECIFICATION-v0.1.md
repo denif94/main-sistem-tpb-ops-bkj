@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 **SUPERSEDED — NOT CURRENT IMPLEMENTATION AUTHORITY.** Exact Ticket stage names and evidence rules are defined in [WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md](WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md). The six Ticket stages and two Batch activities in v1.0 are analyst decisions made to close the prior gap.
 
 # Work Stage and Evidence Specification v0.1 — PT TPB OMS
