@@ -161,6 +161,7 @@ CREATE TABLE tickets (
   ticket_ref         TEXT UNIQUE,
   customer_id        TEXT,
   work_location_id   TEXT,
+  vehicle_id         TEXT,
   ticket_type_id     TEXT NOT NULL,
   priority           TEXT NOT NULL
                      CHECK (priority IN ('LOW', 'NORMAL', 'HIGH', 'URGENT')),
@@ -189,7 +190,6 @@ CREATE TABLE tickets (
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (created_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
-  CHECK ((customer_id IS NULL AND work_location_id IS NULL) OR (customer_id IS NOT NULL AND work_location_id IS NOT NULL)),
   CHECK (length(trim(summary)) > 0),
   CHECK (due_at IS NULL OR due_at >= created_at),
   CHECK (
@@ -210,18 +210,42 @@ CREATE TABLE tickets (
          (status <> 'CANCELLED' AND cancelled_at IS NULL))
 );
 
--- Report Tickets may exist without Customer/Work Location; normal operational Tickets require both.
-CREATE TRIGGER trg_tickets_non_report_requires_location_insert BEFORE INSERT ON tickets
-WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) <> 'REPORT'
-  AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NULL)
-BEGIN SELECT RAISE(ABORT, 'NON_REPORT_TICKET_REQUIRES_CUSTOMER_LOCATION'); END;
-CREATE TRIGGER trg_tickets_non_report_requires_location_update BEFORE UPDATE OF ticket_type_id,customer_id,work_location_id ON tickets
-WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) <> 'REPORT'
-  AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NULL)
-BEGIN SELECT RAISE(ABORT, 'NON_REPORT_TICKET_REQUIRES_CUSTOMER_LOCATION'); END;
+-- Operational Tickets require Customer + Work Location + free-text Vehicle ID.
+-- Report Tickets require Customer only; Vehicle ID and Work Location are not applicable.
+CREATE TRIGGER trg_tickets_type_fields_insert BEFORE INSERT ON tickets
+BEGIN
+  SELECT CASE
+    WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id)='REPORT'
+      AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NOT NULL OR NEW.vehicle_id IS NOT NULL)
+      THEN RAISE(ABORT,'REPORT_REQUIRES_CUSTOMER_ONLY')
+    WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) IN
+      ('INSTALLATION','MAINTENANCE_PM','MAINTENANCE_UNPLANNED','DISMANTLE','DOWNLOAD_LOG_DATA')
+      AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NULL OR NEW.vehicle_id IS NULL OR length(trim(NEW.vehicle_id))=0)
+      THEN RAISE(ABORT,'OPERATIONAL_TICKET_REQUIRES_CUSTOMER_LOCATION_VEHICLE')
+    WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) NOT IN
+      ('REPORT','INSTALLATION','MAINTENANCE_PM','MAINTENANCE_UNPLANNED','DISMANTLE','DOWNLOAD_LOG_DATA')
+      THEN RAISE(ABORT,'UNSUPPORTED_TICKET_TYPE')
+  END;
+END;
+CREATE TRIGGER trg_tickets_type_fields_update BEFORE UPDATE OF ticket_type_id,customer_id,work_location_id,vehicle_id ON tickets
+BEGIN
+  SELECT CASE
+    WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id)='REPORT'
+      AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NOT NULL OR NEW.vehicle_id IS NOT NULL)
+      THEN RAISE(ABORT,'REPORT_REQUIRES_CUSTOMER_ONLY')
+    WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) IN
+      ('INSTALLATION','MAINTENANCE_PM','MAINTENANCE_UNPLANNED','DISMANTLE','DOWNLOAD_LOG_DATA')
+      AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NULL OR NEW.vehicle_id IS NULL OR length(trim(NEW.vehicle_id))=0)
+      THEN RAISE(ABORT,'OPERATIONAL_TICKET_REQUIRES_CUSTOMER_LOCATION_VEHICLE')
+    WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) NOT IN
+      ('REPORT','INSTALLATION','MAINTENANCE_PM','MAINTENANCE_UNPLANNED','DISMANTLE','DOWNLOAD_LOG_DATA')
+      THEN RAISE(ABORT,'UNSUPPORTED_TICKET_TYPE')
+  END;
+END;
 
 CREATE TABLE report_schedules (
-  schedule_id TEXT PRIMARY KEY, schedule_name TEXT NOT NULL, report_type TEXT NOT NULL, title_template TEXT NOT NULL,
+  schedule_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(customer_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  schedule_name TEXT NOT NULL, report_type TEXT NOT NULL, title_template TEXT NOT NULL,
   frequency TEXT NOT NULL CHECK (frequency IN ('DAILY','WEEKLY','MONTHLY')),
   start_date TEXT NOT NULL, end_date TEXT, requestor_name TEXT NOT NULL, requestor_contact TEXT,
   request_source TEXT NOT NULL, report_scope TEXT NOT NULL, owner_user_id TEXT NOT NULL, verifier_user_id TEXT NOT NULL,
@@ -237,7 +261,8 @@ CREATE TABLE report_schedules (
 );
 
 CREATE TABLE report_schedule_versions (
-  schedule_id TEXT NOT NULL, version INTEGER NOT NULL CHECK (version>=1), schedule_name TEXT NOT NULL, report_type TEXT NOT NULL,
+  schedule_id TEXT NOT NULL, version INTEGER NOT NULL CHECK (version>=1), customer_id TEXT NOT NULL REFERENCES customers(customer_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  schedule_name TEXT NOT NULL, report_type TEXT NOT NULL,
   title_template TEXT NOT NULL, frequency TEXT NOT NULL CHECK (frequency IN ('DAILY','WEEKLY','MONTHLY')),
   start_date TEXT NOT NULL, end_date TEXT, requestor_name TEXT NOT NULL, requestor_contact TEXT, request_source TEXT NOT NULL,
   report_scope TEXT NOT NULL, owner_user_id TEXT NOT NULL, verifier_user_id TEXT NOT NULL, default_processor_user_id TEXT,
@@ -251,12 +276,14 @@ CREATE TABLE report_schedule_versions (
 );
 
 CREATE TRIGGER trg_report_schedule_owner_verifier_insert BEFORE INSERT ON report_schedules BEGIN
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM customers WHERE customer_id=NEW.customer_id AND status='ACTIVE') THEN RAISE(ABORT,'REPORT_CUSTOMER_NOT_ACTIVE') END;
   SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.owner_user_id AND status='ACTIVE')
     THEN RAISE(ABORT,'REPORT_SCHEDULE_OWNER_NOT_ACTIVE') END;
   SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.verifier_user_id AND role='SUPERVISOR' AND status='ACTIVE')
     THEN RAISE(ABORT,'REPORT_VERIFIER_MUST_BE_ACTIVE_SUPERVISOR') END;
 END;
 CREATE TRIGGER trg_report_schedule_owner_verifier_update BEFORE UPDATE ON report_schedules BEGIN
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM customers WHERE customer_id=NEW.customer_id AND status='ACTIVE') THEN RAISE(ABORT,'REPORT_CUSTOMER_NOT_ACTIVE') END;
   SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.owner_user_id AND status='ACTIVE') THEN RAISE(ABORT,'REPORT_SCHEDULE_OWNER_NOT_ACTIVE') END;
   SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.verifier_user_id AND role='SUPERVISOR' AND status='ACTIVE') THEN RAISE(ABORT,'REPORT_VERIFIER_MUST_BE_ACTIVE_SUPERVISOR') END;
 END;
