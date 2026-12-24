@@ -157,7 +157,7 @@ Rules:
 - Closing/cancelling Batch does not mutate Ticket status.
 - Claimed-but-unstarted Ticket must be explicitly dispositioned before close.
 - Batch cancellation does not automatically cancel member Tickets.
-- Exact trip evidence fields remain OPEN-003.
+- Batch outbound and return each require one photo; no GPS tracking or odometer field is collected in MVP.
 
 ## 7. Offline synchronization and evidence
 
@@ -175,7 +175,7 @@ Sync:
 - Per-Ticket outcomes are independent.
 - Stale version produces conflict and preserves local evidence.
 - Client retains local data until server acknowledgement.
-- Device revocation blocks future server mutations; exact local key/data behavior remains OPEN-009.
+- Device revocation blocks future server mutations. No remote wipe is promised; offline data is encrypted and becomes inaccessible after lease/key expiry; unsynced payload is quarantined for recovery.
 - Upload byte/media limits and retention remain OPEN-006/007.
 - Never expose permanent R2 credentials to client.
 
@@ -201,7 +201,7 @@ A scheduled server-side job runs at the WITA calendar-date boundary:
 | GET | /api/v1/reports | Bounded report-period/record list |
 | POST | /api/v1/reports/exports | Create authorized export request |
 
-Report rules: WITA; daily/weekly/monthly; current period only; no backfill; Ticket Creator owns generated Report Ticket; selected Supervisor verifies; schedule versions append-only. Exact templates and week convention remain OPEN-004/005.
+Report rules: daily previous day at 00:00 WITA; weekly previous Monday-Sunday at Monday 00:00; monthly previous month at first day 00:00; no backfill. Templates are defined in Final Decisions v1.0. Ticket Creator owns generated Report Ticket; selected Supervisor verifies; schedule versions append-only.
 
 ## 10. Standard error catalogue
 
