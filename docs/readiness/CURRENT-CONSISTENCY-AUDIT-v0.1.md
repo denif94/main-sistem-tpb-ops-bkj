@@ -10,7 +10,7 @@
 
 ## 1. Audit conclusion
 
-**Result: PARTIAL — preparation documents are materially better aligned, but the project is not ready for frontend or core implementation.**
+**HISTORICAL PARTIAL AUDIT — superseded by [Final Pre-Implementation Audit v1.0](FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md). Do not use this document as the latest status.**
 
 The current draft set establishes a Ticket-centric baseline and identifies major legacy conflicts. It does not yet prove that every field, command, permission, evidence rule, quota requirement, offline security behavior, or recovery procedure is fully specified and tested.
 
@@ -142,3 +142,8 @@ The legacy root PRD, API Specification, and Permission Matrix already carry supe
 The final readiness audit must be repeated after the corrections and evidence above are complete.
 
 **End of Current Documentation Consistency Audit v0.1**
+
+
+## 7. Supersession notice (2026-12-24)
+
+This v0.1 audit is retained as historical evidence only. The latest specification decisions and audit findings are recorded in [Final Decisions v1.0](FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) and [Final Pre-Implementation Audit v1.0](FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md). The final audit closes specification gaps but leaves technical proof gates open; implementation remains HOLD.
