@@ -3,6 +3,7 @@ import { registerDevice, revokeDevice } from "./device-lifecycle-handler.js";
 import { runDailyPendingTransitions } from "./daily-pending-scheduler.js";
 import { isWitaMidnightCronInstant } from "./wita-time.js";
 import { generateCurrentRecurringReportTickets } from "./report-scheduler.js";
+import { createTicket } from "./ticket-create-service.js";
 
 const encoder = new TextEncoder();
 
@@ -310,6 +311,42 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
     replayed: false
   };
   return result;
+}
+
+export async function handleTicketCreateRequest(request, env) {
+  if (env.TICKET_CREATE_API_ENABLED !== "true") {
+    return json({ ok: false, code: "NOT_FOUND" }, 404);
+  }
+  const claims = await authenticate(request, env);
+  if (!claims) return json({ ok: false, code: "UNAUTHORIZED" }, 401);
+
+  const deviceId = env.ENVIRONMENT === "test" && env.AUTH_MODE === "test-hs256"
+    ? claims.device_id : request.headers.get("x-device-id");
+  if (typeof deviceId !== "string" || !deviceId.trim() || deviceId.length > 128) {
+    return json({ ok: false, code: "DEVICE_REQUIRED" }, 403);
+  }
+  const actor = await resolveActor(env.DDL_DB, claims, deviceId);
+  if (!actor) return json({ ok: false, code: "DEVICE_OR_USER_INACTIVE" }, 403);
+
+  const commandId = request.headers.get("idempotency-key") || "";
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+
+  try {
+    const result = await createTicket(
+      env.DDL_DB, body, actor, deviceId, commandId, Date.now()
+    );
+    const { statusCode = result.replayed ? 200 : 201, ...response } = result;
+    return json(response, statusCode);
+  } catch (error) {
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    const code = error?.code || "TICKET_CREATE_FAILED";
+    if (env.ENVIRONMENT === "test" && status === 500) {
+      console.error("TICKET_CREATE_TEST_ERROR", String(error?.message || error));
+    }
+    return json({ ok: false, code }, status);
+  }
 }
 
 export async function scheduled(controller, env, ctx) {
