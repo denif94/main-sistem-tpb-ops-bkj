@@ -134,3 +134,16 @@
 | AT-MIG-003 | Legacy Ticket history lacks mapping | Exclude from initial migration and report exception |
 
 **End of Acceptance Test Catalogue v1.0**
+
+
+
+## Report Ticket form validation
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| AT-RPT-007 | Report Ticket missing Report Category | Rejected |
+| AT-RPT-008 | Report Ticket missing Report Title or Period Start/End | Rejected |
+| AT-RPT-009 | Report Ticket missing selected Supervisor verifier | Rejected |
+| AT-RPT-010 | Requestor name/contact omitted | Accepted; defaults to creator/schedule owner |
+| AT-RPT-011 | Requestor and verifier are same person | Rejected if it violates verifier independence |
+
