@@ -27,8 +27,8 @@ paths:
       description: >
         Fixed page size 10. Only REVISION, QUEUED and PENDING. No search,
         status or sort parameters. Report Tickets may have null workLocationId
-        and are visible through matching active Customer scope. Exact
-        urgent/overdue comparator remains OPEN-002.
+        and are visible through matching active Customer scope. Ordering is REVISION
+        first, then oldest created time, then stable Ticket ID.
       responses:
         '200':
           description: Queue page
