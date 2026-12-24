@@ -275,3 +275,10 @@ The OpenAPI draft passed Redocly minimal lint on the preparation branch and on m
 - `DELETE /api/v1/mobilization-batches/{batchId}/tickets/{ticketId}`: end membership with explicit disposition; Ticket status remains unchanged.
 - `POST /api/v1/attachments/{attachmentId}/confirm`: verify object read-back and SHA-256 before marking VERIFIED.
 - `GET /api/v1/sync/changes`: bounded authorized change feed using opaque cursor.
+
+
+
+## Ticket deletion boundary
+
+There is no Ticket hard-delete endpoint. Cancelled Tickets remain queryable in authorized Closed/History views with status CANCELLED. Permanent deletion is an out-of-band database maintenance action only, subject to retention/backup/audit policy.
+
