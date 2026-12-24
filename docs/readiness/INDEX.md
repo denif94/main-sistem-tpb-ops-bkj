@@ -34,7 +34,7 @@
 | Ticket/Batch | [State Machine v2.0](../workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) | Baseline plus final addendum |
 | Stage/evidence | [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) | Six Ticket stages, two Batch activities |
 | Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Baseline plus completed period/template addendum |
-| API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) | Endpoint/command contract; schema lint remains |
+| API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) | Endpoint inventory; JSON schemas and runtime semantic tests remain pending |
 | OpenAPI | [OpenAPI v1 draft](../api/openapi-v1-draft.yaml) | Redocly minimal lint PASS (run #70); full semantic contract/runtime validation pending |
 | Permissions | [Permission Matrix v2.0](../security/PERMISSION-MATRIX-v2.0.md) | Final analyst permission addendum |
 | Threat model | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Risk analysis; technical controls require proof |
