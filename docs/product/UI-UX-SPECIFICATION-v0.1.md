@@ -61,7 +61,7 @@ Global navigation must not imply global data scope. The server decides which rec
 - Fixed page size 10; keyset next/previous behavior.
 - No search field, status filter, or sort selector.
 - Each row/card displays Ticket reference, type, Customer, Work Location where applicable, Vehicle ID where applicable, priority, status, created date, selected Supervisor, and current claim/owner summary where authorized.
-- Revision items first; urgent/overdue and oldest ordering as approved in queue comparator.
+- Revision items first, then oldest Ticket age, then stable Ticket ID (accepted UI v2 direction).
 - Report Tickets without Work Location show a neutral “No work location” label, not an error.
 - Claim action only when server says actor is eligible; handle race result by refreshing state without losing user context.
 
