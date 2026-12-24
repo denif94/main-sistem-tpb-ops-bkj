@@ -121,3 +121,13 @@
 | FR-COST-002 | System shall degrade safely before quota exhaustion and never delete evidence to recover quota. | Must |
 
 **End of Functional Requirements Catalogue v1.0**
+
+
+
+## Cancellation retention requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-TKT-009 | CANCELLED Tickets remain visible in authorized Closed/History views and are not represented as successful completion. | Must |
+| FR-TKT-010 | Application UI/API shall not expose hard deletion of Tickets; permanent deletion is database maintenance only under retention/backup/audit controls. | Must |
+
