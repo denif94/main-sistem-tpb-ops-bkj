@@ -38,7 +38,8 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
       user: id("daily-user", i + 1),
       device: id("daily-device", i + 1)
     }));
-    const supervisor = { user: "daily-supervisor", device: "daily-supervisor-device" };\n    const ticketIds = Array.from({ length: 150 }, (_, i) => id("daily-ticket", i + 1));
+    const supervisor = { user: "daily-supervisor", device: "daily-supervisor-device" };
+    const ticketIds = Array.from({ length: 150 }, (_, i) => id("daily-ticket", i + 1));
     const batchIds = Array.from({ length: 150 }, (_, i) => id("daily-batch", i + 1));
     const commandNo = (ticketNo, step) => ticketNo * 10 + step;
     const insert = async (sql, values) => addMetrics(totals, await run(sql, values));
