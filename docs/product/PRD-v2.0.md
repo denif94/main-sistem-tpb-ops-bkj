@@ -89,8 +89,8 @@ Current Customer fields:
 - Customer Name
 - Customer Code
 - Customer Location(s)
-- Customer PIC1 Name and Phone
-- Customer PIC2 Name and Phone (optional)
+- Customer PIC1 Name and Phone (both mandatory)
+- Customer PIC2 Name and Phone (optional as a pair; both mandatory if PIC2 is supplied)
 - Active GPS Unit count (calculated)
 - Active Dashcam Unit count (calculated)
 - Dismantle history is maintained as linked Dismantle transactions; it is not a combined Customer Master field.
@@ -101,7 +101,7 @@ Customer identity is permanent. Customer Code is unique and immutable once creat
 Each Work Location belongs to one Customer. It has a controlled identifier, name/code, active state, and effective-dated scope assignments. Operational Tickets require an exact active Work Location. Report Tickets do not.
 
 ### 6.3 GPS Master
-Fields and rules are governed by the current Data Dictionary and device lifecycle specification. Core attributes include Customer, active/nonactive status, GPS type (APM, UECO, U1, A1, Other), Vehicle ID, GPS Unit ID, Vehicle Type, Installation Date, IMEI, optional SN/GSM, Features, Lastcheck, and Dismantle Date.
+Fields and rules are governed by the current Data Dictionary and device lifecycle specification. Core attributes include Customer, active/nonactive status, GPS type (APM, UECO, U1, A1, Other), Vehicle ID, GPS Unit ID, Vehicle Type, Installation Date, IMEI, SN, GSM, Features, Lastcheck, and Dismantle Date.
 - SN, IMEI, Unit ID and GSM are all mandatory and unique by same field type.
 - Active devices have no Dismantle Date.
 - Nonactive devices require Dismantle Date.
