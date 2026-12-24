@@ -213,3 +213,18 @@ The selected stack is technically eligible for application build only when:
 A PASS does not authorize production deployment. It only supports a later owner decision to begin implementation.
 
 **End of Technical Proof of Concept Plan v2.0**
+
+
+## Final Policy Inputs for POC (2026-12-24)
+
+All synthetic POC scenarios must use the final stage/evidence and Master Data rules:
+- six ordered Ticket stages and two Batch mobilization activities;
+- operational Ticket photo evidence per stage; Report Ticket document evidence/final PDF;
+- JPEG <=1 MB/960x960, PDF <=5 MB, 20 photos + 5 PDFs/Ticket;
+- GPS SN/IMEI/Unit ID/GSM required and unique by same field type; Dashcam IMEI required/unique; SN/GSM optional;
+- no Vehicle Master; Vehicle ID duplicates allowed across Customers with per-Customer+Vehicle active-device constraints;
+- Dismantle only from Active; linked Dismantle transaction; Pending Validation excluded;
+- one-time activation code and one active device per user;
+- daily encrypted Google Drive backup and isolated restore; receipt payload 30 days/tombstone permanent;
+- reports generated at 00:00 WITA for the just-completed period, no backfill.
+POC remains a technical proof obligation. No result is considered PASS without reproducible test output, exact commit, environment and limitations.
