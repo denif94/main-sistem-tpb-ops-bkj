@@ -42,7 +42,7 @@ This matrix prevents a requirement from being implemented without a defined desi
 | REQ-029 | No KKH changes or dependency | PRD v2; DEC-002 | System context diagram | INTEGRATION-ISOLATION-* | Constraint |
 | REQ-030 | UI language English and WITA/IDR formatting | PRD v2; DEC-022/038 | UI terminology and formatting spec | UI-LOCALIZATION-* | Spec pending |
 
-| REQ-031 | Secure account provisioning and credential reset | DEC-OPEN-001; Threat Model | Auth ADR / provisioning flow | AUTH-PROVISION-* | Owner decision pending |
+| REQ-031 | Secure account provisioning and credential reset | OPEN-001; Threat Model | Auth ADR / provisioning flow | AUTH-PROVISION-* | Owner decision pending |
 | REQ-032 | WITA business date and daily Pending scheduler | DEC-020/022 | Scheduler contract | PENDING-BOUNDARY-* | Partial prototype; proof pending |
 | REQ-033 | 24-hour offline authorization lease | DEC-026 | Offline security protocol | OFFLINE-LEASE-* | Design/proof pending |
 | REQ-034 | 30-day receipt detail + permanent idempotency tombstone | DEC-029 | Receipt retention policy | RECEIPT-RETENTION-* | Partial prototype; proof pending |
