@@ -8,6 +8,7 @@
 4. [Implementation Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) — preparation-first sequence.
 5. [Requirement Traceability](REQUIREMENT-TRACEABILITY.md) — requirements to design and tests.
 6. [Project Risk Register](PROJECT-RISK-REGISTER-v0.1.md) — current technical, security, cost and operational risks.
+7. [Current Consistency Audit](CURRENT-CONSISTENCY-AUDIT-v0.1.md) — partial cross-document review; not final readiness approval.
 
 ## 2. Current working documents
 
