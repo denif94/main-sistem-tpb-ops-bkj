@@ -68,12 +68,12 @@ This register separates locked business decisions from analyst proposals and unr
 - Superuser force release requires reason and audit; it cannot silently discard unsynced work.
 - No shared accounts or shared credentials.
 
-## 3. Open owner decisions — must be answered or explicitly deferred
+## 3. Open and recently resolved owner decisions
 
 | ID | Priority | Question / missing decision | Why it matters | Safe interim rule |
 |---|---|---|---|---|
 | OPEN-001 | Critical | Replace the legacy initial credential rule (username based on last 3 NIK digits and password equal to username repeated twice) with a secure provisioning method? | Predictable initial passwords and NIK-derived usernames create account takeover and privacy risks. | Do not implement the legacy password rule. Require owner approval of a secure one-time invite/temporary random credential + forced reset design. |
-| OPEN-002 | RESOLVED | Queue sort | Resolved 2026-12-24 from the accepted UI v2 direction: REVISION first, then oldest created time, then stable Ticket ID. No priority/overdue sort. | Existing Queue API implementation must be checked and aligned before reuse. | Review POC comparator against accepted order. |
+| OPEN-002 | RESOLVED | Queue sort | Resolved 2026-12-24 from accepted UI v2: REVISION first, then oldest created time, then stable Ticket ID. No priority/overdue sort. | Existing Queue API must be checked and aligned before reuse. | Review POC comparator against accepted order. |
 | OPEN-003 | High | What evidence is required for a Mobilization Batch trip: start/end photos, odometer, GPS, vehicle ID, or none? | Affects Batch workflow, privacy, storage quota, and offline requirements. | Do not require GPS/odometer collection without approval. |
 | OPEN-004 | High | Which report templates/columns and aggregation rules are required? | “Daily/weekly/monthly” does not define report content or totals. | Generate no production reports until templates are approved. |
 | OPEN-005 | High | What is the weekly reporting period start day and exact period label convention? | Affects WITA period boundaries, idempotency keys, and report schedule versions. | Use no assumed week start in implementation. |
