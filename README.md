@@ -37,9 +37,9 @@ The existing Ticket-centric POC source is experimental evidence only. It is not 
 - Use synthetic data only in preparation experiments.
 - WITA (Asia/Makassar) is the business timezone.
 
-## Existing technical documents — review required
+## Historical technical documents — reference only
 
-These documents are useful inputs but are not automatically current implementation authority. Reconcile them against PRD v2.0, the decision register, and the readiness pack before relying on them:
+These documents are retained for provenance only. Do not implement from them. Use the canonical specifications listed in the Repository Document Register:
 
 - [Consolidated Engineering Baseline v1.0](docs/architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md)
 - [Architecture Specification](docs/architecture/ARCHITECTURE-SPECIFICATION.md)
