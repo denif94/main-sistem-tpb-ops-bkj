@@ -86,8 +86,8 @@ Customer fields in current UI:
 - Customer Name
 - Customer Code
 - Customer Location(s) through related Work Location rows
-- Customer PIC1 Name and Phone
-- Customer PIC2 Name and Phone (optional)
+- Customer PIC1 Name and Phone (both mandatory)
+- Customer PIC2 Name and Phone (optional as a pair; both mandatory if PIC2 is supplied)
 - Active GPS Unit count (derived)
 - Active Dashcam Unit count (derived)
 - Dismantle history is a linked Dismantle transaction history; no combined history field in Customer Master.
