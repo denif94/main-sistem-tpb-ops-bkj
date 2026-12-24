@@ -54,6 +54,7 @@ This register separates locked business decisions from analyst proposals and unr
 | DEC-038 | Localization | UI English; user manuals Indonesian; currency IDR; number format 1.250,50. |
 | DEC-039 | Competency | Competency Matrix removed from MVP. Do not use it as a claim/recommendation/dispatch eligibility condition. |
 | DEC-040 | Device identity | IMEI, SN, Unit ID, GSM uniqueness is checked by same field type, not cross-compared. Reinstallation preserves physical device identity and creates a new installation period. |
+| DEC-041 | Platform | Cloudflare Pages, Workers, D1 and R2 are the owner-accepted target technology; production resource creation/deployment remains gated by Rp0, concurrency, security and restore proof. |
 
 ## 2. Known role and permission rules to carry forward
 
