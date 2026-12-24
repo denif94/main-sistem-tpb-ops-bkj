@@ -50,10 +50,10 @@ Customer Code is immutable. If a code is entered incorrectly, Superuser performs
 | Work Location | Yes | Location where currently installed |
 | Vehicle ID | Yes | Free text; may duplicate under other Customers |
 | GPS Type | Yes | APM, UECO, U1, A1, Other |
-| SN | Yes | Unique within SN identity field |
-| IMEI | Yes | Unique within IMEI identity field |
-| Unit ID | Yes | Unique within Unit ID identity field |
-| GSM | Yes | Unique within GSM identity field |
+| SN | Yes | Unique by SN field across active GPS and Dashcam records |
+| IMEI | Yes | Unique by IMEI field across active GPS and Dashcam records |
+| Unit ID | Yes | Unique by Unit ID field across active GPS and Dashcam records |
+| GSM | Yes | Unique by GSM field across active GPS and Dashcam records |
 | Vehicle Type | Yes | Controlled or Other |
 | Installation Date | Yes | Installation period start |
 | Lastcheck | Yes | Last maintenance date; if never maintained, installation date |
@@ -90,7 +90,7 @@ Memory-card capacities beyond 64GB are an analyst-completed option list pending 
 - ACTIVE: installed and usable; exactly one active Customer/location/Vehicle association.
 - NONACTIVE: dismantled; Dismantle Date required; GSM blank.
 - Dismantle is allowed only from ACTIVE and must reference a Dismantle Ticket/transaction.
-- Dismantle creates a linked transaction-history record, changes device status to NONACTIVE, closes the current installation period, and preserves device identity.
+- Dismantle creates a linked Dismantle Master transaction-history record, changes device status to NONACTIVE, closes the current installation period, and preserves device identity.
 - Reinstallation creates a new installation period; it does not overwrite prior installation/dismantle dates.
 - Transfer to another Customer requires Dismantle then new installation/validation.
 - Maintenance is allowed only for ACTIVE devices.
@@ -99,7 +99,7 @@ Memory-card capacities beyond 64GB are an analyst-completed option list pending 
 
 ## 7. Identity uniqueness and change evidence
 
-Uniqueness is enforced separately for each identity field type: SN with SN, IMEI with IMEI, Unit ID with Unit ID, GSM with GSM. Never compare an IMEI value against an SN or other unlike field.
+Uniqueness is enforced separately for each identity field type across active GPS and Dashcam records: SN with SN, IMEI with IMEI, Unit ID with Unit ID, GSM with GSM. Dismantled identity values may be reused after the active period ends; historical values remain preserved. Never compare an IMEI value against an SN or other unlike field.
 
 When an identity changes:
 - retain old and new values in immutable history;
