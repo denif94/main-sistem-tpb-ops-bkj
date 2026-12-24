@@ -3,7 +3,8 @@ name: POC-01 Local D1 Compatibility Tests
 on:
   push:
     branches:
-      - poc/poc-01-d1-atomicity\n      - fix/phase-1-timestamp-units
+      - poc/poc-01-d1-atomicity
+      - fix/phase-1-timestamp-units
     paths:
       - "poc/poc-01/**"
       - ".github/workflows/poc-01.yml"
@@ -39,7 +40,10 @@ jobs:
       - name: Run local D1 compatibility tests
         run: npm test
 
-      - name: Run isolated DDL and authenticated API tests\n        run: npm run test:ddl\n\n      - name: Upload test evidence
+      - name: Run isolated DDL and authenticated API tests
+        run: npm run test:ddl
+
+      - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
