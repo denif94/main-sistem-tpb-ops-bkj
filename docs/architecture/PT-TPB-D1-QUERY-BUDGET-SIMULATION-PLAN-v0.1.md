@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 # PT TPB D1 Query Budget and Local Simulation Plan v0.1
 
 **Status:** Local Workers D1-compatible simulations are being executed and recorded below; no hosted Cloudflare D1 workload has been run.  
