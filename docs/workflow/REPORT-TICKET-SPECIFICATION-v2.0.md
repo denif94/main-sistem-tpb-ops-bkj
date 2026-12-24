@@ -25,10 +25,10 @@ A Report Ticket is not automatically an export job. The Ticket tracks the reques
 | Report Title | Required |
 | Report Category | Daily / Weekly / Monthly / Ad Hoc |
 | Reporting Period | Required and normalized in WITA |
-| Request Source | Controlled list; final values to be confirmed from request channels |
+| Request Source | Optional request metadata; not a required field |
 | Requestor Name | Optional; defaults to creator/schedule owner when blank |
 | Requestor Contact | Optional |
-| Request Description / Scope | Required enough to define deliverable; exact field constraints in API schema |
+| Request Description / Scope | Optional context; Report Title and reporting period define the minimum request |
 | Ticket Creator | Authenticated user |
 | Selected Supervisor | Required at creation as verifier, per common Ticket rule |
 | Processor | Assigned through normal claim/dispatch process |
@@ -54,7 +54,7 @@ If a future report task genuinely requires field mobilization, create a separate
 - Revision work requires new claim and Start.
 - Cancellation follows the common online authorization and reason policy.
 
-The 00:00 WITA automatic Pending job applies to unfinished claimed/started Report Tickets as well as Operational Tickets unless a later owner decision explicitly excludes them. The job does not change AWAITING_VERIFICATION.
+The 00:00 WITA automatic Pending job applies to unfinished claimed/started Report Tickets as well as Operational Tickets. It does not change AWAITING_VERIFICATION.
 
 ## 5. Report progress and evidence
 
@@ -66,7 +66,7 @@ Minimum completion rule:
 - original submitted evidence is retained when a corrected version is added;
 - completion cannot be accepted solely because a free-text note says “done”.
 
-Permitted output formats and maximum size remain unresolved. External links are references only; the system does not guarantee remote availability or access rights.
+The final report deliverable is PDF (maximum 5 MB under the global attachment policy). External links are references only; the system does not guarantee remote availability or access rights.
 
 ## 6. Reporting periods and recurring schedules
 
