@@ -74,7 +74,7 @@ Business period boundaries use Asia/Makassar (WITA).
 
 Candidate period types:
 - Daily: one WITA calendar date.
-- Weekly: one explicitly defined calendar week; week-start day still requires owner approval.
+- Weekly: Monday through Sunday; recurring generation runs Monday 00:00 WITA for the immediately completed prior week.
 - Monthly: one WITA calendar month.
 - Custom: explicit start/end dates where manually requested; recurring Custom schedules are not part of MVP unless approved.
 
