@@ -219,3 +219,9 @@ Phase A is in progress. Several draft documents have been consolidated in the do
 **Do not begin frontend or core application implementation until Phase A10 passes.**
 
 **End of Implementation Roadmap v2.0**
+
+
+## Final Decision Baseline Addendum (2026-12-24)
+
+The business/specification questions are consolidated in [Final Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md), [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) and [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md). The specification decision workstream is complete at draft baseline level. The following remain objective technical gates: D1 concurrency, whole-system quota, R2 integrity, Android offline security, Google Drive backup/restore, identity-provider Rp0 validation, complete OpenAPI lint/contracts, source-data migration dry run and final CI.
+No frontend or core code is authorized until these technical gates pass and the owner explicitly authorizes implementation.
