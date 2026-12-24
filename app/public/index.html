@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PT TPB OMS — Customer Master &amp; Work Locations</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#/customers" class="brand" aria-label="PT TPB Operations Management System Home">
+          <span class="brand-mark" aria-hidden="true">TPB</span>
+          <span class="brand-text">
+            <strong>PT TPB OMS</strong>
+            <small>Master Data &middot; Local Dev</small>
+          </span>
+        </a>
+        <nav class="topbar-nav" aria-label="Primary navigation">
+          <a href="#/customers" class="nav-link active" id="nav-customers">Customers</a>
+          <span class="env-pill" id="env-indicator" title="Local development only">LOCAL DEV</span>
+        </nav>
+      </div>
+    </header>
+
+    <div id="auth-banner" class="auth-banner hidden" role="status" aria-live="polite"></div>
+
+    <main id="app" class="container" tabindex="-1">
+      <div class="state-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Loading PT TPB Master Data&hellip;</p>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>PT Trisatria Persada Borneo &middot; Task 01: Customer Master &amp; Work Location</span>
+        <span>Timezone: Asia/Makassar (WITA) &middot; Rp0 Local Development Build (Not Production Approved)</span>
+      </div>
+    </footer>
+
+    <div id="toast-region" class="toast-region" aria-live="assertive" aria-atomic="true"></div>
+
+    <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <form method="dialog" class="modal-card">
+        <h2 id="confirm-title" class="modal-title">Confirm Action</h2>
+        <p id="confirm-message" class="modal-message"></p>
+        <div class="form-group">
+          <label for="confirm-reason">Reason (optional, saved to audit log)</label>
+          <input id="confirm-reason" type="text" maxlength="250" placeholder="Enter reason for audit trail" />
+        </div>
+        <div class="modal-actions">
+          <button type="submit" value="cancel" class="btn btn-secondary">Cancel</button>
+          <button type="submit" value="confirm" class="btn btn-danger" id="confirm-submit-btn">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,178 @@
+import {
+  canManageMasterData,
+  defaultAuthAdapter,
+  getAuthMode
+} from "./auth/authorization.js";
+import { ApiError, ERROR_CODES } from "./lib/errors.js";
+import { generateCorrelationId } from "./lib/ids.js";
+import { errorResponse, jsonResponse } from "./lib/response.js";
+import {
+  handleCreateCustomer,
+  handleGetCustomer,
+  handleListCustomers,
+  handleUpdateCustomer
+} from "./routes/customers.js";
+import {
+  handleCreateLocation,
+  handleGetLocation,
+  handleListCustomerLocations,
+  handleUpdateLocation
+} from "./routes/locations.js";
+
+function decodeSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    throw new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Invalid URL path parameter.");
+  }
+}
+
+export function createAppHandler(authAdapter = defaultAuthAdapter) {
+  return async function handleRequest(request, env) {
+    const url = new URL(request.url);
+    const { pathname } = url;
+    const method = request.method.toUpperCase();
+    const correlationId = generateCorrelationId(request);
+
+    if (!pathname.startsWith("/api/")) {
+      if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
+        return env.ASSETS.fetch(request);
+      }
+      return jsonResponse(
+        { error: { code: ERROR_CODES.NOT_FOUND, message: "Resource not found." } },
+        404,
+        correlationId
+      );
+    }
+
+    try {
+      // GET /api/v1/health — liveness check (no sensitive config exposed)
+      if (pathname === "/api/v1/health" && method === "GET") {
+        return jsonResponse({ status: "ok", module: "customer-master-work-location" }, 200, correlationId);
+      }
+
+      // GET /api/v1/auth-mode — lets the local UI know whether dev adapter is explicitly enabled
+      if (pathname === "/api/v1/auth-mode" && method === "GET") {
+        const mode = getAuthMode(env);
+        return jsonResponse(
+          {
+            authMode: mode,
+            devAdapterEnabled: mode === "DEV_ADAPTER_NON_PRODUCTION",
+            productionSecurityApproved: false
+          },
+          200,
+          correlationId
+        );
+      }
+
+      // GET /api/v1/me — returns resolved actor identity and capabilities
+      if (pathname === "/api/v1/me" && method === "GET") {
+        const mode = getAuthMode(env);
+        const identity = await authAdapter.resolveIdentity(request, env);
+        if (!identity) {
+          return jsonResponse(
+            {
+              authenticated: false,
+              authMode: mode,
+              canManageMasterData: false,
+              user: null
+            },
+            401,
+            correlationId
+          );
+        }
+        return jsonResponse(
+          {
+            authenticated: true,
+            authMode: mode,
+            canManageMasterData: canManageMasterData(identity),
+            user: {
+              userId: identity.userId,
+              displayName: identity.displayName,
+              role: identity.role,
+              status: identity.status
+            }
+          },
+          200,
+          correlationId
+        );
+      }
+
+      // /api/v1/customers
+      if (pathname === "/api/v1/customers") {
+        if (method === "GET") {
+          return await handleListCustomers(request, env, url, correlationId, authAdapter);
+        }
+        if (method === "POST") {
+          return await handleCreateCustomer(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/customers/:customerId/locations
+      const custLocationsMatch = pathname.match(/^\/api\/v1\/customers\/([^/]+)\/locations$/);
+      if (custLocationsMatch) {
+        const customerId = decodeSegment(custLocationsMatch[1]);
+        if (method === "GET") {
+          return await handleListCustomerLocations(request, env, customerId, correlationId, authAdapter);
+        }
+        if (method === "POST") {
+          return await handleCreateLocation(request, env, customerId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/customers/:customerId
+      const customerMatch = pathname.match(/^\/api\/v1\/customers\/([^/]+)$/);
+      if (customerMatch) {
+        const customerId = decodeSegment(customerMatch[1]);
+        if (method === "GET") {
+          return await handleGetCustomer(request, env, customerId, correlationId, authAdapter);
+        }
+        if (method === "PATCH") {
+          return await handleUpdateCustomer(request, env, customerId, correlationId, authAdapter);
+        }
+        if (method === "DELETE") {
+          throw new ApiError(
+            405,
+            ERROR_CODES.HARD_DELETE_FORBIDDEN,
+            "Customers cannot be hard-deleted. Set status to INACTIVE to archive safely."
+          );
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/locations/:locationId
+      const locationMatch = pathname.match(/^\/api\/v1\/locations\/([^/]+)$/);
+      if (locationMatch) {
+        const locationId = decodeSegment(locationMatch[1]);
+        if (method === "GET") {
+          return await handleGetLocation(request, env, locationId, correlationId, authAdapter);
+        }
+        if (method === "PATCH") {
+          return await handleUpdateLocation(request, env, locationId, correlationId, authAdapter);
+        }
+        if (method === "DELETE") {
+          throw new ApiError(
+            405,
+            ERROR_CODES.HARD_DELETE_FORBIDDEN,
+            "Work Locations cannot be hard-deleted. Set status to INACTIVE to deactivate safely."
+          );
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      throw new ApiError(404, ERROR_CODES.NOT_FOUND, "API endpoint not found.");
+    } catch (err) {
+      return errorResponse(err, correlationId);
+    }
+  };
+}
+
+const defaultHandler = createAppHandler(defaultAuthAdapter);
+
+export default {
+  async fetch(request, env) {
+    return defaultHandler(request, env);
+  }
+};

@@ -1,0 +1,23 @@
+{
+  "name": "pttpb-oms-app",
+  "private": true,
+  "type": "module",
+  "description": "PT TPB Operations Management System — Local development application (Task 01: Customer Master & Work Location)",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev --local --var ENVIRONMENT:development --var ALLOW_DEV_AUTH_ADAPTER:true",
+    "dev:strict": "wrangler dev --local",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed:local": "wrangler d1 execute DB --local --file=./seeds/dev_synthetic_seed.sql",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build:check": "wrangler deploy --dry-run --outdir=.wrangler/dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.0",
+    "vitest": "4.1.0",
+    "wrangler": "4.176.0"
+  }
+}
