@@ -1,4 +1,0 @@
-One-shot trigger for quota-capped hosted sync smoke run. Synthetic data only; max two Tickets; no stress test.
-Second bounded hosted sync smoke trigger.
-Final bounded smoke with post-run lockdown and failed-database cleanup.
-Hosted retry with worker/runner secret fingerprint diagnostics and propagation delay.

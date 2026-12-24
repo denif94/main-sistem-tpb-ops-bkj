@@ -1,5 +1,0 @@
-*.sql text eol=lf
-*.json text eol=lf
-*.jsonc text eol=lf
-*.js text eol=lf
-*.mjs text eol=lf

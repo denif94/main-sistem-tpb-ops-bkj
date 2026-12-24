@@ -1,0 +1,13 @@
+# Historical Test Documentation — Scope and Limitations
+
+This branch is not the current test authority. Use `main:docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md` for verified current CI runs.
+
+## Verified runs retained as reference
+- POC run #482: 105/105 passed on commit `05bfae6651f8e3f833c1de4cfd11033a52144af1`. Scope: DDL/Worker 62/62; Work Packet 6/6; IndexedDB/offline outbox 27/27; Chromium offline browser smoke 10/10.
+- Documentation run #70: documentation validator and Redocly minimal OpenAPI lint passed on commit `b8a64b78a27a34fa879b8892e4b867f60608a09b`.
+
+## Explicit limitations
+The above do not establish hosted Cloudflare D1/R2/Workers behavior, production quota capacity, sustainable multi-year Rp0 evidence storage, physical Android camera/device-key behavior, Firebase production configuration, Google Drive encrypted backup/restore, production security, end-to-end API semantics, UAT or migration correctness.
+
+## Archive rule
+A green historical test is not a production readiness certificate. A failed, partial, excluded or superseded test must remain labelled accordingly. Current technical verdict is HOLD until the gates in the main branch AI handoff and final audit are passed and the owner explicitly authorizes implementation.

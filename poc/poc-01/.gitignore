@@ -1,7 +1,0 @@
-node_modules/
-.wrangler/
-.env
-.env.*
-.dev.vars
-wrangler.local.jsonc
-coverage/
