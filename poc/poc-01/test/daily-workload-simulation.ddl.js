@@ -130,15 +130,14 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
           receipt(actor.user, actor.device, startCmd, "START_WORK", ticket, baseTime + 3)
         ]);
         // Two evidence metadata records per Ticket; binary transfer and R2 are not modeled here.
-        const evidenceBefore = { ...totals };
-        await batch(totals, [1, 2].map((e) => [
-          "INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-          [id("daily-attachment-" + e, n), ticket, null, actor.user, "WORK_EVIDENCE", null, hash, 250000, "image/jpeg", "LOCAL_PENDING", baseTime + 4, null]
-        ]));
-        evidenceMetadataCost.rowsRead += totals.rowsRead - evidenceBefore.rowsRead;
-        evidenceMetadataCost.rowsWritten += totals.rowsWritten - evidenceBefore.rowsWritten;
-        evidenceMetadataCost.sqlStatements += totals.sqlStatements - evidenceBefore.sqlStatements;
-        evidenceMetadataCost.durationMs += totals.durationMs - evidenceBefore.durationMs;
+        const evidenceResults = await db.batch([1, 2].map((e) =>
+          db.prepare("INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+            .bind(id("daily-attachment-" + e, n), ticket, null, actor.user, "WORK_EVIDENCE", null, hash, 250000, "image/jpeg", "LOCAL_PENDING", baseTime + 4, null)
+        ));
+        for (const result of evidenceResults) {
+          addMetrics(totals, result);
+          addMetrics(evidenceMetadataCost, result);
+        }
         await batch(totals, [
           ["UPDATE tickets SET status='AWAITING_VERIFICATION', updated_at=?, version=3 WHERE ticket_id=? AND status='IN_PROGRESS' AND version=2",
             [baseTime + 5, ticket]],
