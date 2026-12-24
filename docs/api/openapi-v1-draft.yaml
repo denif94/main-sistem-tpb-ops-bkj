@@ -436,7 +436,7 @@ components:
       type: object
       required: [commandId, schemaVersion, payload]
       properties:
-        commandId: { type: string, minLength: 16, maxLength: 128 }
+        commandId: { type: string, minLength: 1, maxLength: 128 }
         schemaVersion: { type: integer, const: 1 }
         payload: { type: object }
     ExistingEntityCommand:
@@ -471,6 +471,7 @@ components:
         verifierUserId: { type: string }
     CreateReportTicket:
       type: object
+      additionalProperties: false
       required: [ticketKind, customerId, reportTitle, reportingCategory, reportingPeriod, summary, verifierUserId]
       properties:
         ticketKind: { const: REPORT }
@@ -488,8 +489,6 @@ components:
         requestorContact: { type: string }
         summary: { type: string, minLength: 1, maxLength: 2000 }
         verifierUserId: { type: string }
-      not:
-        required: [vehicleId, workLocationId]
     TicketQueuePage:
       type: object
       required: [items, pageSize, nextCursor]
