@@ -18,7 +18,8 @@ async function seed(prefix) {
   const userId = "user-" + suffix;
   const subject = "subject-" + suffix;
   const deviceId = "device-" + suffix;
-  const typeId = "type-" + suffix;
+  const installationTypeId = "ticket-type-installation";
+  const reportTypeId = "ticket-type-report";
   await db.batch([
     db.prepare("INSERT INTO customers (customer_id,customer_code,customer_name,status,created_at,updated_at) VALUES (?,?,?,'ACTIVE',?,?)")
       .bind(customerId, "C-" + suffix, "Queue Customer", now, now),
@@ -30,15 +31,18 @@ async function seed(prefix) {
       .bind(deviceId, userId, now),
     db.prepare("INSERT INTO user_location_scopes (scope_id,user_id,work_location_id,valid_from,status,granted_by,reason_code,created_at,updated_at) VALUES (?,?,?,?,'ACTIVE',?,'TEST_SCOPE',?,?)")
       .bind("scope-" + suffix, userId, locationId, now - 1000, userId, now, now),
-    db.prepare("INSERT INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Installation','ACTIVE',?,?)")
-      .bind(typeId, "INSTALLATION", now, now)
+    db.prepare("INSERT OR IGNORE INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Installation','ACTIVE',?,?)")
+      .bind(installationTypeId, "INSTALLATION", now, now),
+    db.prepare("INSERT OR IGNORE INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Report','ACTIVE',?,?)")
+      .bind(reportTypeId, "REPORT", now, now)
   ]);
-  return { suffix, now, customerId, locationId, userId, subject, deviceId, typeId };
+  return { suffix, now, customerId, locationId, userId, subject, deviceId, installationTypeId, reportTypeId };
 }
 
 async function insertTicket(identity, {
   id = crypto.randomUUID(), status = "QUEUED", priority = "NORMAL",
-  createdAt = identity.now, locationId = identity.locationId, customerId = identity.customerId
+  createdAt = identity.now, locationId = identity.locationId, customerId = identity.customerId,
+  report = false
 } = {}) {
   const pendingReason = status === "PENDING" ? "RAINING" : null;
   const revisionReason = status === "REVISION" ? "DETAIL_INCOMPLETE" : null;
@@ -47,9 +51,12 @@ async function insertTicket(identity, {
       ticket_id,ticket_ref,customer_id,work_location_id,vehicle_id,ticket_type_id,
       priority,status,summary,created_by,created_at,updated_at,due_at,version,
       pending_reason_code,revision_reason_code,closed_at,cancelled_at
-    ) VALUES (?,NULL,?,?, 'LV-002', ?,?,?, 'Queue test ticket', ?,?,?,NULL,1,?,?,NULL,NULL)
-  `).bind(id, customerId, locationId, identity.typeId, priority, status,
-    identity.userId, createdAt, createdAt, pendingReason, revisionReason).run();
+    ) VALUES (?,NULL,?,?,?, ?,?,?, 'Queue test ticket', ?,?,?,NULL,1,?,?,NULL,NULL)
+  `).bind(
+    id, customerId, report ? null : locationId, report ? null : "LV-002",
+    report ? identity.reportTypeId : identity.installationTypeId,
+    priority, status, identity.userId, createdAt, createdAt, pendingReason, revisionReason
+  ).run();
   return id;
 }
 
@@ -80,7 +87,7 @@ describe("authenticated Ticket Queue API", () => {
     await db.prepare("INSERT INTO work_locations (work_location_id,customer_id,location_code,location_name,status,created_at,updated_at) VALUES (?,?,?,'Other Location','ACTIVE',?,?)")
       .bind(otherLocation, identity.customerId, "OTHER-" + identity.suffix, identity.now, identity.now).run();
     const outsideId = await insertTicket(identity, { locationId: otherLocation });
-    const reportId = await insertTicket(identity, { locationId: null, status: "QUEUED" });
+    const reportId = await insertTicket(identity, { report: true, status: "QUEUED" });
 
     const response = await queue(identity);
     expect(response.status).toBe(200);
