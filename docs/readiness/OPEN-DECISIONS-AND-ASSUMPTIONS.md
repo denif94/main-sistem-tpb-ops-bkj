@@ -25,7 +25,7 @@ This register separates locked business decisions from analyst proposals and unr
 | DEC-009 | Ticket types | Operational types: Installation, Maintenance (PM), Maintenance (Unplanned), Dismantle, Download Log Data. Report is a separate Ticket type. |
 | DEC-010 | Queue | Actionable states are REVISION, QUEUED, PENDING. One Filter control, optional Customer filter, 10/page, keyset pagination. No free-text search or status filter. |
 | DEC-011 | Queue scope | Backend enforces Work Location authorization. Customer filter cannot widen scope. Report Tickets without Work Location are visible through matching active Customer location scope. |
-| DEC-012 | Queue sort | Revision first, then urgent/overdue, then oldest, then stable Ticket ID. Exact tie-break between urgency and overdue remains open. |
+| DEC-012 | Queue sort | Accepted UI v2: REVISION first, then oldest created time, then stable Ticket ID. No additional priority/overdue sort. |
 | DEC-013 | Claim | Claim is online-only, atomic, separate from execution and separate from Batch membership. One active claim/owner per Ticket. |
 | DEC-014 | Ownership | First successful eligible claim owns the Ticket. Team membership alone does not authorize another Technician to execute it. |
 | DEC-015 | Batch | One physical trip, one Customer and exact Work Location. Batch PIC defaults to creator; Supervisor may designate/reassign. Batch membership is optional. |
@@ -73,7 +73,7 @@ This register separates locked business decisions from analyst proposals and unr
 | ID | Priority | Question / missing decision | Why it matters | Safe interim rule |
 |---|---|---|---|---|
 | OPEN-001 | Critical | Replace the legacy initial credential rule (username based on last 3 NIK digits and password equal to username repeated twice) with a secure provisioning method? | Predictable initial passwords and NIK-derived usernames create account takeover and privacy risks. | Do not implement the legacy password rule. Require owner approval of a secure one-time invite/temporary random credential + forced reset design. |
-| OPEN-002 | High | For queue ordering, does URGENT always precede overdue NORMAL, or do overdue tickets precede non-overdue HIGH/URGENT? | Current wording “urgent/overdue” is not a deterministic comparator. Existing Queue API implementation may not match the final precedence. | Do not freeze queue sort code until a precise ordered comparator is approved. |
+| OPEN-002 | RESOLVED | Queue sort | Resolved 2026-12-24 from the accepted UI v2 direction: REVISION first, then oldest created time, then stable Ticket ID. No priority/overdue sort. | Existing Queue API implementation must be checked and aligned before reuse. | Review POC comparator against accepted order. |
 | OPEN-003 | High | What evidence is required for a Mobilization Batch trip: start/end photos, odometer, GPS, vehicle ID, or none? | Affects Batch workflow, privacy, storage quota, and offline requirements. | Do not require GPS/odometer collection without approval. |
 | OPEN-004 | High | Which report templates/columns and aggregation rules are required? | “Daily/weekly/monthly” does not define report content or totals. | Generate no production reports until templates are approved. |
 | OPEN-005 | High | What is the weekly reporting period start day and exact period label convention? | Affects WITA period boundaries, idempotency keys, and report schedule versions. | Use no assumed week start in implementation. |
