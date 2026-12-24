@@ -41,7 +41,7 @@
 | Testing | [Test Strategy v2.0](../testing/TEST-STRATEGY-v2.0.md) | Strategy and required test groups |
 | Acceptance | [Acceptance Test Catalogue v1.0](../testing/ACCEPTANCE-TEST-CATALOGUE-v1.0.md) | Test cases specified; execution pending |
 | UAT | [UAT Scripts v1.0](../testing/UAT-TEST-SCRIPTS-v1.0.md) | Role-based scripts; execution pending |
-| Technical proof | [POC Plan v2.0](../technical/TECHNICAL-PROOF-OF-CONCEPT-v2.0.md) | Required experiments; not all passed |
+| Technical proof | [POC Plan v2.0](../technical/TECHNICAL-PROOF-OF-CONCEPT-v2.0.md) · [Rp0 Provider Capacity Baseline](../technical/RP0-PROVIDER-CAPACITY-BASELINE-2026-12-24.md) | Required experiments; storage feasibility not proven |
 | Migration | [Migration Plan v2.0](../migration/DATA-MIGRATION-PLAN-v2.0.md) | Mapping policy; source inventory/dry run pending |
 | Operations | [Deployment/Recovery v2.0](../operations/DEPLOYMENT-AND-RECOVERY-PLAN-v2.0.md) | Backup A defined; real restore pending |
 | Risk | [Risk Register v0.1](PROJECT-RISK-REGISTER-v0.1.md) | Final specification closure addendum |
