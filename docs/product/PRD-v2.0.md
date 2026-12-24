@@ -101,7 +101,7 @@ Customer identity is permanent. Customer Code is unique and immutable once creat
 Each Work Location belongs to one Customer. It has a controlled identifier, name/code, active state, and effective-dated scope assignments. Operational Tickets require an exact active Work Location. Report Tickets do not.
 
 ### 6.3 GPS Master
-Fields and rules are governed by the current Data Dictionary and device lifecycle specification. Core attributes include Customer, active/nonactive status, GPS type (APM, UECO, U1, A1, Other), Vehicle ID, GPS Unit ID, Vehicle Type, Installation Date, IMEI, SN, GSM, Features, Lastcheck, and Dismantle Date.
+Fields and rules are governed by the current Data Dictionary and device lifecycle specification. Core attributes include Customer, active/nonactive status, GPS type (APM, UECO, U1, A1, Other), Vehicle ID, GPS Unit ID, Vehicle Type, Installation Date, IMEI, SN, GSM, Features (optional), Lastcheck, and Dismantle Date.
 - SN, IMEI, Unit ID and GSM are all mandatory and unique by same field type.
 - Active devices have no Dismantle Date.
 - Nonactive devices require Dismantle Date.
@@ -109,7 +109,7 @@ Fields and rules are governed by the current Data Dictionary and device lifecycl
 - GPS has no Online/Offline connection status field.
 
 ### 6.4 Dashcam Master
-Core attributes include Customer, active/nonactive status, type (JC371, JC400, AI DASH CAM, MINI AI DASH CAM, Other), Online/Offline, Vehicle ID, Unit ID, Vehicle Type, Installation Date, IMEI, optional SN/GSM, Memory Card, Channel Count, Features, Lastcheck, and Dismantle Date.
+Core attributes include Customer, active/nonactive status, type (JC371, JC400, AI DASH CAM, MINI AI DASH CAM, Other), Online/Offline, Vehicle ID, Unit ID, Vehicle Type, Installation Date, IMEI, optional SN/GSM, Memory Card, Channel Count (model-dependent), Features (optional), Lastcheck, and Dismantle Date.
 - IMEI is mandatory and unique; SN and GSM are optional subject to status/connection rules.
 - Offline means Unit ID and GSM are blank.
 - Nonactive means GSM is blank and Dismantle Date is mandatory.
