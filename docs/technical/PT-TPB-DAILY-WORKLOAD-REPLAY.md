@@ -32,7 +32,7 @@ A PASS therefore means only that this specific local model meets its arithmetic 
 
 ## Measured local results — 24 Dec 2026
 
-CI run: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51470374931
+CI run: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51471595028
 
 ### Primary Ticket replay
 
@@ -74,6 +74,25 @@ To avoid double-counting Ticket, Execution, and attachment base writes already i
 | Primary Ticket replay + Work Packet incremental path | **9,860** | **18,810** |
 | Internal daily ceiling | 3,500,000 | 70,000 |
 | Share of internal ceiling | 0.28% | 26.87% |
+
+### R2 evidence-volume planning estimate
+
+The primary replay assigns 250,000 bytes to each of 300 evidence records: **75,000,000 bytes (75 MB) of raw evidence per day**. If all evidence is retained:
+- 30 days: approximately 2.25 GB.
+- 90 days: approximately 6.75 GB.
+
+This is a scenario calculation, not a measured R2 upload/storage test. Actual image compression, file-size distribution, retention, versioning, and other modules are not known.
+
+### Test suite result
+
+The latest full local CI run completed successfully:
+- POC-01 suite: 43 tests passed.
+- Primary DDL suite: 73 tests passed.
+- Work Packet suite: 9 tests passed.
+- Offline suite: 28 tests passed.
+- Chromium offline browser checks: 10 passed.
+
+Total: **153 automated tests + 10 browser checks passed**.
 
 ### Remaining measurement limitations
 
