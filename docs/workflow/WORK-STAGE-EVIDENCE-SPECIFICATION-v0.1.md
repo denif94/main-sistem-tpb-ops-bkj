@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | PTTPB-WF-EVIDENCE-001 |
 | Version | 0.1 |
-| Status | Evidence policy baseline; stage catalogue awaits owner confirmation |
+| Status | SUPERSEDED; use WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md |
 | Depends on | PRD v2.0; State Machine v2.0; Decision Register |
 | Build authorization | Not granted |
 
