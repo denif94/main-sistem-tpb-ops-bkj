@@ -221,3 +221,10 @@ Firebase Authentication Spark remains a candidate identity provider only; it is 
 
 **OWNER DECISION:** A cancelled Ticket remains visible in the authorized Closed/History list with status CANCELLED. It is not physically deleted through the application UI or API. Permanent deletion is a direct database maintenance operation only, outside normal user workflows and subject to approved retention, backup and audit controls.
 
+
+
+
+## 16. Report Ticket request and period fields — analyst decision
+
+Report Ticket requires Customer as its only Customer/operational association; it does not require Vehicle ID or Work Location. The form additionally requires Report Category (Daily, Weekly, Monthly or Ad Hoc), Report Title, Period Start, Period End and selected Supervisor verifier. Requestor display name/contact is optional and defaults to the Ticket creator when omitted. For recurring generation, the requestor is the schedule owner; the creator/owner remains the schedule creator and verifier remains the selected Supervisor. Final PDF output is required before completion.
+
