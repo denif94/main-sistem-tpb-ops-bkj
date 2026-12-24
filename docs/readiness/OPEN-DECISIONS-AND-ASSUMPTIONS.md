@@ -151,3 +151,8 @@ See [Final Business and Analyst Decisions v1.0](FINAL-DECISIONS-AND-ASSUMPTIONS-
 - OPEN-015 cancellation request may be made by any role with reason; only Superuser executes cancellation online with reason and audit.
 Manager permissions, self-verification, Batch PIC/closure and stage/evidence rules are also closed in Final Decisions v1.0.
 The remaining items in Section 4 of the final register are technical proof obligations, not questions awaiting user response.
+
+
+
+| TECH-011 | Critical | Prove sustainable evidence retention at the approved photo volume within Rp0, including actual company Google Drive/archive capacity. | R2 Free is 10 GB-month and personal Google storage is 15 GB shared; six photos per operational Ticket may exceed these capacities. | No paid storage, no evidence reduction, no automatic deletion; preserve HOLD until measured archive capacity and restore pass. |
+
