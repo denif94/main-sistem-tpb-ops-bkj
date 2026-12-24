@@ -75,7 +75,7 @@ The audit identified and requires these corrections to be reflected in the curre
 | Role/cancellation policy | PASS at specification level | Final Decisions v1.0 |
 | Report period and no-backfill | PASS at specification level | Final Decisions v1.0 |
 | Backup policy | PASS as requirement | Real Drive upload/restore not proven |
-| OpenAPI syntax/schema validation | NOT PROVEN | Must run validator against complete schema |
+| OpenAPI syntax/schema validation | PASS at lint level | Redocly minimal lint passed in Actions run 51541097642 on commit 3a3725d32bd4bc818da5d4d78483685aaf839904; full semantic contract tests remain pending |
 | D1 atomicity/concurrency | NOT PROVEN | No final reproducible test evidence inspected |
 | Whole-system D1/R2/Workers quota simulation | NOT PROVEN | Must measure with 30% reserve |
 | R2 integrity/retry/orphan cleanup | NOT PROVEN | Must run isolated provider POC |
@@ -84,7 +84,7 @@ The audit identified and requires these corrections to be reflected in the curre
 | Google Drive encrypted backup/restore | NOT PROVEN | Upload, isolated restore and hashes required |
 | Live identity-provider/Rp0 | NOT PROVEN | Must validate without billing |
 | Source-data inventory/migration dry run | NOT PROVEN | Actual company source files not inventoried |
-| Final CI on exact merge commit | PENDING | Must pass after documentation PR merge |
+| Documentation link/invariant validation | PASS | Python validator passed in Actions run 51541097642 on commit 3a3725d32bd4bc818da5d4d78483685aaf839904 |\n| Final CI on exact merge commit | PENDING | POC suite is running; merge commit must be revalidated |
 
 ## 6. Remaining technical gates
 
@@ -126,3 +126,10 @@ Public provider limits reviewed on 2026-12-24 show:
 
 Therefore the present free-tier storage design is **not proven sustainable** for the current volume and five-year retention planning target. The project must verify a company-controlled archive with sufficient existing capacity or revise the technical storage design without weakening required evidence or violating Rp0. Until then, TECH-002/005 remain critical blockers. See [Rp0 Provider and Evidence Capacity Baseline](../technical/RP0-PROVIDER-CAPACITY-BASELINE-2026-12-24.md).
 
+
+
+## 9. CI evidence update (2026-12-24)
+
+- Documentation/local-link/invariant validation: PASS — GitHub Actions run 51541097642, commit 3a3725d32bd4bc818da5d4d78483685aaf839904.
+- OpenAPI 3.1 syntax/lint: PASS — Redocly CLI reported “Your API description is valid” in the same run. This proves syntax/structural lint only; it does not prove all request/response schemas are semantically complete or runtime behavior correct.
+- Existing local POC-01 test suite: still running at the time of this audit update; no PASS claim until its final conclusion and test outputs are available.
