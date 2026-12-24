@@ -153,3 +153,28 @@ Tested commit: `fce155aced43645686c704569f20061220fb435e`.
 | Total test cases | 105 PASS |
 
 The historical Group-centric POC-01 A-E suite was excluded. These local tests do not establish hosted Cloudflare D1/R2 behavior, whole-system quota, physical Android camera/encryption, live identity provider, Google Drive restore, or production security. The project remains HOLD for implementation.
+
+
+
+## 11. Main branch publication and final CI (2026-12-24)
+
+- Pull Request #2: https://github.com/denif94/main-sistem-tpb-ops-bkj/pull/2 — MERGED.
+- Squash merge commit: `05bfae6651f8e3f833c1de4cfd11033a52144af1`.
+- 54 changed files were documentation, CSV import templates, documentation validation script and GitHub Actions workflows. No frontend, core application or production data code changed.
+- Latest main documentation validation: PASS — Actions run 51542098237 on commit `fbc71c501381cab52c5a1c21e73b997ce38bd104`; local links/invariants and OpenAPI 3.1 Redocly lint passed.
+- Main local validation suite: PASS — Actions run 51541906440 on merge commit `05bfae6651f8e3f833c1de4cfd11033a52144af1`; DDL/Worker 62/62, Work Packet 6/6, IndexedDB/offline 27/27, Chromium offline browser 10/10. Total 105/105 test cases passed.
+- Historical Group-centric A-E stress tests were excluded from the successful final validation run.
+- The local test results do not prove hosted D1/R2, physical Android, Firebase, Google Drive restore, full-system quota, or production security.
+
+## 12. Final decision
+
+**Repository preparation and specification consolidation: COMPLETE AND PUBLISHED TO MAIN.**
+
+**Local documentation/API/DDL/offline validation: PASS at the tested scope.**
+
+**Rp0 long-term evidence storage feasibility: NOT PROVEN; critical risk.**
+
+**Hosted/physical technical readiness: NOT PROVEN.**
+
+**Frontend/core implementation and production deployment: HOLD.**
+
