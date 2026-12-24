@@ -1,3 +1,6 @@
+-- HISTORICAL / NON-CANONICAL — NOT A PRODUCTION MIGRATION.
+-- Retained for audit trail and POC context only. Do not deploy.
+-- Follow AI-START-HERE.md and docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md.
 -- PT TPB Work Packet DDL experiment v0.1
 -- EXPERIMENT ONLY: apply after the base PT-TPB-DDL-DRAFT-v0.1.sql in a local D1-compatible test DB.
 -- Do not deploy or merge without review. Synthetic test data only.
