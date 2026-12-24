@@ -1,0 +1,114 @@
+# Final Pre-Implementation Audit v1.0 — PT TPB OMS
+
+| Field | Value |
+|---|---|
+| Document ID | PTTPB-AUDIT-FINAL-001 |
+| Version | 1.0 |
+| Audit date | 2026-12-24 |
+| Audit scope | Product decisions, documentation, workflow, data, API, security, test and operations readiness |
+| Code scope | Documentation only; no frontend or core code |
+| Verdict | SPECIFICATION CONSOLIDATION COMPLETE; TECHNICAL READINESS NOT PROVEN; BUILD HOLD |
+
+## 1. Executive result
+
+The preparation documents now have a final decision authority for business rules and analyst-completed gaps. The six Ticket stages, two Batch mobilization activities, Master Data rules, evidence matrix, account policy, role matrix, report periods, attachment limits and retention planning are defined.
+
+This does **not** mean the system is ready to implement. The required technical proof is not present in the repository evidence inspected for this audit. The project remains **HOLD** for frontend/core implementation until the objective technical gates in Section 6 pass and the owner explicitly authorizes build.
+
+## 2. Decisions closed
+
+| Area | Result | Authority |
+|---|---|---|
+| Ticket vs Batch model | PASS | OWNER |
+| Operational vs Report Ticket required fields | PASS | OWNER |
+| Queue filters/order | PASS | OWNER |
+| Claim/execution separation | PASS | OWNER |
+| WITA midnight Pending and AWAITING_VERIFICATION exception | PASS | OWNER |
+| Daily recurring Report trigger | PASS | OWNER |
+| Backup A and receipt retention | PASS | OWNER |
+| Six Ticket stage labels/order | DEFINED | ANALYST |
+| Two Batch mobilization activities | DEFINED | ANALYST |
+| Per-type photo/document evidence matrix | DEFINED | ANALYST |
+| Batch trip evidence | DEFINED | ANALYST |
+| Customer/GPS/Dashcam Master rules | PASS/DEFINED | OWNER + ANALYST |
+| Manager/cancellation/self-verification permissions | DEFINED | ANALYST |
+| Secure account activation/device policy | DEFINED | ANALYST |
+| Report templates/week period semantics | DEFINED | ANALYST |
+| Attachment file/size/count/retention defaults | DEFINED | ANALYST |
+| Data migration mapping policy | DEFINED; source inventory pending | ANALYST + TECHNICAL GATE |
+
+## 3. Cross-document consistency corrections
+
+The audit identified and requires these corrections to be reflected in the current authority documents:
+1. Customer Master must not include a combined GPS/Dashcam dismantle-history field. Dismantle is a linked transaction history.
+2. Customer Code is unique and immutable once used; PIC1 and phone mandatory; PIC2 optional but name and phone required as a pair.
+3. No Vehicle Master. Vehicle ID may repeat; same Customer + Vehicle ID permits at most one active GPS and one active Dashcam.
+4. GPS SN/IMEI/Unit ID/GSM are mandatory and unique by field type. Dashcam IMEI is mandatory/unique; SN and GSM are optional subject to status rules.
+5. Pending Validation devices cannot be used for Maintenance or Dismantle. Dismantle only from Active and creates linked history.
+6. Dashcam Offline has blank Unit ID and GSM; Nonactive has blank GSM; Active has blank Dismantle Date; Nonactive requires Dismantle Date.
+7. Lastcheck uses last maintenance date or installation date if never maintained.
+8. Report schedule runs at 00:00 WITA for the immediately completed period: daily previous date, weekly previous Monday–Sunday, monthly previous month. Missed schedule is not backfilled.
+9. At date boundary AWAITING_VERIFICATION remains unchanged; only unfinished claimed/started work follows automatic Pending rules.
+10. Backup A: full receipt payload 30 days, permanent idempotency tombstone, daily encrypted Google Drive backup; compaction remains disabled until restore verification.
+11. The old mixed eight-stage model is superseded by six individual Ticket stages and two physical Batch activities.
+12. Queue comparator is REVISION first, oldest created time, stable Ticket ID. Remove legacy urgent/overdue comparator.
+13. Remove unresolved OPEN items from the active owner decision list when they are resolved here; retain technical proof items as gates.
+
+## 4. Repository and implementation boundary
+
+- Current preparation work is documentation-only.
+- Existing POC remains experimental; it is not the final production application.
+- No production data migration, production DDL, frontend, core business module, hosted deployment, KKH integration or paid service is authorized.
+- The documentation branch must be checked against main, validated, and merged through a documentation-only pull request.
+- Main must not receive application source-code changes as part of this preparation update.
+
+## 5. Audit checks and current result
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| Owner decision precedence documented | PASS | Final decision register |
+| Ticket/Batch separation | PASS | PRD, State Machine, Stage/Evidence |
+| Customer-only Report Ticket | PASS | PRD/API/Report specification |
+| Operational Ticket required fields | PASS | PRD/API |
+| Master Data lifecycle and uniqueness | PASS at specification level | Master Data Final Specification |
+| Stage/evidence matrix | PASS at specification level | Stage/Evidence v1.0 |
+| Role/cancellation policy | PASS at specification level | Final Decisions v1.0 |
+| Report period and no-backfill | PASS at specification level | Final Decisions v1.0 |
+| Backup policy | PASS as requirement | Real Drive upload/restore not proven |
+| OpenAPI syntax/schema validation | NOT PROVEN | Must run validator against complete schema |
+| D1 atomicity/concurrency | NOT PROVEN | No final reproducible test evidence inspected |
+| Whole-system D1/R2/Workers quota simulation | NOT PROVEN | Must measure with 30% reserve |
+| R2 integrity/retry/orphan cleanup | NOT PROVEN | Must run isolated provider POC |
+| Android camera/IndexedDB/encryption | NOT PROVEN | Physical device test required |
+| Offline revocation/key recovery | NOT PROVEN | Security proof required |
+| Google Drive encrypted backup/restore | NOT PROVEN | Upload, isolated restore and hashes required |
+| Live identity-provider/Rp0 | NOT PROVEN | Must validate without billing |
+| Source-data inventory/migration dry run | NOT PROVEN | Actual company source files not inventoried |
+| Final CI on exact merge commit | PENDING | Must pass after documentation PR merge |
+
+## 6. Remaining technical gates
+
+These cannot be resolved by analyst judgement or by writing a policy:
+
+- TECH-001 D1 transaction atomicity, competing claims, verification/cancellation races, reference allocation and WITA scheduler idempotency.
+- TECH-002 Full-system workload and quota simulation at initial 80–150 Tickets/day and future 8–15x Ticket volume, including D1 rows read/written, R2 storage/operations, Workers requests/CPU, audit, sync, reports and backup; preserve 30% reserve.
+- TECH-003 R2 private object upload/read, SHA-256 verification, retry after response loss, orphan reconciliation and quota-exhaustion handling.
+- TECH-004 Physical Android browser/camera, IndexedDB crash/reload, account isolation, offline lease, encryption and key recovery.
+- TECH-005 Daily encrypted Google Drive backup, complete isolated restore, evidence-object reconciliation, hash verification and measured RPO/RTO. No compaction until RESTORE_VERIFIED.
+- TECH-006 Live identity-provider proof under Rp0, with no Cloud Billing or paid fallback.
+- TECH-007 Complete OpenAPI lint and contract tests for every endpoint/request/response/error.
+- TECH-008 Source-data inventory, profiling, mapping, duplicate/exception report and dry-run reconciliation.
+- TECH-009 Final CI pass and automated consistency scan on exact final commit.
+- TECH-010 Owner review of final specification and explicit build authorization.
+
+## 7. Final readiness verdict
+
+**SPECIFICATION CONSOLIDATION: COMPLETE.**
+
+**TECHNICAL READINESS: NOT PROVEN.**
+
+**FRONTEND / CORE IMPLEMENTATION: HOLD.**
+
+The project may proceed to controlled technical proof-of-concept work and document maintenance. It may not proceed to production frontend/core implementation, production migration or deployment until all technical gates pass and the owner explicitly authorizes the build.
+
+**End of Final Pre-Implementation Audit v1.0**
