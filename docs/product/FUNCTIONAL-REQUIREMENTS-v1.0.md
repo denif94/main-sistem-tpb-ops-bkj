@@ -131,3 +131,15 @@
 | FR-TKT-009 | CANCELLED Tickets remain visible in authorized Closed/History views and are not represented as successful completion. | Must |
 | FR-TKT-010 | Application UI/API shall not expose hard deletion of Tickets; permanent deletion is database maintenance only under retention/backup/audit controls. | Must |
 
+
+
+
+## Report Ticket form requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-RPT-006 | Report Ticket shall require Customer, Report Category, Report Title, Period Start, Period End and selected Supervisor verifier. | Must |
+| FR-RPT-007 | Report Ticket requestor name/contact is optional and defaults to creator; requestor and verifier are separate identities. | Must |
+| FR-RPT-008 | Report Ticket shall not require Vehicle ID or Work Location and shall not join a Mobilization Batch. | Must |
+| FR-RPT-009 | Final PDF output is required before Report Ticket completion. | Must |
+
