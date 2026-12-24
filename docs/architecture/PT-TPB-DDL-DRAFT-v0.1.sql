@@ -256,6 +256,11 @@ CREATE TRIGGER trg_report_schedule_owner_verifier_insert BEFORE INSERT ON report
   SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.verifier_user_id AND role='SUPERVISOR' AND status='ACTIVE')
     THEN RAISE(ABORT,'REPORT_VERIFIER_MUST_BE_ACTIVE_SUPERVISOR') END;
 END;
+CREATE TRIGGER trg_report_schedule_owner_verifier_update BEFORE UPDATE ON report_schedules BEGIN
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.owner_user_id AND status='ACTIVE') THEN RAISE(ABORT,'REPORT_SCHEDULE_OWNER_NOT_ACTIVE') END;
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.verifier_user_id AND role='SUPERVISOR' AND status='ACTIVE') THEN RAISE(ABORT,'REPORT_VERIFIER_MUST_BE_ACTIVE_SUPERVISOR') END;
+END;
+
 CREATE TRIGGER trg_report_schedule_version_no_update BEFORE UPDATE ON report_schedule_versions
 BEGIN SELECT RAISE(ABORT,'REPORT_SCHEDULE_VERSION_IMMUTABLE'); END;
 CREATE TRIGGER trg_report_schedule_version_no_delete BEFORE DELETE ON report_schedule_versions
