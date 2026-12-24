@@ -93,16 +93,16 @@ Current Customer fields:
 - Customer PIC2 Name and Phone (optional)
 - Active GPS Unit count (calculated)
 - Active Dashcam Unit count (calculated)
-- Combined GPS/Dashcam dismantle history (derived)
+- Dismantle history is maintained as linked Dismantle transactions; it is not a combined Customer Master field.
 
-Customer identity is permanent. Customer Code changes must retain code history and historical Ticket snapshots. A Customer can have multiple Work Locations. Customer/PIC changes must be auditable and preserve relevant history.
+Customer identity is permanent. Customer Code is unique and immutable once created/used in a transaction. Any correction requires Superuser audit and preservation of the old value. A Customer can have multiple Work Locations. Customer/PIC changes must be auditable and preserve relevant history.
 
 ### 6.2 Work Location
 Each Work Location belongs to one Customer. It has a controlled identifier, name/code, active state, and effective-dated scope assignments. Operational Tickets require an exact active Work Location. Report Tickets do not.
 
 ### 6.3 GPS Master
 Fields and rules are governed by the current Data Dictionary and device lifecycle specification. Core attributes include Customer, active/nonactive status, GPS type (APM, UECO, U1, A1, Other), Vehicle ID, GPS Unit ID, Vehicle Type, Installation Date, IMEI, optional SN/GSM, Features, Lastcheck, and Dismantle Date.
-- IMEI is mandatory.
+- SN, IMEI, Unit ID and GSM are all mandatory and unique by same field type.
 - Active devices have no Dismantle Date.
 - Nonactive devices require Dismantle Date.
 - Lastcheck is last maintenance date, or Installation Date if never maintained.
@@ -110,7 +110,7 @@ Fields and rules are governed by the current Data Dictionary and device lifecycl
 
 ### 6.4 Dashcam Master
 Core attributes include Customer, active/nonactive status, type (JC371, JC400, AI DASH CAM, MINI AI DASH CAM, Other), Online/Offline, Vehicle ID, Unit ID, Vehicle Type, Installation Date, IMEI, optional SN/GSM, Memory Card, Channel Count, Features, Lastcheck, and Dismantle Date.
-- IMEI is mandatory.
+- IMEI is mandatory and unique; SN and GSM are optional subject to status/connection rules.
 - Offline means Unit ID and GSM are blank.
 - Nonactive means GSM is blank and Dismantle Date is mandatory.
 - Active means Dismantle Date is blank.
