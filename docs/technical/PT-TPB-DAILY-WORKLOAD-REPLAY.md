@@ -28,3 +28,51 @@ Internal daily limits:
 This replay is a bounded synthetic SQL/DDL model, not production Worker-handler load testing. The Report Ticket lifecycle is not implemented in the primary schema; Report volume is represented only as a generic Ticket proxy, not as a validated Report workflow. Work Packet/checklist/finding schema is not yet integrated into the primary DDL. Attachment records represent metadata only, not binary upload or R2 usage. It excludes actual IndexedDB-to-Worker sync transport, KKH, SK24J, P2H, other modules, real user traffic, and hosted D1 metering.
 
 A PASS therefore means only that this specific local model meets its arithmetic row budget and final database invariants. Whole-system capacity remains HOLD until unknown module activity, production handler behavior, and hosted metering are separately validated.
+
+
+## Measured local results — 24 Dec 2026
+
+CI run: https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51470374931
+
+### Primary Ticket replay
+
+| Metric | Result |
+|---|---:|
+| Rows Read | 8,510 |
+| Rows Written | 16,110 |
+| SQL statements | 4,865 |
+| Tickets closed | 150 |
+| Active executions remaining | 0 |
+| Active Batch memberships remaining | 0 |
+| Command receipts | 1,065 |
+| Attachment metadata rows | 300 |
+
+The replay includes 15 receipt replays and 15 stale-version conflict receipts. It uses one synthetic Batch per Ticket, which deliberately overstates Batch count relative to a trip that carries multiple Tickets.
+
+### Separate Work Packet DDL experiment
+
+The isolated Work Packet schema experiment replayed 150 Work Packets, 300 evidence links, and 300 attachment metadata rows in 15 waves of 10.
+
+| Work Packet component | Rows Read | Rows Written | SQL statements |
+|---|---:|---:|---:|
+| Packet insert + evidence links + submit | 1,350 | 2,100 | 600 |
+| Attachment metadata | 300 | 1,800 | 300 |
+
+The primary Ticket replay already counts 300 attachment metadata rows: 300 Reads / 1,500 Writes. To avoid double-counting those same rows, the combined measured subtotal adds the Work Packet packet/link/submit path and only the observed incremental attachment-index delta (300 additional Writes):
+
+| Combined measured subtotal | Rows Read | Rows Written |
+|---|---:|---:|
+| Primary Ticket replay + incremental Work Packet path | **9,860** | **18,510** |
+| Internal daily ceiling | 3,500,000 | 70,000 |
+| Share of internal ceiling | 0.28% | 26.44% |
+
+### Remaining measurement limitations
+
+- The Work Packet experiment adds composite indexes on Tickets and Executions. Their incremental daily index-maintenance cost is not included in the combined subtotal yet.
+- Work Packet DDL remains a separate experiment and is not integrated into the primary DDL.
+- Report Ticket-specific stages, verifier policy, recurring schedules, and catch-up are not implemented in the schema.
+- Attachment binary uploads, R2 transfer/storage/cleanup, actual Worker handlers, and IndexedDB-to-Worker transport are not measured.
+- KKH, SK24J, P2H, and other module DAU/activity are not supplied as concrete transaction volumes and are excluded.
+- Local D1-compatible metadata is not hosted D1 billing evidence.
+
+**Gate:** the measured Ticket + Work Packet subset is below the internal Rows Read/Written ceilings. Whole-system capacity remains **HOLD**, because the listed omissions and extra index costs are not yet included.
