@@ -1,4 +1,4 @@
-> **RECONCILED DISCOVERY DRAFT — NOT APPROVED FOR IMPLEMENTATION.** This document follows the Ticket-centric target architecture. Historical Ticket Group/PIC/Report Batch concepts have been removed from the operative requirements. Open verifier and schedule decisions are tracked in [the Open Policy Decision Register](../reviews/PT-TPB-OPEN-POLICY-DECISION-REGISTER.md).
+> **OWNER-APPROVED BUSINESS RULES — TECHNICAL IMPLEMENTATION INCOMPLETE.** Report is an independent Ticket Type. This document records approved verifier and recurring schedule policies; it does not imply the schema, Worker endpoints, or scheduler are implemented.
 
 # Report Ticket Specification — PT TPB Operational Management System
 
@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | PTTPB-REPORT-001 |
 | Version | 1.0 |
-| Status | Reconciled discovery draft — not yet approved for implementation |
+| Status | Owner-approved business rules; technical design/implementation incomplete |
 | Timezone | Asia/Makassar (WITA) |
 | Cost constraint | Rp0 mandatory recurring service cost |
 
@@ -39,7 +39,7 @@ Report is a Ticket Type in the common Ticket entity. There is no Ticket Group en
 | Request Date | Server-created timestamp |
 | Target Completion Date | Optional |
 | Creator | Authenticated user snapshot/reference |
-| Verifier | Must be an authorized internal user under the common Ticket verification permission model. Assignment timing and substitute rules remain unresolved; see POL-08 in the Open Policy Decision Register. |
+| Verifier | Must be an authorized internal user under the common Ticket verification permission model. Verifier is selected when the Ticket is created and must be an authorized Supervisor. The common Ticket verification flow applies. |
 | Processor | Assigned through common Ticket ownership/claim mechanism |
 
 Requestor is an external request contact, not automatically an application user. The internal verifier is not automatically the Requestor. Do not inherit a verifier from a group or from the Requestor. Creator may be Technician, Supervisor, Manager, or Superuser.
@@ -50,7 +50,7 @@ Requestor is an external request contact, not automatically an application user.
 - **Weekly:** explicit start and end date for one calendar week; canonical week is Monday through Sunday.
 - **Monthly:** explicit month and year; period is the full calendar month.
 - **Custom:** explicit start and end date; end must not precede start.
-- All period boundaries and scheduler decisions use Asia/Makassar (WITA), never the device's local timezone.
+- All period boundaries and scheduler decisions use Asia/Makassar (WITA), never the device's local timezone. Displayed times are WITA; timestamps are stored as UTC instants.
 - Store normalized period start/end and display type-specific labels. Do not infer a period from free-text title.
 
 ## 5. Workflow and output
@@ -63,13 +63,13 @@ Report Ticket uses the common Ticket Status lifecycle: QUEUED, IN_PROGRESS, PEND
 
 Report work stages do not replace or create Ticket Status values. Completion validation requires at least one final output file or external link. Supported output types: XLSX, PDF, DOCX, CSV, image, or link. File uploads use the application's private evidence/storage rules. An external link is only a reference: the application validates its syntax but does not host, secure, or guarantee continued access to the remote resource.
 
-After Complete Work, automatic validation runs before AWAITING_VERIFICATION. Only an internal user authorized by the common Ticket verification permission model may accept and close, or return the Ticket to REVISION with reason and rejected item(s). The identity and assignment timing of that verifier remain an explicit owner decision (POL-08); do not assume a group-level verifier or automatically grant verification to the creator. Revision returns work to the normal claim/execution flow; CLOSED remains immutable in normal workflow.
+After Complete Work, automatic validation runs before AWAITING_VERIFICATION. Only an internal user authorized by the common Ticket verification permission model may accept and close, or return the Ticket to REVISION with reason and rejected item(s). The verifier is selected at Ticket creation and must have authorized Supervisor verification permission; creator status alone does not grant verification. Revision returns work to the normal claim/execution flow; CLOSED remains immutable in normal workflow.
 
 ## 6. Permissions and scope
 
 - All four active system roles may create a Report Ticket: Technician, Supervisor, Manager, Superuser.
 - Any user with Processor capability and required data/location scope may process a Report Ticket, including Technician.
-- Verification is a separate permission from creation and processing. Only an internal active user with explicit verify permission may verify. Creation permission alone never grants verification. Whether verifier must differ from executor remains subject to the common separation-of-duty policy.
+- Verification is a separate permission from creation and processing. Only an internal active user with explicit verify permission may verify. Creation permission alone never grants verification. The verifier follows the common Supervisor authorization rules.
 - Superuser manages schedules and may cancel a Report Ticket with mandatory reason.
 - Report visibility follows authorized data scope. Location-linked reports follow Location scope. Internal/cross-location reports require explicit scope. Superuser has global scope.
 - Standard report export permission is separate from Report Ticket create/process permission. Technician remains denied standard data exports unless separately authorized by a future owner decision.
@@ -80,21 +80,21 @@ A Report Ticket is created independently and is not attached to a Mobilization B
 
 ## 8. Automatic recurring Ticket schedules
 
-Superuser can create, edit, activate, pause, and deactivate a schedule. MVP frequencies are Daily, Weekly, Monthly. Custom scheduled Reports are out of scope.
+The authenticated Ticket Creator owns and manages their schedule. Superuser may administer schedules under global administrative permissions. MVP frequencies are Daily, Weekly, Monthly. Custom scheduled Reports are out of scope.
 
-Schedule fields: Schedule ID and Name; Report Type and Title Template; Frequency; selected weekdays for Daily; Lead Time in calendar days before Reporting Period starts; Start Date and optional End Date; Requestor Name and optional Contact; Request Source; Report Scope; verifier assignment policy (unresolved, POL-08); optional Default Processor; Active/Paused/Inactive status; configuration version.
+Schedule fields: Schedule ID and Name; Report Type and Title Template; Frequency; Start Date and optional End Date; Requestor Name and optional Contact; Request Source; Report Scope; Ticket Creator as schedule owner; required Supervisor verifier selected at schedule creation; optional Default Processor; Active/Paused/Inactive status; immutable configuration version.
 
-Daily schedule creates one Ticket for each selected weekday only. Weekdays use ISO values 1=Monday through 7=Sunday. At least one day is required. Default is Monday–Friday; Superuser may select all seven days or any subset. Weekly schedule creates one Ticket per Monday–Sunday reporting week. Monthly schedule creates one Ticket per calendar month. Lead Time determines when the Ticket is generated before the period begins.
+Daily schedule creates one Ticket for every calendar day, Monday through Sunday. There is no weekday exclusion. Weekly schedule creates one Ticket per Monday–Sunday reporting week. Monthly schedule creates one Ticket per calendar month. The scheduler runs at 00:00 WITA (`Asia/Makassar`). A schedule created or activated at any time before the current reporting period ends may generate the current period Ticket immediately. New periods are generated at their WITA boundary.
 
-Each generated Ticket enters Queued; it is never auto-claimed, started, documented, completed, or closed. Processor may be preset or left unassigned for normal Claim. Do not assign a verifier from schedule configuration until POL-08 is approved.
+Each generated Ticket enters Queued; it is never auto-claimed, started, documented, completed, or closed. Processor may be preset or left unassigned for normal Claim. Snapshot the selected Supervisor verifier on each generated Ticket.
 
 Idempotency key is Schedule ID + normalized Reporting Period; at most one generated Ticket per schedule and period. A manual matching Ticket only produces a warning; it does not suppress a scheduled Ticket. If a previous period's Ticket remains unfinished, the next period's Ticket is still generated.
 
 Pausing/deactivating stops future generation but does not delete issued Tickets. Deleting a schedule means soft deactivation. Configuration changes affect future Tickets only. Every generated Ticket snapshots schedule ID, schedule version, selected weekdays, and relevant configuration values; prior Tickets never mutate when a schedule changes.
 
-Missed scheduler runs use controlled catch-up for every missed eligible period, with a bounded batch per run, audit, and Superuser notification. Retries must be idempotent. Failed generation is logged and reported to Superuser; it must not create duplicate Tickets or consume a reference without successful Ticket creation.
+Missed periods are skipped; there is no catch-up/backfill. Failed generation may be retried only for the same current eligible period and must be idempotent. A unique `(schedule_id, normalized_period_start, normalized_period_end)` key prevents duplicate generation.
 
-In-app notifications are MVP. Notify the designated authorized verifier (once its assignment policy is approved) and Superuser when a scheduled Ticket is generated; notify Processor when assigned/claimed. Remind the authorized verifier and Superuser about outstanding upcoming/overdue scheduled work. WhatsApp/email automation is out of scope.
+In-app notifications are MVP. Notify the selected Supervisor verifier and schedule owner when a scheduled Ticket is generated; notify Processor when assigned/claimed. Remind the authorized verifier and Superuser about outstanding upcoming/overdue scheduled work. WhatsApp/email automation is out of scope.
 
 ## 9. Data and integrity rules
 
@@ -109,7 +109,7 @@ In-app notifications are MVP. Notify the designated authorized verifier (once it
 
 ## 10. MVP scope
 
-**Included in the reconciled discovery scope:** independent manual Report Ticket, four report categories, three Report progress stages, documentation, final output file/link, authorized Ticket verification, daily/weekly/monthly recurring schedules, weekday selection for Daily, schedule version history, catch-up/retry/idempotency, audit, and in-app notifications. No Report-only Mobilization Batch.
+**Included in the reconciled discovery scope:** independent manual Report Ticket, four report categories, three Report progress stages, documentation, final output file/link, authorized Ticket verification, daily/weekly/monthly recurring schedules, weekday selection for Daily, schedule version history, skip-missed-period/idempotency, audit, and in-app notifications. No Report-only Mobilization Batch.
 
 **Excluded:** automatic report authoring/analytics, WhatsApp/email delivery automation, Customer PIC Master Data integration for Requestor, Custom recurring schedules, AI report writing, and a dedicated Report analytics dashboard.
 

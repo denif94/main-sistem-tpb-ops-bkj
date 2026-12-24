@@ -1,6 +1,6 @@
 # PT TPB Implementation Audit Tracker
 
-**Date:** 2026-12-23  
+**Date:** 2026-12-24  
 **Repository:** denif94/main-sistem-tpb-ops-bkj  
 **Audit branch:** fix/phase-1-timestamp-units  
 **Status:** Technical audit findings consolidated; production gate remains HOLD.
@@ -51,25 +51,27 @@ A local Workers D1-compatible pass is not hosted Cloudflare D1 evidence. A local
 
 ### 4. Command receipt and event retention
 
-**Result: Policy gap identified; no destructive retention policy invented.**
+**Owner policy approved; implementation incomplete.**
 
-- DDL enforces unique idempotency receipts by actor, device, and command ID.
-- An index on receipt creation time supports future retention/archival scans.
-- No retention duration or archive/compaction implementation exists.
-- Deleting a receipt while an offline client may still retry could allow an old command to be re-executed or lose its canonical replay result.
+- Full canonical response detail: 30 days.
+- Permanent compact tombstone preserves actor, device, command ID/type, payload hash, outcome, and entity identity/version.
+- Encrypted full database backup to Google Drive is required daily.
+- Receipt compaction remains disabled until backup integrity is verified and a restore test passes.
+- Append-only Ticket, Batch, device, and security events are not covered by the 30-day receipt rule.
 
-**Required policy input:** maximum offline retry/recovery window and legal/business retention requirements. Until approved, do not automatically delete receipts or append-only business events. A future archive must preserve idempotency semantics for commands that may still be retried.
+**Remaining technical gates:** Google Drive OAuth/service configuration, backup export/encryption format, key custody, versioning, integrity checks, failure alerts, restore automation, and guarded compaction tests.
 
 ### 5. Ticket and Batch human-reference allocation
 
-**Result: Schema gap confirmed; allocation format/policy remains unresolved.**
+**Owner policy approved; end-to-end API integration incomplete.**
 
-- ticket_ref and batch_ref are nullable and unique when populated.
-- No allocator exists in the current Ticket-centric DDL.
-- The old reference_sequences mechanism belongs to the legacy Group-centric POC and is not a valid allocator for the redesigned model.
-- Reference format, scope/partition, offline allocation behavior, and gap policy are unresolved.
+- Separate sequential streams: `TPB-TKT-YYYY-NNNNNN` and `TPB-MOB-YYYY-NNNNNN`.
+- References are generated and saved by the online server only; offline allocation is prohibited.
+- Internal opaque IDs remain canonical.
+- The DDL now includes year-scoped sequence storage and a tested allocation utility. Ticket/Batch create endpoints do not yet consume it.
+- Sequence gaps after failed allocations are allowed; numbers must never be reused.
 
-**Required policy input:** confirm whether human-readable references are required at creation, and approve the format/scope and offline behavior. Do not copy the legacy Group allocator into the Ticket-centric system. Internal opaque IDs remain the canonical technical keys.
+**Remaining gate:** connect the allocator to atomic online Ticket/Batch create commands and test year rollover, concurrency, retries, and failed creates.
 
 ### 6. Offline, identity, and application security
 
@@ -84,16 +86,16 @@ Implemented/tested locally:
 - Worker sync/device routes disabled by default unless explicit flags are enabled.
 
 Open risks/gates, not proven deployed exploits:
-- No lost-passphrase recovery/escrow; encrypted local work may become unrecoverable.
-- A device that is offline may continue unlocking local data after server-side revocation.
+- Recovery uses a user-held secret; physical Android recovery flow remains untested.
+- Offline device revocation cannot immediately lock a disconnected device.
 - Device ID is not cryptographic proof-of-possession.
-- No approved maximum offline unlock/authorization lease.
+- Authorization lease is 24 hours; expiry must block new offline work but preserve unsynced encrypted work and permit safe sync/revalidation.
 - PBKDF2 latency not benchmarked on physical Android.
 - CSP, XSS controls, dependency security review, and production token-storage review are not implemented/proven.
 - No real Firebase project/JWKS integration test; current token tests use synthetic keys.
 - No first-Superuser bootstrap or complete device-management UI.
 
-**Required policy/input:** unlock secret issuance/recovery, offline lease duration, device replacement/lost-device process, and physical Android test devices. Do not claim production-grade offline security from local encryption tests alone.
+**Remaining technical gates:** secure recovery-secret enrollment/recovery UI, device replacement/lost-device workflow, real Firebase integration, CSP/XSS/dependency review, and physical Android validation. Do not claim production-grade offline security from local encryption tests alone.
 
 ### 7. Whole-system D1/R2/Workers capacity
 
@@ -134,9 +136,9 @@ The seven audit groups have been reviewed. Some technical gaps were mitigated on
 
 ## Additional reconciliation finding — Report Ticket and open policy decisions
 
-The Report Ticket discovery document is correctly marked as requiring Ticket-centric reconciliation, but its body still contains Ticket Group, Group PIC, and Report-only Batch requirements. These are not implementable as written under the current baseline. Report is a Ticket Type; a Mobilization Batch represents a physical trip, not a generic report container. Preserve requestor snapshots, reporting periods, three Report work stages, output evidence, and recurring schedule concepts, but define verifier assignment and schedule ownership against the Ticket-centric model before implementation.
+The Report Ticket specification now reflects owner-approved Ticket-centric business rules: Report is independent; Supervisor verifier is selected at creation; Ticket Creator owns the schedule; recurring generation is at 00:00 WITA every calendar day; missed periods are skipped without catch-up. Report detail/schedule schema and Worker generation endpoints remain technical gaps.
 
-An owner-review register has been added at [PT-TPB-OPEN-POLICY-DECISION-REGISTER.md](PT-TPB-OPEN-POLICY-DECISION-REGISTER.md). It records recommendations—not owner approvals—for references, receipt/event retention, offline key recovery and lease, stuck-claim recovery, SLA, competency matrix, and Report Ticket verifier/schedule behavior.
+An owner-approved policy register is maintained at [PT-TPB-OPEN-POLICY-DECISION-REGISTER.md](PT-TPB-OPEN-POLICY-DECISION-REGISTER.md). Business decisions are complete; remaining items are engineering implementation and validation.
 
 This is an additional cross-document finding beyond the original seven groups. It does not change the production HOLD decision.
 
@@ -145,7 +147,7 @@ This is an additional cross-document finding beyond the original seven groups. I
 
 The discovery specification has been revised to remove operative Ticket Group, Group PIC inheritance, and Report-only Mobilization Batch assumptions. It now defines Report as an independent Ticket Type, preserves Requestor as an external snapshot, and leaves verifier assignment explicitly open under POL-08. Recurring schedule verifier assignment is also blocked pending that policy decision.
 
-**Not yet implementation-ready:** the current ERD/DDL and Ticket-centric API contract do not define the complete Report-specific request fields, normalized reporting period, versioned schedule, idempotent schedule-period generation, or report-output evidence validation contract. The revised document is therefore a reconciled discovery draft only—not a complete schema/API design or approval to implement. These must be designed and tested as a separate work packet after owner decisions on verifier assignment, schedule ownership, catch-up limits, and retention.
+**Not yet implementation-ready:** Report-specific request fields, normalized reporting period storage, versioned schedule tables, idempotent schedule-period generation, and report-output evidence validation are not yet implemented. Business rules are approved; these engineering components must be designed, implemented, and tested.
 
 The prior Report discovery acceptance criteria that imply Ticket Group or PIC verification are superseded by the reconciled specification. Do not implement the old acceptance criteria.
 
@@ -247,8 +249,15 @@ The owner approved POL-01 through POL-10 in `PT-TPB-OPEN-POLICY-DECISION-REGISTE
 - No automatic SLA in MVP.
 - Competency Matrix calculations/gates and in-app occupational-safety workflows are explicitly deferred from MVP. This does not waive legal/company field-safety duties; operational safety remains managed outside the application for this release.
 - Report verifier is selected at Ticket creation and follows the common Ticket verification flow.
-- Recurring Reports are automatic, daily, WITA-based, owned by the Ticket Creator, with a Supervisor verifier; missed periods are skipped without catch-up.
+- Recurring Reports generate at 00:00 WITA, cover every calendar day, are owned by Ticket Creator, and use a Supervisor verifier selected at schedule creation; missed periods are skipped without catch-up.
 
-**New critical implementation gate:** POL-10 day-boundary processing must be atomic, idempotent, and auditable. It must end active Execution/release active Claim consistently, preserve Execution history and unsynced local evidence, and prevent late sync from silently restoring stale active status. Unclaimed QUEUED, already-PENDING, AWAITING_VERIFICATION, CLOSED, and CANCELLED Tickets are not changed by the boundary job.
+**New critical implementation gate:** POL-10 day-boundary processing must be atomic, idempotent, and auditable. It must end active Execution/release active Claim consistently, preserve Execution history and unsynced local evidence, and prevent late sync from silently restoring stale active status. Unclaimed QUEUED, already-PENDING, AWAITING_VERIFICATION, CLOSED, and CANCELLED Tickets are not changed. Claimed QUEUED (not started) and IN_PROGRESS (active Execution) Tickets are included. Batch state/membership is not automatically changed; PIC/Supervisor closes the Batch.
 
 These are approved policy inputs only. They do not change the audit conclusion: production remains **HOLD** until implementation, end-to-end tests, security review, backup/restore validation, and capacity gates pass.
+
+
+## Implementation stage opened — 2026-12-24
+
+Implemented on this branch: WITA time utility, 00:00 WITA daily scheduler for claimed QUEUED and active IN_PROGRESS Tickets, per-Ticket system job idempotency/audit, year-scoped reference sequence storage/utility, and removal of competency/safety schema and claim benchmark from MVP.
+
+Still blocked/incomplete: recurring Report schedule/detail schema and generation Worker; Google Drive OAuth, encrypted backup/export/verification/restore; receipt compaction (must remain disabled); online Ticket/Batch create endpoints consuming reference allocator; full end-to-end and physical Android security tests. Production remains HOLD.

@@ -1,7 +1,7 @@
 # PT TPB API Target Contract — Ticket-Centric and Offline Sync v0.1
 
-**Status:** Draft for architecture alignment; not approved for production implementation.  
-**Branch:** `architecture/pttpb-redesign-stage-1`  
+**Status:** Owner-approved business policy baseline; API implementation remains incomplete and production HOLD.  
+**Branch:** `fix/phase-1-timestamp-units`  
 **Supersedes:** Ticket Group, Group Claim, and Group-centric offline-sync portions of `docs/api/API-SPECIFICATION.md`.  
 **Related:** Architecture Redesign Stage 1 v0.3, DDL Draft v0.1, Work Packet Data Model v0.1, Offline Sync Protocol v0.2, R2 Attachment Protocol v0.1.
 
@@ -31,7 +31,7 @@ Required headers for protected requests:
 
 Common success metadata:
 - `request_id`
-- `server_time` (UTC ISO 8601)
+- `server_time` (UTC ISO 8601 instant); clients must display it in WITA.
 - resulting `entity_version` where applicable.
 
 Common error envelope:
@@ -53,7 +53,15 @@ HTTP semantics:
 
 Never return database internals, stack traces, secrets, encryption keys, or private R2 credentials.
 
-## 3. Authentication and device endpoints
+## 3. Operational timezone
+
+- The only business timezone is WITA / `Asia/Makassar`.
+- Persist timestamps as UTC epoch milliseconds or equivalent unambiguous UTC instants.
+- Convert every user-facing date/time and every business calendar calculation explicitly through `Asia/Makassar`.
+- Browser/device timezone settings must not change business dates, scheduler boundaries, or displayed times.
+- Daily automatic PENDING and recurring Report generation run at 00:00 WITA (16:00 UTC on the preceding date).
+
+## 4. Authentication and device endpoints
 
 | Method and path | Purpose | Access |
 |---|---|---|
@@ -95,7 +103,7 @@ Queue contract:
 - Backend always enforces actionable statuses (`REVISION`, `QUEUED`, `PENDING`) and the actor's authorized Work Location scope.
 - No automatic business sorting. Stable keyset pagination is required.
 - Page size is 10.
-- Recommendation query is explicit, scoped to the same Customer and exact Work Location plus team/skill/priority authorization, and returns at most 20 candidates per request. No polling or page-load recommendation query.
+- Recommendation query is explicit, scoped to the same Customer and exact Work Location plus team/priority authorization, and returns at most 20 candidates per request. No polling or page-load recommendation query.
 
 Ticket lifecycle:
 - `QUEUED → IN_PROGRESS → PENDING` or `AWAITING_VERIFICATION`.
@@ -110,7 +118,7 @@ Claim and execution:
 - Each Ticket has at most one active claim and one active execution owner.
 - Supervisor dispatch records actor and assignee separately; it is not impersonation.
 - A Technician cannot execute another Technician's claimed Ticket merely because they share a team. Reassignment must be explicit and audited.
-- Server rechecks active user, role, Team Membership, Work Location Scope, competency requirements, Ticket status/version, and active claim at commit.
+- Server rechecks active user, role, Team Membership, Work Location Scope, Ticket status/version, and active claim at commit.
 
 ## 5. Mobilization Batch endpoints
 
@@ -164,7 +172,7 @@ Server processing per command:
 2. Look up `command_receipts` by actor + device + command ID.
 3. Same command ID and same payload hash returns the original stored result without repeating writes/events.
 4. Same command ID with a different payload hash returns `IDEMPOTENCY_KEY_REUSED`.
-5. Validate Ticket state/version, active claim/executor, role/scope, competency, payload schema, and evidence references.
+5. Validate Ticket state/version, active claim/executor, role/scope, payload schema, and evidence references.
 6. Apply one Ticket command atomically; do not make the whole request all-or-nothing across unrelated Tickets.
 7. Persist receipt and meaningful audit/event rows in the same transaction as accepted changes.
 8. Return a per-command result and canonical Ticket version/status.
@@ -219,14 +227,13 @@ Whole-system internal D1 ceiling remains 3.5M Rows Read/day and 70K Rows Written
 
 1. Maximum `/sync/commands` batch size and per-command payload size.
 2. Incremental change-feed cursor design and retention.
-3. Maximum offline authorization/unlock duration and behavior after device revocation.
-4. Superuser recovery grace period for abandoned claims/executions.
-5. Required mobilization evidence (GPS/odometer/photo/none).
-6. Competency matrix and approved Ticket Type requirements.
-7. Maximum attachment bytes and allowed media types.
-8. R2 orphan cleanup grace period and deletion authority.
-9. Receipt/event retention and archival policy.
-10. Whether worker completion may be submitted from offline outbox or requires an online submit action after work data has synced.
+3. Actual Worker endpoints for Ticket create/claim/start/submit/verify and Mobilization Batch lifecycle.
+4. Daily automatic PENDING cron integration and late-sync conflict handling.
+5. Report-specific schema, versioned recurring schedule, and idempotent generation Worker.
+6. Google Drive OAuth/service authorization, backup export/encryption, key custody, and verified restore.
+7. Guarded 30-day receipt response compaction; append-only event retention remains separate.
+8. Maximum attachment bytes/media types and R2 orphan cleanup/retention/deletion authority.
+9. Firebase production integration, browser-to-Worker sync transport, and physical Android validation.
 
 ## 10. Migration and compatibility warning
 
