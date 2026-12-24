@@ -237,3 +237,19 @@ Architecture v2 is accepted only when:
 9. The final architecture consistency audit passes.
 
 **End of Architecture Specification v2.0**
+
+
+## Binding Architecture Addendum (2026-12-24)
+
+The final domain and workflow rules are in [Final Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md), [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) and [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md). These supersede the open bullet list in Section 17 where covered.
+
+Architecture invariants:
+- No Vehicle Master; Vehicle ID may repeat and is not globally unique.
+- Customer Master has no combined dismantle-history field; dismantle is a linked transaction history.
+- Six Ticket work stages and two Batch physical mobilization activities are distinct.
+- Operational evidence is stage-photo based; Report evidence is document/source based.
+- Batch trip evidence is outbound/return photo only; no GPS/odometer collection.
+- Manager is monitoring/reporting only; no claim, execution or verification.
+- Ticket cancellation is Superuser-executed only; requests from other roles are separate non-terminal records.
+- Daily/weekly/monthly report generation at 00:00 WITA covers the just-completed period; no backfill.
+- Backup A applies: encrypted daily Google Drive backup, 30-day full receipt payload, permanent idempotency tombstone; compaction disabled until isolated restore is RESTORE_VERIFIED.
