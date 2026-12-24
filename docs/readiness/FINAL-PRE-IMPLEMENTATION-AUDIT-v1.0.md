@@ -59,7 +59,7 @@ The audit identified and requires these corrections to be reflected in the curre
 - Current preparation work is documentation-only.
 - Existing POC remains experimental; it is not the final production application.
 - No production data migration, production DDL, frontend, core business module, hosted deployment, KKH integration or paid service is authorized.
-- The documentation branch must be checked against main, validated, and merged through a documentation-only pull request.
+- The documentation-only PR #2 was merged to main. Subsequent repository-wide reconciliation and AI handoff updates are recorded in the repository document register and test evidence register.
 - Main must not receive application source-code changes as part of this preparation update.
 
 ## 5. Audit checks and current result
@@ -75,7 +75,7 @@ The audit identified and requires these corrections to be reflected in the curre
 | Role/cancellation policy | PASS at specification level | Final Decisions v1.0 |
 | Report period and no-backfill | PASS at specification level | Final Decisions v1.0 |
 | Backup policy | PASS as requirement | Real Drive upload/restore not proven |
-| OpenAPI syntax/schema validation | PASS at lint level | Redocly minimal lint passed in main Actions run 51542614476 on commit 9cc756b35e7d5fc6ff4759ab0253175dc811ed3e; full semantic contract tests remain pending |
+| OpenAPI syntax/schema validation | PASS at lint level | Redocly OpenAPI 3.1 lint passed in documentation Actions run #116 (51545175272) on commit 73a912270bd7cde623c46d0367985f12c982b569; full semantic contract tests remain pending |
 | D1 atomicity/concurrency | NOT PROVEN | No final reproducible test evidence inspected |
 | Whole-system D1/R2/Workers quota simulation | NOT PROVEN | Must measure with 30% reserve |
 | R2 integrity/retry/orphan cleanup | NOT PROVEN | Must run isolated provider POC |
