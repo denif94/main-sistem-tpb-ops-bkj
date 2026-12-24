@@ -216,3 +216,12 @@ The following final decisions supersede the “Items intentionally not frozen”
 - Ticket cancellation is a Superuser-executed online command only; other roles may submit a cancellation request with a reason.
 - The selected Supervisor must be independent of the Ticket creator and execution owner. No self-verification.
 See [Work Stage/Evidence v1.0](WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md) and [Final Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md).
+
+
+
+## Cancellation Visibility and Deletion
+
+- CANCELLED Tickets remain visible in the authorized Closed/History list with status CANCELLED.
+- No application UI or API hard-delete operation exists for Tickets.
+- Permanent deletion is database maintenance only, outside normal workflows, and subject to retention, backup, legal/company policy and audit.
+
