@@ -42,6 +42,17 @@ This matrix prevents a requirement from being implemented without a defined desi
 | REQ-029 | No KKH changes or dependency | PRD v2; DEC-002 | System context diagram | INTEGRATION-ISOLATION-* | Constraint |
 | REQ-030 | UI language English and WITA/IDR formatting | PRD v2; DEC-022/038 | UI terminology and formatting spec | UI-LOCALIZATION-* | Spec pending |
 
+| REQ-031 | Secure account provisioning and credential reset | DEC-OPEN-001; Threat Model | Auth ADR / provisioning flow | AUTH-PROVISION-* | Owner decision pending |
+| REQ-032 | WITA business date and daily Pending scheduler | DEC-020/022 | Scheduler contract | PENDING-BOUNDARY-* | Partial prototype; proof pending |
+| REQ-033 | 24-hour offline authorization lease | DEC-026 | Offline security protocol | OFFLINE-LEASE-* | Design/proof pending |
+| REQ-034 | 30-day receipt detail + permanent idempotency tombstone | DEC-029 | Receipt retention policy | RECEIPT-RETENTION-* | Partial prototype; proof pending |
+| REQ-035 | Daily external backup and restore-verified compaction guard | DEC-030 | Backup/retention ADR | BACKUP-RESTORE-* | Not proven |
+| REQ-036 | Recurring Report Ticket only current period, no backfill | DEC-037 | Report schedule contract | REPORT-CURRENT-PERIOD-* | Partial scheduler prototype |
+| REQ-037 | Batch PIC defaults to creator; Supervisor may reassign | DEC-015 | Batch command/API contract | BATCH-PIC-* | Spec pending |
+| REQ-038 | No Competency Matrix gating in MVP | DEC-039 | Architecture and query contract | NO-COMPETENCY-GATE-* | Spec rule |
+| REQ-039 | Required stage photos are reviewed directly; no automatic scoring | DEC-032 | Work Stage/Evidence Matrix | EVIDENCE-REVIEW-* | Stage matrix pending |
+| REQ-040 | Report Ticket cannot be member of physical Mobilization Batch | PRD v2; DEC-006/008 | ERD + Batch API | REPORT-NO-BATCH-* | Drafted |
+
 ## Test design requirements
 
 Every planned test group must include, where relevant:
