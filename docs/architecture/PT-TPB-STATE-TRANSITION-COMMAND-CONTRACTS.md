@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 **SUPERSEDED DRAFT — NOT CURRENT STATE-MACHINE AUTHORITY.** This draft contains older Team/Competency, dispatch, Batch, and cancellation assumptions. Use [Ticket/Batch State Machine v2.0](../workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) and [Decision Register](../readiness/OPEN-DECISIONS-AND-ASSUMPTIONS.md).
 
 # PT TPB Operational System — State-Transition Matrix & Command Contracts
