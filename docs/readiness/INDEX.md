@@ -13,12 +13,17 @@
 | Area | Current document | Status |
 |---|---|---|
 | Product | [PRD v2.0](../product/PRD-v2.0.md) | Consolidated draft; owner review |
+| Product workflows | [Use-Case Catalogue v0.1](../product/USE-CASE-CATALOGUE-v0.1.md) | Initial role-based use cases |
+| UX | [UI/UX Specification v0.1](../product/UI-UX-SPECIFICATION-v0.1.md) | Screen inventory/wireframes; owner review |
 | Architecture | [Architecture v2.0](../architecture/ARCHITECTURE-SPECIFICATION-v2.0.md) | Draft; proof required |
 | Data | [Data Dictionary/ERD v2.0](../data/DATA-DICTIONARY-ERD-v2.0.md) | Logical draft; not DDL |
+| Workflow evidence | [Work Stage/Evidence v0.1](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v0.1.md) | Stage catalogue and photo matrix not frozen |
+| Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Consolidated draft |
 | Ticket/Batch workflow | [State Machine v2.0](../workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) | Draft; open decisions |
 | Work stages/evidence | [Evidence Specification v0.1](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v0.1.md) | Partial; stage catalogue not frozen |
 | Report Ticket | [Report Ticket v2.0](../workflow/REPORT-TICKET-SPECIFICATION-v2.0.md) | Consolidated draft |
 | API | [API Contract v1.0](../api/API-CONTRACT-v1.0.md) | Endpoint/semantic draft; JSON schemas incomplete |
+| Security | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Initial threat model; review pending |
 | Permissions | [Permission Matrix v2.0](../security/PERMISSION-MATRIX-v2.0.md) | Draft; role decisions open |
 | Security | [Threat Model v0.1](../security/THREAT-MODEL-v0.1.md) | Initial draft |
 | UI/UX | [UI/UX Specification v0.1](../product/UI-UX-SPECIFICATION-v0.1.md) | Screen inventory/wireframes; owner review |
@@ -26,6 +31,8 @@
 | Technical feasibility | [POC Plan v2.0](../technical/TECHNICAL-PROOF-OF-CONCEPT-v2.0.md) | Plan only; experiments not all passed |
 | Migration | [Migration Plan v2.0](../migration/DATA-MIGRATION-PLAN-v2.0.md) | Plan; source inventory absent |
 | Operations | [Deployment/Recovery v2.0](../operations/DEPLOYMENT-AND-RECOVERY-PLAN-v2.0.md) | Plan; restore proof absent |
+| Migration | [Migration Plan v2.0](../migration/DATA-MIGRATION-PLAN-v2.0.md) | Plan; source inventory absent |
+| Implementation roadmap | [Roadmap v2.0](../implementation/IMPLEMENTATION-ROADMAP-v2.0.md) | Preparation-first; build hold |
 
 ## 3. Authority hierarchy
 
