@@ -78,10 +78,9 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     const names = new Set(tables.results.map((row) => row.name));
     for (const name of [
       "customers", "work_locations", "users", "teams", "team_memberships",
-      "user_location_scopes", "ticket_types", "skills", "ticket_skill_requirements",
-      "user_skills", "tickets", "ticket_claims", "ticket_executions",
+      "user_location_scopes", "ticket_types", "tickets", "ticket_claims", "ticket_executions",
       "mobilization_batches", "mobilization_ticket_memberships", "ticket_events",
-      "mobilization_events", "attachments", "devices", "device_events", "command_receipts"
+      "mobilization_events", "attachments", "devices", "device_events", "command_receipts", "system_job_receipts", "reference_sequences"
     ]) expect(names.has(name), "missing table " + name).toBe(true);
     expect(names.has("ticket_groups")).toBe(false);
     const count = await db.prepare("SELECT COUNT(*) AS n FROM tickets").first();
@@ -251,10 +250,10 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
     await expect(run(receiptSql, ["r3", "u-device-receipt", "dev1", "cmd-invalid-hash", "CLAIM", "g".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 73])).rejects.toThrow();
     await expect(run(receiptSql, ["r4", "u-device-receipt", "dev1", "cmd-uppercase-hash", "CLAIM", "A".repeat(64), "ACCEPTED", "TICKET", "t0001", "{}", 74])).rejects.toThrow();
 
-    const attachmentSql = "INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
-    await expect(run(attachmentSql, ["att-invalid-hash", "t0001", null, "u1", "WORK_EVIDENCE", null, "z".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 75, null])).rejects.toThrow();
-    await expect(run(attachmentSql, ["att-uppercase-hash", "t0001", null, "u1", "WORK_EVIDENCE", null, "B".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 76, null])).rejects.toThrow();
-    await run(attachmentSql, ["att-valid-hash", "t0001", null, "u1", "WORK_EVIDENCE", null, "b".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 77, null]);
+    const attachmentSql = "INSERT INTO attachments (attachment_id, ticket_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
+    await expect(run(attachmentSql, ["att-invalid-hash", "t0001", "u1", "WORK_EVIDENCE", null, "z".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 75, null])).rejects.toThrow();
+    await expect(run(attachmentSql, ["att-uppercase-hash", "t0001", "u1", "WORK_EVIDENCE", null, "B".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 76, null])).rejects.toThrow();
+    await run(attachmentSql, ["att-valid-hash", "t0001", "u1", "WORK_EVIDENCE", null, "b".repeat(64), 10, "image/jpeg", "LOCAL_PENDING", 77, null]);
   });
 
   it("rejects Batch membership when Customer or exact Work Location differs", async () => {
@@ -423,7 +422,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       fixture: { tickets: 10000, workLocations: 20 },
       recommendationQuery: { rowsRead, rowsWritten, plan: planText },
       additionalFixtureRowsWrittenIncludingIndexes: insertedRowsWritten,
-      note: "Candidate ordering benchmark only; authorization, skill eligibility, active-claim filtering, and command writes are not yet included."
+      note: "Candidate ordering benchmark only; authorization, active-claim filtering, and command writes are not yet included."
     }));
   });
 
@@ -531,7 +530,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       fixture: { tickets: 100000, workLocations: 20 },
       recommendationQuery: { rowsRead, rowsWritten: Number(result.meta?.rows_written ?? NaN), plan: planText },
       additionalFixtureRowsWrittenIncludingIndexes: insertedRowsWritten,
-      note: "Query-only scale benchmark; no authorization, competency, claim/execution checks, command receipts, audit writes, or other modules."
+      note: "Query-only scale benchmark; no authorization, claim/execution checks, command receipts, audit writes, or other modules."
     }));
   });
 
@@ -1293,193 +1292,18 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       cases: cases.map((item, i) => ({ actor: item.id, expected: i === 7 ? "ALLOW" : "DENY", actual: outcomes[i] === 1 ? "ALLOW" : "DENY" })),
       successfulClaims: Number(activeClaims.n),
       deniedClaims: outcomes.filter(value => value === 0).length,
-      limitation: "tests SQL role/status/effective-date/team/location predicates only; not session authentication, supervisor dispatch, competency, or full Worker handlers"
+      limitation: "tests SQL role/status/effective-date/team/location predicates only; not session authentication, supervisor dispatch, or full Worker handlers"
     }));
   });
 
-  it("enforces verified competency requirements and benchmarks a candidate user-skill index", async () => {
-    const now = 6000000;
-    const actors = [
-      "skill-missing", "skill-pending", "skill-expired", "skill-low",
-      "skill-rejected", "skill-valid", "skill-expired-policy", "skill-optional",
-      "skill-inactive-policy"
-    ];
-
-    await db.batch([
-      db.prepare("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)")
-        .bind("type2", "TYPE-2", "Expired Requirement Type", "ACTIVE", now, now),
-      db.prepare("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)")
-        .bind("type3", "TYPE-3", "Optional Requirement Type", "ACTIVE", now, now),
-      db.prepare("INSERT INTO ticket_types (ticket_type_id, type_code, type_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)")
-        .bind("type4", "TYPE-4", "Inactive Skill Requirement Type", "ACTIVE", now, now),
-      ...[
-        ["skill-gps", "GPS Installation", "ACTIVE"],
-        ["skill-electrical", "Electrical Safety", "ACTIVE"],
-        ["skill-expired-policy", "Expired Policy Skill", "ACTIVE"],
-        ["skill-optional", "Optional Skill", "ACTIVE"],
-        ["skill-inactive", "Retired Skill", "INACTIVE"]
-      ].map(([id, name, status]) => db.prepare(
-        "INSERT INTO skills (skill_id, skill_code, skill_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)"
-      ).bind(id, id.toUpperCase(), name, status, now, now))
-    ]);
-
-    await db.batch([
-      db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind("req-gps", "type1", "skill-gps", 2, 1, now - 10, null, "u1", now),
-      db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind("req-electrical", "type1", "skill-electrical", 1, 1, now - 10, null, "u1", now),
-      db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind("req-expired-policy", "type2", "skill-expired-policy", 1, 1, now - 10, now, "u1", now),
-      db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind("req-optional", "type3", "skill-optional", 1, 0, now - 10, null, "u1", now),
-      db.prepare("INSERT INTO ticket_skill_requirements (requirement_id, ticket_type_id, skill_id, minimum_level, required_flag, valid_from, valid_until, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind("req-inactive-skill", "type4", "skill-inactive", 1, 1, now - 10, null, "u1", now)
-    ]);
-
-    const users = actors.map((id, i) => db.prepare(
-      "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)"
-    ).bind(id, "auth-" + id, "SKILL-" + i, id, "TECHNICIAN", "ACTIVE", now, now));
-    const memberships = actors.map((id, i) => db.prepare(
-      "INSERT INTO team_memberships (membership_id, team_id, user_id, valid_from, valid_until, status, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)"
-    ).bind("skill-team-" + i, "team1", id, now - 10, null, "ACTIVE", "u1", now, now));
-    const scopes = actors.map((id, i) => db.prepare(
-      "INSERT INTO user_location_scopes (scope_id, user_id, work_location_id, valid_from, valid_until, status, granted_by, reason_code, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
-    ).bind("skill-scope-" + i, id, "loc01", now - 10, null, "ACTIVE", "u1", "SKILL_TEST", now, now));
-    await db.batch([...users, ...memberships, ...scopes]);
-
-    const skillRows = [
-      ["us-pending-gps", "skill-pending", "skill-gps", 2, "PENDING", now - 10, null, null],
-      ["us-pending-elec", "skill-pending", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"],
-      ["us-expired-gps", "skill-expired", "skill-gps", 2, "VERIFIED", now - 10, now, "u1"],
-      ["us-expired-elec", "skill-expired", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"],
-      ["us-low-gps", "skill-low", "skill-gps", 1, "VERIFIED", now - 10, null, "u1"],
-      ["us-low-elec", "skill-low", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"],
-      ["us-rejected-gps", "skill-rejected", "skill-gps", 2, "REJECTED", now - 10, null, "u1"],
-      ["us-rejected-elec", "skill-rejected", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"],
-      ["us-valid-gps", "skill-valid", "skill-gps", 2, "VERIFIED", now - 10, null, "u1"],
-      ["us-valid-elec", "skill-valid", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1"],
-      ["us-inactive-policy", "skill-inactive-policy", "skill-inactive", 1, "VERIFIED", now - 10, null, "u1"]
-    ];
-    await db.batch(skillRows.map(row => db.prepare(
-      "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
-    ).bind(...row, now, now)));
-
-    const fillerUsers = Array.from({ length: 1000 }, (_, i) => {
-      const id = "skill-filler-" + String(i).padStart(4, "0");
-      return db.prepare(
-        "INSERT INTO users (user_id, auth_subject, employee_number, display_name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)"
-      ).bind(id, "auth-" + id, "FILL-" + i, "Filler " + i, "TECHNICIAN", "ACTIVE", now, now);
-    });
-    for (let start = 0; start < fillerUsers.length; start += 50) {
-      await db.batch(fillerUsers.slice(start, start + 50));
-    }
-    const fillerSkills = Array.from({ length: 1000 }, (_, i) => {
-      const id = "skill-filler-" + String(i).padStart(4, "0");
-      return db.prepare(
-        "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
-      ).bind("us-filler-" + i, id, "skill-gps", 2, "VERIFIED", now - 10, null, "u1", now, now);
-    });
-    for (let start = 0; start < fillerSkills.length; start += 50) {
-      await db.batch(fillerSkills.slice(start, start + 50));
-    }
-
-    // The DDL includes the candidate index; drop it to establish a true baseline.
-    await run("DROP INDEX IF EXISTS ix_user_skills_claim_eligibility");
-    const baselineProbe = await db.prepare(
-      "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
-    ).bind("us-probe-before", "skill-filler-0000", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1", now, now).run();
-
-    const ticketTypes = ["type1", "type1", "type1", "type1", "type1", "type1", "type2", "type3", "type4"];
-    await db.batch(actors.map((actor, i) => db.prepare(
-      "INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind("skill-ticket-" + i, null, "c1", "loc01", ticketTypes[i], "NORMAL", "QUEUED", "Competency fixture " + actor, "u1", now, now, null, 1, null, null, null, null)));
-
-    const claimSql = `
-      INSERT INTO ticket_claims
-        (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version)
-      SELECT ?, t.ticket_id, 'SELF_CLAIM', ?, ?, NULL, 'ACTIVE', ?, NULL, NULL, 1
-      FROM tickets t
-      WHERE t.ticket_id=? AND t.status IN ('QUEUED','PENDING','REVISION')
-        AND EXISTS (SELECT 1 FROM users u WHERE u.user_id=? AND u.role='TECHNICIAN' AND u.status='ACTIVE')
-        AND EXISTS (SELECT 1 FROM user_location_scopes s
-          WHERE s.user_id=? AND s.work_location_id=t.work_location_id AND s.status='ACTIVE'
-            AND s.valid_from<=? AND (s.valid_until IS NULL OR s.valid_until>?))
-        AND EXISTS (SELECT 1 FROM team_memberships tm
-          WHERE tm.user_id=? AND tm.team_id='team1' AND tm.status='ACTIVE'
-            AND tm.valid_from<=? AND (tm.valid_until IS NULL OR tm.valid_until>?))
-        AND NOT EXISTS (
-          SELECT 1 FROM ticket_skill_requirements r
-          WHERE r.ticket_type_id=t.ticket_type_id AND r.required_flag=1
-            AND r.valid_from<=? AND (r.valid_until IS NULL OR r.valid_until>?)
-            AND NOT EXISTS (
-              SELECT 1 FROM user_skills us
-              JOIN skills sk ON sk.skill_id=us.skill_id AND sk.status='ACTIVE'
-              WHERE us.user_id=? AND us.skill_id=r.skill_id AND us.level>=r.minimum_level
-                AND us.verification_status='VERIFIED'
-                AND us.valid_from<=? AND (us.valid_until IS NULL OR us.valid_until>?)
-            )
-        )
-    `;
-
-    const runClaims = async () => Promise.all(actors.map((actor, i) => db.prepare(claimSql).bind(
-      "skill-claim-" + i, actor, actor, now + 1, "skill-ticket-" + i,
-      actor, actor, now + 1, now + 1, actor, now + 1, now + 1,
-      now + 1, now + 1, actor, now + 1, now + 1
-    ).run()));
-
-    const beforePlan = await db.prepare(
-      "EXPLAIN QUERY PLAN SELECT 1 FROM user_skills us WHERE us.user_id=? AND us.skill_id=? AND us.verification_status='VERIFIED' AND us.valid_from<=? AND (us.valid_until IS NULL OR us.valid_until>?)"
-    ).bind("skill-valid", "skill-gps", now + 1, now + 1).all();
-    const beforeResults = await runClaims();
-    const beforeRowsRead = beforeResults.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
-    expect(beforeResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 0]);
-
-    await run("DELETE FROM ticket_claims WHERE ticket_id LIKE 'skill-ticket-%'");
-    await run("CREATE INDEX ix_user_skills_claim_eligibility ON user_skills(user_id, skill_id, verification_status)");
-    const afterProbe = await db.prepare(
-      "INSERT INTO user_skills (user_skill_id, user_id, skill_id, level, verification_status, valid_from, valid_until, verified_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
-    ).bind("us-probe-after", "skill-filler-0001", "skill-electrical", 1, "VERIFIED", now - 10, null, "u1", now, now).run();
-    const afterPlan = await db.prepare(
-      "EXPLAIN QUERY PLAN SELECT 1 FROM user_skills us WHERE us.user_id=? AND us.skill_id=? AND us.verification_status='VERIFIED' AND us.valid_from<=? AND (us.valid_until IS NULL OR us.valid_until>?)"
-    ).bind("skill-valid", "skill-gps", now + 1, now + 1).all();
-    const afterResults = await runClaims();
-    const afterRowsRead = afterResults.reduce((sum, result) => sum + Number(result.meta?.rows_read ?? 0), 0);
-    expect(afterResults.map(result => Number(result.meta?.changes ?? 0))).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 0]);
-
-    expect(afterRowsRead).toBeLessThan(beforeRowsRead);
-    const measuredReadReductionPercent = beforeRowsRead > 0
-      ? Number(((beforeRowsRead - afterRowsRead) / beforeRowsRead * 100).toFixed(2))
-      : 0;
-    expect(measuredReadReductionPercent).toBeGreaterThan(90);
-    expect(Number(afterProbe.meta?.rows_written ?? 0)).toBeGreaterThan(Number(baselineProbe.meta?.rows_written ?? 0));
-    expect(afterPlan.results.some(row => String(row.detail).includes("ix_user_skills_claim_eligibility"))).toBe(true);
-
-    const denied = await db.prepare(
-      "SELECT COUNT(*) AS n FROM ticket_claims WHERE ticket_id LIKE 'skill-ticket-%' AND state='ACTIVE' AND ticket_id NOT IN ('skill-ticket-5','skill-ticket-6','skill-ticket-7')"
-    ).first();
-    expect(Number(denied.n)).toBe(0);
-
-    console.log(JSON.stringify({
-      simulation: "local Workers D1-compatible competency claim predicate; synthetic data only; not hosted D1",
-      cases: actors.map((actor, i) => ({
-        actor,
-        expected: i >= 5 && i <= 7 ? "ALLOW" : "DENY",
-        actual: Number(afterResults[i].meta?.changes ?? 0) === 1 ? "ALLOW" : "DENY"
-      })),
-      fillerUserSkills: 1000,
-      beforeIndex: {
-        rowsRead: beforeRowsRead,
-        probeInsertRowsWritten: Number(baselineProbe.meta?.rows_written ?? 0),
-        plan: beforePlan.results.map(row => row.detail)
-      },
-      candidateIndex: {
-        rowsRead: afterRowsRead,
-        probeInsertRowsWritten: Number(afterProbe.meta?.rows_written ?? 0),
-        plan: afterPlan.results.map(row => row.detail)
-      },
-      rowsReadReductionPercent: measuredReadReductionPercent,
-      decision: "The measured candidate is retained in draft DDL: >90% Rows Read reduction in this synthetic lookup and one additional row write per user_skills insert. Only VERIFIED, unexpired credentials attached to an ACTIVE skill master satisfy an active required competency. Reassess against the complete production workload before deployment."
-    }));
+  it("excludes competency and safety workflow tables from the MVP schema", async () => {
+    const rows = await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
+    const tables = new Set(rows.results.map(row => row.name));
+    expect(tables.has("skills")).toBe(false);
+    expect(tables.has("ticket_skill_requirements")).toBe(false);
+    expect(tables.has("user_skills")).toBe(false);
+    const columns = await db.prepare("PRAGMA table_info(attachments)").all();
+    expect(columns.results.some(row => row.name === "user_skill_id")).toBe(false);
   });
 
   it("simulates concurrent claims across 10 actors and preserves per-Ticket independence", async () => {

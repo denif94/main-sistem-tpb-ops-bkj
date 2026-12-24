@@ -38,7 +38,7 @@ async function insertPacket({
 
 async function insertAttachment(id, ticketId) {
   return run(
-    "INSERT INTO attachments (attachment_id,ticket_id,user_skill_id,uploaded_by,category,object_key,content_sha256,byte_size,media_type,upload_state,created_at,verified_at) VALUES (?,?,NULL,?,?,NULL,?,?,?,'LOCAL_PENDING',100,NULL)",
+    "INSERT INTO attachments (attachment_id,ticket_id,uploaded_by,category,object_key,content_sha256,byte_size,media_type,upload_state,created_at,verified_at) VALUES (?,?,?, ?,NULL,?,?,?,'LOCAL_PENDING',100,NULL)",
     [id, ticketId, "wp-u1", "WORK_EVIDENCE", "c".repeat(64), 128, "image/jpeg"]
   );
 }
@@ -312,7 +312,7 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
         const attachmentIds = [1, 2].map(e => "wp-daily-attachment-" + e + "-" + String(n).padStart(4, "0"));
         const attachmentResults = await db.batch(attachmentIds.map(attachmentId =>
           db.prepare(
-            "INSERT INTO attachments (attachment_id,ticket_id,user_skill_id,uploaded_by,category,object_key,content_sha256,byte_size,media_type,upload_state,created_at,verified_at) VALUES (?,?,NULL,?,?,NULL,?,?,?,'LOCAL_PENDING',?,NULL)"
+            "INSERT INTO attachments (attachment_id,ticket_id,uploaded_by,category,object_key,content_sha256,byte_size,media_type,upload_state,created_at,verified_at) VALUES (?,?,?, ?,NULL,?,?,?,'LOCAL_PENDING',?,NULL)"
           ).bind(attachmentId, ticketId, actor.user, "WORK_EVIDENCE", "c".repeat(64), 128000, "image/jpeg", at + 3)
         ));
         for (const result of attachmentResults) add(metrics.attachmentMetadata, result);

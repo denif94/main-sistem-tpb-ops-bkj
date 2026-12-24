@@ -1,5 +1,7 @@
 import { verifyFirebaseIdToken } from "./firebase-id-token.js";
 import { registerDevice, revokeDevice } from "./device-lifecycle-handler.js";
+import { runDailyPendingTransitions } from "./daily-pending-scheduler.js";
+import { isWitaMidnightCronInstant } from "./wita-time.js";
 
 const encoder = new TextEncoder();
 
@@ -309,7 +311,15 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
   return result;
 }
 
+export async function scheduled(controller, env, ctx) {
+  if (env.DAILY_PENDING_ENABLED !== "true") return;
+  const scheduledAt = Number(controller?.scheduledTime ?? Date.now());
+  if (!isWitaMidnightCronInstant(scheduledAt)) return;
+  ctx.waitUntil(runDailyPendingTransitions(env.DDL_DB, scheduledAt));
+}
+
 export default {
+  scheduled,
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {

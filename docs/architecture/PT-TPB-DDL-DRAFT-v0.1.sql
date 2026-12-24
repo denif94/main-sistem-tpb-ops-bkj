@@ -2,6 +2,8 @@
 -- DDL v0.1 — REVIEW DRAFT ONLY
 -- Synthetic validator fixtures live in scripts/; they are not production data.
 -- Target: Cloudflare D1 / SQLite
+-- Business timezone: Asia/Makassar (WITA); timestamps are UTC epoch milliseconds.
+-- Business calendar calculations must explicitly convert through Asia/Makassar.
 -- This file is intentionally stored under docs/, not migrations/.
 -- Do not apply to any database until reviewed and explicitly approved.
 --
@@ -149,66 +151,13 @@ CREATE TABLE ticket_types (
   CHECK (length(trim(type_name)) > 0)
 );
 
-CREATE TABLE skills (
-  skill_id   TEXT PRIMARY KEY,
-  skill_code TEXT NOT NULL COLLATE NOCASE UNIQUE,
-  skill_name TEXT NOT NULL,
-  status     TEXT NOT NULL DEFAULT 'ACTIVE'
-             CHECK (status IN ('ACTIVE', 'INACTIVE')),
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  CHECK (length(trim(skill_code)) > 0),
-  CHECK (length(trim(skill_name)) > 0)
-);
-
-CREATE TABLE ticket_skill_requirements (
-  requirement_id TEXT PRIMARY KEY,
-  ticket_type_id TEXT NOT NULL,
-  skill_id       TEXT NOT NULL,
-  minimum_level  INTEGER NOT NULL CHECK (minimum_level >= 0),
-  required_flag  INTEGER NOT NULL DEFAULT 1 CHECK (required_flag IN (0, 1)),
-  valid_from     INTEGER NOT NULL,
-  valid_until    INTEGER,
-  created_by     TEXT NOT NULL,
-  created_at     INTEGER NOT NULL,
-  FOREIGN KEY (ticket_type_id) REFERENCES ticket_types(ticket_type_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (skill_id) REFERENCES skills(skill_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (created_by) REFERENCES users(user_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
-  CHECK (valid_until IS NULL OR valid_until > valid_from),
-  UNIQUE (ticket_type_id, skill_id, valid_from)
-);
-
-CREATE TABLE user_skills (
-  user_skill_id       TEXT PRIMARY KEY,
-  user_id             TEXT NOT NULL,
-  skill_id            TEXT NOT NULL,
-  level               INTEGER NOT NULL CHECK (level >= 0),
-  verification_status TEXT NOT NULL
-                      CHECK (verification_status IN ('PENDING', 'VERIFIED', 'REJECTED', 'EXPIRED')),
-  valid_from          INTEGER NOT NULL,
-  valid_until         INTEGER,
-  verified_by         TEXT,
-  created_at          INTEGER NOT NULL,
-  updated_at          INTEGER NOT NULL,
-  FOREIGN KEY (user_id) REFERENCES users(user_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (skill_id) REFERENCES skills(skill_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (verified_by) REFERENCES users(user_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
-  CHECK (valid_until IS NULL OR valid_until > valid_from)
-);
-
 -- ---------------------------------------------------------------------------
 -- 2. Tickets, claims, and execution
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE tickets (
   ticket_id          TEXT PRIMARY KEY,
-  -- Nullable until the reference allocation policy is approved.
+  -- Allocated online by the server; nullable only in synthetic/legacy fixtures.
   ticket_ref         TEXT UNIQUE,
   customer_id        TEXT NOT NULL,
   work_location_id   TEXT NOT NULL,
@@ -337,7 +286,7 @@ CREATE UNIQUE INDEX ux_ticket_executions_one_active
 
 CREATE TABLE mobilization_batches (
   batch_id         TEXT PRIMARY KEY,
-  -- Nullable until the reference allocation policy is approved.
+  -- Allocated online by the server; nullable only in synthetic/legacy fixtures.
   batch_ref        TEXT UNIQUE,
   customer_id      TEXT NOT NULL,
   work_location_id TEXT NOT NULL,
@@ -415,7 +364,8 @@ CREATE TABLE ticket_events (
   ticket_event_id TEXT PRIMARY KEY,
   ticket_id       TEXT NOT NULL,
   event_type      TEXT NOT NULL,
-  actor_user_id   TEXT NOT NULL,
+  actor_user_id   TEXT,
+  actor_kind      TEXT NOT NULL DEFAULT 'USER' CHECK (actor_kind IN ('USER', 'SYSTEM')),
   occurred_at     INTEGER NOT NULL,
   prior_status    TEXT,
   new_status      TEXT,
@@ -427,6 +377,7 @@ CREATE TABLE ticket_events (
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CHECK ((actor_kind = 'USER' AND actor_user_id IS NOT NULL) OR (actor_kind = 'SYSTEM' AND actor_user_id IS NULL)),
   CHECK (prior_status IS NULL OR prior_status IN (
     'QUEUED', 'IN_PROGRESS', 'PENDING', 'AWAITING_VERIFICATION',
     'REVISION', 'CLOSED', 'CANCELLED'
@@ -471,7 +422,6 @@ CREATE UNIQUE INDEX ux_batch_single_close_event
 CREATE TABLE attachments (
   attachment_id    TEXT PRIMARY KEY,
   ticket_id        TEXT,
-  user_skill_id    TEXT,
   uploaded_by      TEXT NOT NULL,
   category         TEXT NOT NULL,
   object_key       TEXT UNIQUE,
@@ -484,15 +434,9 @@ CREATE TABLE attachments (
   verified_at      INTEGER,
   FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
-  FOREIGN KEY (user_skill_id) REFERENCES user_skills(user_skill_id)
-    ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (uploaded_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
-  CHECK (
-    (ticket_id IS NOT NULL AND user_skill_id IS NULL)
-    OR
-    (ticket_id IS NULL AND user_skill_id IS NOT NULL)
-  ),
+  CHECK (ticket_id IS NOT NULL),
   CHECK (length(trim(category)) > 0),
   CHECK (length(content_sha256) = 64 AND content_sha256 NOT GLOB '*[^0-9a-f]*'),
   CHECK (length(trim(media_type)) > 0),
@@ -580,6 +524,24 @@ CREATE TABLE command_receipts (
   CHECK (length(payload_sha256) = 64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*')
 );
 
+-- Idempotency for server-scheduled/system operations (e.g. automatic PENDING).
+CREATE TABLE system_job_receipts (
+  job_key TEXT PRIMARY KEY,
+  job_type TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  executed_at INTEGER NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('APPLIED', 'SKIPPED'))
+);
+
+-- Independent year-scoped sequential reference streams; server allocation only.
+CREATE TABLE reference_sequences (
+  sequence_name TEXT NOT NULL CHECK (sequence_name IN ('TICKET', 'BATCH')),
+  sequence_year INTEGER NOT NULL CHECK (sequence_year BETWEEN 2000 AND 9999),
+  next_value INTEGER NOT NULL CHECK (next_value >= 1),
+  PRIMARY KEY (sequence_name, sequence_year)
+);
+
 -- ---------------------------------------------------------------------------
 -- 5. Minimum candidate indexes for known bounded access paths
 -- ---------------------------------------------------------------------------
@@ -610,12 +572,6 @@ CREATE INDEX ix_team_memberships_user_current
 CREATE INDEX ix_location_scopes_user_current
   ON user_location_scopes(user_id, status, valid_until, work_location_id);
 
--- Competency gate lookup: locally benchmarked against 1,000 unrelated user-skill rows.
--- Keep only while the measured Rows Read reduction justifies one extra index write
--- per user_skills insert/update/delete.
-CREATE INDEX ix_user_skills_claim_eligibility
-  ON user_skills(user_id, skill_id, verification_status);
-
 CREATE INDEX ix_ticket_events_ticket_time
   ON ticket_events(ticket_id, occurred_at DESC);
 
@@ -624,9 +580,6 @@ CREATE INDEX ix_mobilization_events_batch_time
 
 CREATE INDEX ix_attachments_ticket_state
   ON attachments(ticket_id, upload_state, created_at);
-
-CREATE INDEX ix_attachments_user_skill_state
-  ON attachments(user_skill_id, upload_state, created_at);
 
 CREATE INDEX ix_device_events_user_occurred
   ON device_events(user_id, occurred_at DESC, device_event_id);
@@ -780,8 +733,8 @@ END;
 -- ---------------------------------------------------------------------------
 -- * Ticket work-packet/checklist/finding/parts schema: depends on approved
 --   Ticket types and SOP mapping.
--- * Reference allocation tables: format, partition, offline range allocation,
---   and gap policy are unresolved. ticket_ref/batch_ref are nullable for now.
+-- * Ticket and Batch references are allocated online only from reference_sequences;
+--   offline allocation is prohibited. Create commands must persist references server-side.
 -- * Sync cursor/feed schema: no global sequence row; entity-version vs
 --   partitioned feed must be benchmarked before choosing a table design.
 -- * Reporting aggregates: create only after dashboard queries and write cost
