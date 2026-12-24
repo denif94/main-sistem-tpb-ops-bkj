@@ -228,3 +228,11 @@ All synthetic POC scenarios must use the final stage/evidence and Master Data ru
 - daily encrypted Google Drive backup and isolated restore; receipt payload 30 days/tombstone permanent;
 - reports generated at 00:00 WITA for the just-completed period, no backfill.
 POC remains a technical proof obligation. No result is considered PASS without reproducible test output, exact commit, environment and limitations.
+
+
+
+## Current Rp0 Capacity Baseline (2026-12-24)
+
+Use [RP0-PROVIDER-CAPACITY-BASELINE-2026-12-24.md](RP0-PROVIDER-CAPACITY-BASELINE-2026-12-24.md) as the current public-quota reference. The POC must test D1 500 MB/database + 5 GB/account, 5M rows read/day, 100K rows written/day; Workers 100K requests/day + 10ms CPU/request; R2 10GB-month + Class A/B allowances; Firebase Spark 3,000 DAU for most providers; and actual Google Drive storage capacity.
+The six-stage photo requirement creates a critical storage risk: 50–100 operational Tickets/day x six photos x up to 1MB = 9–18GB new evidence per 30 days. The current R2 free allowance is not sufficient to assume sustainable long-term retention. This must be proven against real compressed image distributions and a company-controlled archive with existing capacity. Do not weaken the photo requirement or use paid fallback.
+
