@@ -209,7 +209,7 @@ Constraints:
 - created_at
 - period_state
 
-Same physical device reused after dismantle retains the device record and receives a new installation period. IMEI replacement due to a different physical device creates a new device record; old identity remains historical.
+Same physical device reused after dismantle retains the device record and receives a new installation period. Identity uniqueness is enforced by same field type across active GPS and Dashcam records; dismantled identities may be reused after the active period ends, with old values retained in history. IMEI replacement due to a different physical device creates a new device record; old identity remains historical.
 
 ### 4.7 ticket_types and tickets
 
