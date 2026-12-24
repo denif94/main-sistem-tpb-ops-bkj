@@ -295,3 +295,10 @@ This addendum is authoritative where the original v2.0 text is incomplete or con
 - Recurring report schedule: 00:00 WITA for the immediately completed period; Daily = previous day, Weekly = previous Monday-Sunday, Monthly = previous month. Missed runs are not backfilled.
 - Backup A is binding: full command receipt payload 30 days, permanent idempotency tombstone, daily encrypted Google Drive backup; compaction disabled until isolated restore is RESTORE_VERIFIED.
 - See [Final Business and Analyst Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) and [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) for complete policy.
+
+
+
+## Binding Cancellation Visibility Addendum
+
+Cancelled Tickets remain visible in the authorized Closed/History list with the explicit CANCELLED status. The application exposes no hard-delete action or Ticket delete API. Permanent deletion is database-level maintenance only and must follow retention, backup and audit controls.
+
