@@ -31,6 +31,7 @@ The existing Ticket-centric POC source is experimental evidence only. It is not 
 - Report Ticket requires Customer only; no Vehicle ID or Work Location is required.
 - Operational Tickets require Customer, controlled Work Location, and free-text Vehicle ID in MVP.
 - Competency Matrix is removed from MVP.
+- Target platform accepted: Cloudflare Pages, Workers, D1 and R2; D1 atomicity/concurrency and free-tier capacity proof remain mandatory.
 - Rp0 mandatory recurring cost; no paid upgrade, overage, or paid fallback without explicit owner approval.
 - KKH remains independent and must not be changed or interrupted.
 - Use synthetic data only in preparation experiments.
