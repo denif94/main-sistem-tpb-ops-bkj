@@ -4,7 +4,7 @@
 |---|---|
 | Document ID | PTTPB-PRD-002 |
 | Version | 2.0 |
-| Status | Consolidated working baseline; owner review required at listed gates |
+| Status | Consolidated product baseline; technical readiness gates remain |
 | Company | PT Trisatria Persada Borneo (PT TPB) |
 | Phase 1 scope | Customer/Location/Device Master Data; Ticketing; Mobilization Batch; operational reports |
 | UI language | English |
