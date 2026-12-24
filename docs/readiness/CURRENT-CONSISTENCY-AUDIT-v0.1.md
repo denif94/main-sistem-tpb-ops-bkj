@@ -68,7 +68,7 @@ Status: aligned in State Machine v2.0 and Architecture v2.0. Transaction/concurr
 - Ticket ID stable tie-break.
 - Exact precedence between priority and overdue remains undecided.
 
-Status: intentionally PARTIAL. Do not freeze queue implementation until OPEN-002 is decided. Existing POC queue ordering must be reviewed against the final comparator.
+Status: current product rule is resolved from accepted UI v2. Existing POC queue ordering must be reviewed against this comparator before reuse.
 
 ### 3.4 Role and permission edge cases
 - Four roles only.
