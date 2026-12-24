@@ -41,6 +41,8 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
   it("replays 150 Tickets with 10 actors, Batch lifecycle, evidence metadata, retries and bounded queue reads", async () => {
     const totals = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
     const evidenceMetadataCost = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
+    const ticketInsertCost = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
+    const executionInsertCost = { rowsRead: 0, rowsWritten: 0, sqlStatements: 0, durationMs: 0 };
     const actors = Array.from({ length: 10 }, (_, i) => ({
       user: id("daily-user", i + 1),
       device: id("daily-device", i + 1)
@@ -96,12 +98,16 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
         const batchCloseCmd = id("daily-command-batch-close", n);
         const verifyCmd = id("daily-command-verify", n);
 
-        await batch(totals, [
-          ["INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            [ticket, null, "daily-customer", location, "daily-type", n % 17 === 0 ? "URGENT" : "NORMAL", "QUEUED", "Synthetic daily ticket " + n, actor.user, baseTime, baseTime, null, 1, null, null, null, null]],
-          ticketEvent(ticket, "TICKET_CREATED", actor.user, baseTime, null, "QUEUED", 1, createCmd),
-          receipt(actor.user, actor.device, createCmd, "CREATE_TICKET", ticket, baseTime)
+        const createResults = await db.batch([
+          db.prepare("INSERT INTO tickets (ticket_id, ticket_ref, customer_id, work_location_id, ticket_type_id, priority, status, summary, created_by, created_at, updated_at, due_at, version, pending_reason_code, revision_reason_code, closed_at, cancelled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+            .bind(ticket, null, "daily-customer", location, "daily-type", n % 17 === 0 ? "URGENT" : "NORMAL", "QUEUED", "Synthetic daily ticket " + n, actor.user, baseTime, baseTime, null, 1, null, null, null, null),
+          db.prepare(ticketEvent(ticket, "TICKET_CREATED", actor.user, baseTime, null, "QUEUED", 1, createCmd)[0])
+            .bind(...ticketEvent(ticket, "TICKET_CREATED", actor.user, baseTime, null, "QUEUED", 1, createCmd)[1]),
+          db.prepare(receipt(actor.user, actor.device, createCmd, "CREATE_TICKET", ticket, baseTime)[0])
+            .bind(...receipt(actor.user, actor.device, createCmd, "CREATE_TICKET", ticket, baseTime)[1])
         ]);
+        for (const result of createResults) addMetrics(totals, result);
+        addMetrics(ticketInsertCost, createResults[0]);
         await batch(totals, [
           ["INSERT INTO ticket_claims (claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by, state, created_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             [id("daily-claim", n), ticket, "SELF_CLAIM", actor.user, actor.user, null, "ACTIVE", baseTime + 1, null, null, 1]],
@@ -117,18 +123,18 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
             [id("daily-batch-created", n), batchId, "BATCH_CREATED", actor.user, baseTime + 2, 1, null, null]],
           receipt(actor.user, actor.device, id("daily-command-batch-create", n), "CREATE_BATCH", ticket, baseTime + 2)
         ]);
-        await batch(totals, [
-          ["UPDATE mobilization_batches SET status='IN_PROGRESS', updated_at=?, version=2 WHERE batch_id=? AND status='OPEN' AND version=1",
-            [baseTime + 3, batchId]],
-          ["INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?)",
-            [id("daily-batch-start", n), batchId, "STARTED", actor.user, baseTime + 3, 2, null, null]],
-          ["UPDATE tickets SET status='IN_PROGRESS', updated_at=?, version=2 WHERE ticket_id=? AND status='QUEUED' AND version=1",
-            [baseTime + 3, ticket]],
-          ["INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)",
-            [id("daily-execution", n), id("daily-claim", n), ticket, actor.user, actor.user, baseTime + 3, null, null, 1]],
-          ticketEvent(ticket, "WORK_STARTED", actor.user, baseTime + 3, "QUEUED", "IN_PROGRESS", 2, startCmd),
-          receipt(actor.user, actor.device, startCmd, "START_WORK", ticket, baseTime + 3)
+        const startResults = await db.batch([
+          db.prepare("UPDATE mobilization_batches SET status='IN_PROGRESS', updated_at=?, version=2 WHERE batch_id=? AND status='OPEN' AND version=1").bind(baseTime + 3, batchId),
+          db.prepare("INSERT INTO mobilization_events (mobilization_event_id, batch_id, event_type, actor_user_id, occurred_at, batch_version, reason_code, metadata_json) VALUES (?,?,?,?,?,?,?,?)").bind(id("daily-batch-start", n), batchId, "STARTED", actor.user, baseTime + 3, 2, null, null),
+          db.prepare("UPDATE tickets SET status='IN_PROGRESS', updated_at=?, version=2 WHERE ticket_id=? AND status='QUEUED' AND version=1").bind(baseTime + 3, ticket),
+          db.prepare("INSERT INTO ticket_executions (execution_id, claim_id, ticket_id, technician_id, started_by, started_at, ended_at, end_reason_code, version) VALUES (?,?,?,?,?,?,?,?,?)").bind(id("daily-execution", n), id("daily-claim", n), ticket, actor.user, actor.user, baseTime + 3, null, null, 1),
+          db.prepare(ticketEvent(ticket, "WORK_STARTED", actor.user, baseTime + 3, "QUEUED", "IN_PROGRESS", 2, startCmd)[0])
+            .bind(...ticketEvent(ticket, "WORK_STARTED", actor.user, baseTime + 3, "QUEUED", "IN_PROGRESS", 2, startCmd)[1]),
+          db.prepare(receipt(actor.user, actor.device, startCmd, "START_WORK", ticket, baseTime + 3)[0])
+            .bind(...receipt(actor.user, actor.device, startCmd, "START_WORK", ticket, baseTime + 3)[1])
         ]);
+        for (const result of startResults) addMetrics(totals, result);
+        addMetrics(executionInsertCost, startResults[3]);
         // Two evidence metadata records per Ticket; binary transfer and R2 are not modeled here.
         const evidenceResults = await db.batch([1, 2].map((e) =>
           db.prepare("INSERT INTO attachments (attachment_id, ticket_id, user_skill_id, uploaded_by, category, object_key, content_sha256, byte_size, media_type, upload_state, created_at, verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -214,7 +220,7 @@ describe("PT TPB daily workload replay — local D1-compatible only", () => {
     const report = {
       mode: "local Workers D1-compatible synthetic replay; not hosted D1 or production",
       workload: { ticketsPerDay: 150, concurrentActors: 10, waves: 15, operationalAndReportMixed: true, batchPerTicket: true, evidenceMetadataPerTicket: 2, replayLookups: 15, staleVersionConflicts: 15, queueAndRecommendationReaders: 10 },
-      results: { ...totals, evidenceMetadataCost, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, verifier: "separate SUPERVISOR actor", evidenceMetadata: finalCounts[4].n, conflictReceipts: finalCounts[5].n },
+      results: { ...totals, evidenceMetadataCost, ticketInsertCost, executionInsertCost, closedTickets: finalCounts[0].n, activeExecutions: finalCounts[1].n, activeBatchMemberships: finalCounts[2].n, commandReceipts: finalCounts[3].n, verifier: "separate SUPERVISOR actor", evidenceMetadata: finalCounts[4].n, conflictReceipts: finalCounts[5].n },
       limits: { rowsRead: 3500000, rowsWritten: 70000 },
       pass: totals.rowsRead <= 3500000 && totals.rowsWritten <= 70000,
       caveats: ["Work Packet/checklist/finding schema is not in the primary DDL.", "Report Ticket-specific verification and recurring schedule logic are not implemented.", "Attachment rows model metadata only; no binary upload, R2, or transfer metering.", "No actual Worker handler, IndexedDB sync transport, KKH, SK24J, P2H, or other module daily activity is included.", "D1-compatible local metadata is not hosted D1 billing evidence."]
