@@ -40,7 +40,7 @@ async function seed(prefix) {
       .bind("scope-verifier-" + suffix, verifierId, locationId, now - 1000, creatorId, now, now),
     db.prepare("INSERT OR IGNORE INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Installation','ACTIVE',?,?)")
       .bind(installationTypeId, "INSTALLATION", now, now),
-    db.prepare("INSERT INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Report','ACTIVE',?,?)")
+    db.prepare("INSERT OR IGNORE INTO ticket_types (ticket_type_id,type_code,type_name,status,created_at,updated_at) VALUES (?,?,'Report','ACTIVE',?,?)")
       .bind(reportTypeId, "REPORT", now, now)
   ]);
   return { customerId, locationId, creatorId, verifierId, deviceId, creatorSubject, verifierSubject };
