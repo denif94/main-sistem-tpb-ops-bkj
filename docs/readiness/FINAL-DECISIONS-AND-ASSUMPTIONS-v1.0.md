@@ -184,7 +184,7 @@ The following remain objective proof obligations, not questions to the owner:
 
 These decisions close specification questions. They do not authorize frontend/core implementation, production migration, production deployment, KKH integration or paid services. Build remains HOLD until every technical gate is proven and the owner explicitly authorizes implementation.
 
-**End of Final Business and Analyst Decisions v1.0**
+
 
 
 
@@ -212,3 +212,5 @@ Compaction is permitted only when all are true: (1) a daily encrypted Google Dri
 ## 14. Authentication provider status
 
 Firebase Authentication Spark remains a candidate identity provider only; it is not configured or approved for production. Validate Email/Password or Google sign-in on Spark without enabling Cloud Billing, Blaze or Identity Platform. Application roles and authorization remain in D1. If the Spark candidate cannot satisfy security and Rp0 constraints, stop and propose an alternative for owner review; do not silently upgrade.
+
+**End of Final Business and Analyst Decisions v1.0**
