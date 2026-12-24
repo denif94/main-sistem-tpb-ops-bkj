@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 **HISTORICAL / SUPERSEDED ARCHITECTURE.** This specification predates the current Ticket-centric redesign and later owner decisions. Do not implement its Ticket Group/Group Claim/legacy lock assumptions. Use [Architecture v2.0](ARCHITECTURE-SPECIFICATION-v2.0.md) and [PRD v2.0](../product/PRD-v2.0.md).
 
 > **SUPERSEDED — HISTORICAL ARCHITECTURE.** This document describes the older Ticket Group / Group Claim / Processor Lock design. Do not implement those concepts. The current authority is [PT TPB Consolidated Engineering Baseline v1.0](PT-TPB-CONSOLIDATED-BASELINE-v1.0.md), which defines independent Tickets and physical-trip Mobilization Batches.
