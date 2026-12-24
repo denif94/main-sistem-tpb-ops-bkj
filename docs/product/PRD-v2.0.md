@@ -278,3 +278,20 @@ A requirement is accepted only when:
 The root `PRD.md` v1.1 and older Group-centric API/permission documents are historical only. Ticket Group, Group Claim, Group-level lifecycle, Group PIC inheritance, Processor Lock semantics tied to Groups, and Competency Matrix gating are not current requirements. Refer to the current readiness decision register and consolidated baseline for conflict resolution.
 
 **End of PRD v2.0**
+
+
+## Binding Final Decision Addendum (2026-12-24)
+
+This addendum is authoritative where the original v2.0 text is incomplete or conflicts with the final decisions.
+
+- Customer Master fields are Customer Name, immutable unique Customer Code, Customer Location(s), mandatory PIC1 Name/Phone, optional PIC2 Name/Phone (both required when PIC2 is supplied), calculated Active GPS Unit count and calculated Active Dashcam Unit count. **Remove the combined GPS/Dashcam dismantle-history field**; dismantle is a linked transaction history.
+- No Vehicle Master exists. Vehicle ID is required on operational Tickets and device records, may repeat across Customers, and is not a global identity. For one Customer + Vehicle ID, at most one active GPS and one active Dashcam may exist.
+- GPS SN, IMEI, Unit ID and GSM are mandatory and unique by same field type. Dashcam IMEI is mandatory/unique; SN and GSM are optional subject to status/connection rules. Dashcam types are JC371, JC400, AI DASH CAM, MINI AI DASH CAM and Other.
+- Pending Validation devices cannot be used for Maintenance or Dismantle. Maintenance and Dismantle apply only to Active devices. Dismantle changes status to Nonactive and creates a linked Dismantle transaction; reinstallation creates a new installation period. Lastcheck is last maintenance date or installation date if never maintained.
+- Dashcam Offline requires Unit ID and GSM blank; Nonactive requires GSM blank; Active requires blank Dismantle Date; Nonactive requires Dismantle Date.
+- Six Ticket stages and two Batch mobilization activities are defined in [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md). The six labels are analyst decisions; they are not represented as historical owner-approved labels.
+- Batch evidence is one outbound photo and one return-arrival photo; no GPS tracking or odometer collection in MVP.
+- Attachment policy: JPEG 960x960 max / 1 MB; PDF 5 MB; per Ticket max 20 photos and 5 PDFs. Evidence retention target is five years, with no automatic deletion until archive/restore is verified.
+- Recurring report schedule: 00:00 WITA for the immediately completed period; Daily = previous day, Weekly = previous Monday-Sunday, Monthly = previous month. Missed runs are not backfilled.
+- Backup A is binding: full command receipt payload 30 days, permanent idempotency tombstone, daily encrypted Google Drive backup; compaction disabled until isolated restore is RESTORE_VERIFIED.
+- See [Final Business and Analyst Decisions v1.0](../readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md) and [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) for complete policy.
