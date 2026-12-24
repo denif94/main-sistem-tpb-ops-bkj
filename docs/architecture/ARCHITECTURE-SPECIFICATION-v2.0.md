@@ -40,16 +40,16 @@ The application must not depend on KKH for Phase 1. Any later integration requir
 
 | Layer | Candidate | Responsibility | Status |
 |---|---|---|---|
-| Client | Responsive PWA / browser app | UI, bounded authorized cache, IndexedDB outbox, camera/file capture | Candidate; no frontend yet |
-| Edge/API | Cloudflare Workers | Authentication validation, authorization, domain commands, bounded reads, sync | Candidate; no production Worker |
-| Relational store | Cloudflare D1 | Canonical Customer/Location/Device/Ticket/Batch/claim/execution/audit/receipt state | Candidate; transaction semantics must be proven |
-| Object store | Private Cloudflare R2 | Photos and documents; opaque object keys; integrity verification | Candidate; quota and lifecycle proof required |
+| Client | Cloudflare Pages-hosted responsive PWA / browser app | UI, bounded authorized cache, IndexedDB outbox, camera/file capture | Selected target platform; no frontend yet |
+| Edge/API | Cloudflare Workers | Authentication validation, authorization, domain commands, bounded reads, sync | Selected target platform; no production Worker |
+| Relational store | Cloudflare D1 | Canonical Customer/Location/Device/Ticket/Batch/claim/execution/audit/receipt state | Selected target platform; transaction semantics must be proven before build |
+| Object store | Private Cloudflare R2 | Photos and documents; opaque object keys; integrity verification | Selected target platform; quota and lifecycle proof required |
 | Local client store | IndexedDB | Authorized work packets, local drafts, evidence blobs, outbox, sync cursor | Prototype only; browser/device validation required |
 | Identity | Firebase Auth Spark or another free identity provider | Authentication only; app authorization remains server-side | Not selected/configured |
 | Source control/CI | GitHub | Versioned specs, review, local-only test automation | In use |
 | Archive/backup | Company-controlled storage/Drive or approved alternative | Independent backup, long-term photo archive, restore evidence | Destination/capacity not yet proven |
 
-Cloudflare is a candidate, not an irreversible production selection. The free-tier terms and quotas must be rechecked at deployment decision time. No billing account may be enabled as a fallback without explicit owner approval.
+Cloudflare Pages, Workers, D1 and R2 are the owner-accepted target technology. This does not authorize production resource creation or deployment. D1 transaction/concurrency semantics, free-tier capacity, R2 lifecycle and restore behavior must be proven before application build and production use. No billing account may be enabled as a fallback without explicit owner approval.
 
 ## 5. Internal module boundaries
 
