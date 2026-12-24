@@ -1,3 +1,5 @@
+> **LEGACY API SPECIFICATION — SUPERSEDED 2026-12-24.** Use `API-TARGET-CONTRACT-TICKET-CENTRIC-v0.1.md` and the owner-approved Policy Decision Register as current authority. Older Group-centric endpoints, SLA/competency rules, and backup schedules in this document are not operative. Current receipt policy is 30-day response detail plus permanent idempotency tombstones, with encrypted daily Google Drive backup and restore verification before compaction.
+
 # API Specification — PT TPB Operational Management System
 
 > **LEGACY / SUPERSEDED FOR THE TARGET REDESIGN.** This v1.0 document describes the earlier Ticket Group / Group Claim model. Do not implement its Group-centric Ticket endpoints, Group Claim/Release operations, Group cancellation rules, or offline lock-confirmation flow for the redesigned system. Use the draft `docs/api/API-TARGET-CONTRACT-TICKET-CENTRIC-v0.1.md` for the current Ticket-centric + Mobilization Batch target. Master Data and account sections may be reused only after review against the current architecture, ERD, DDL, and Permission Matrix. This file is retained as historical reference until the replacement API specification is approved.

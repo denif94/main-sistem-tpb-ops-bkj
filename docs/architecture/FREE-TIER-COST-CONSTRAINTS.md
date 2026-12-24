@@ -1,3 +1,5 @@
+> **OWNER BACKUP POLICY OVERRIDE — 2026-12-24.** MVP backup target is encrypted daily full database backup to Google Drive. Full command-receipt response detail is retained 30 days, with permanent idempotency tombstones. Do not compact until a recent backup is integrity-verified and restore-tested. Older incremental-every-six-hours/monthly-offline-copy suggestions below are not approved MVP requirements; no deletion/archival is allowed under this addendum without verified backup.
+
 # Free-Tier Cost Constraints — PT TPB Operational Management System
 
 | Metadata | Value |
@@ -72,7 +74,7 @@ Official references:
 
 ## 6. Local Archive Operational Safeguards
 
-- Do not rely on one local disk as the only copy. Maintain a second independent backup copy and periodic offline copy, consistent with the approved backup policy.
+- Do not rely on one local disk as the only copy. Maintain encrypted daily Google Drive backup and verify restore. Additional independent/offline copies may be added later, but are not MVP release requirements unless separately approved.
 - Encrypt archive media and protect encryption keys separately from the archive.
 - Maintain a searchable index and verify it after every migration.
 - Record archive job start/end, source period, files selected/copied/skipped, checksums, verification result, operator, and error details.

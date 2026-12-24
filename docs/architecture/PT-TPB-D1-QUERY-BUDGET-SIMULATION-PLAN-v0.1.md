@@ -1,3 +1,5 @@
+> **HISTORICAL QUERY/COMPETENCY BENCHMARK — SUPERSEDED 2026-12-24.** Competency eligibility rows and user-skill index measurements below are historical experiments only. Owner decision removes Competency Matrix, skill requirements, and all competency gates from MVP. Do not use those benchmark results to add skill tables/indexes or Claim/Execution filters. Current queue/authorization design excludes competency calculations.
+
 # PT TPB D1 Query Budget and Local Simulation Plan v0.1
 
 **Status:** Local Workers D1-compatible simulations are being executed and recorded below; no hosted Cloudflare D1 workload has been run.  

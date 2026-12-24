@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** D1 authorization for MVP uses authenticated user status, role, Work Location scope, Team membership where applicable, entity ownership, and explicit Supervisor/Superuser permissions. Competency/skill authorization checks are removed from MVP. Offline lease is 24 hours; user-held recovery secret; all business times use WITA. Do not treat the historical competency references below as operative requirements.
+
 # PT TPB Authentication and Device Security — ADR v0.1
 
 **Status:** Architecture decision for prototype implementation; not production approval.  
@@ -22,7 +24,7 @@ This is preferred over Cloudflare Access as the default employee login dependenc
 - The Worker accepts only Firebase ID tokens signed with RS256.
 - Required token checks: signature, `kid`, `alg=RS256`, exact issuer `https://securetoken.google.com/<projectId>`, exact audience `<projectId>`, non-empty `sub`, `exp`, `iat`, `auth_time`, and optional `nbf`.
 - The Worker resolves `sub` against an ACTIVE `users` row. A valid Google/Firebase identity alone does not create an application account or grant a role.
-- Roles, site scope, competencies, assignment, and every business authorization decision remain in D1.
+- Roles, Work Location scope, Team membership, assignment, and every business authorization decision remain in D1. Competency/skill gates are excluded from MVP.
 - Firebase ID token refresh is handled by the Firebase client SDK. The Worker never trusts role claims supplied by the browser.
 - Signing keys are obtained from Google's published Secure Token JWKS endpoint and cached briefly in the Worker isolate. An unknown `kid` forces one key-set refresh; failed key retrieval or signature verification fails closed.
 

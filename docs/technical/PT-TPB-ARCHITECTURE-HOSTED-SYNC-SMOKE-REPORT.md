@@ -1,3 +1,5 @@
+> **HISTORICAL HOSTED SMOKE REPORT — POLICY OVERRIDE 2026-12-24.** This report documents a narrow synthetic sync smoke only. Competency/skill matrix is not part of MVP. It does not prove full Firebase, role/scope, offline security, Report recurrence, backup, or whole-system capacity. Current owner decisions and latest implementation audit supersede its open-policy references.
+
 # PT TPB Architecture — Hosted Sync Smoke Report
 
 **Status:** PASS — bounded integration smoke only  
