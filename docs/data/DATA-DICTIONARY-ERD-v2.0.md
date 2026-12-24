@@ -90,9 +90,9 @@ Customer fields in current UI:
 - Customer PIC2 Name and Phone (optional)
 - Active GPS Unit count (derived)
 - Active Dashcam Unit count (derived)
-- Combined GPS/Dashcam dismantle history (derived)
+- Dismantle history is a linked Dismantle transaction history; no combined history field in Customer Master.
 
-Do not store active unit counts as user-editable values. Customer Code changes create customer_code_history with old/new code, effective date, actor and reason. PIC changes create customer_pic_history. Historical Ticket snapshots may preserve Customer Name/Code at creation if required for audit display.
+Do not store active unit counts as user-editable values. Customer Code is immutable once created/used. An audited correction preserves the previous value; it is not an ordinary edit. PIC changes create customer_pic_history. Historical Ticket snapshots may preserve Customer Name/Code at creation if required for audit display.
 
 ### 4.2 work_locations
 
@@ -151,9 +151,10 @@ Authorization checks the effective scope at command time. Scope change must reta
 | gps_unit_id | TEXT nullable | Optional |
 | vehicle_type | TEXT nullable | Controlled/manual value per Master Data policy |
 | installation_date | date | Required for installed device |
-| imei | TEXT | Required primary identity |
-| serial_number | TEXT nullable | Optional SN |
-| gsm_number | TEXT nullable | Optional GSM |
+| imei | TEXT | Required and unique within IMEI field |
+| serial_number | TEXT | Required and unique within SN field |
+| unit_id | TEXT | Required and unique within Unit ID field |
+| gsm_number | TEXT | Required and unique within GSM field |
 | features | structured value | Approved feature catalogue or bounded structured field |
 | lastcheck_date | date | Last maintenance date, else installation date |
 | dismantle_date | date nullable | Blank while ACTIVE; required when NONACTIVE |
@@ -176,9 +177,9 @@ GPS has no Online/Offline connection status field.
 | unit_id | TEXT nullable | Blank when OFFLINE |
 | vehicle_type | TEXT nullable | Controlled/manual per policy |
 | installation_date | date | Required for installed device |
-| imei | TEXT | Required primary identity |
-| serial_number | TEXT nullable | Optional SN |
-| gsm_number | TEXT nullable | Optional GSM |
+| imei | TEXT | Required and unique |
+| serial_number | TEXT nullable | Optional; unique if present |
+| gsm_number | TEXT nullable | Optional; blank when Offline or Nonactive |
 | memory_card | TEXT nullable | 64GB and approved capacities, or BY_CUSTOMER; final list to be frozen |
 | channel_count | INTEGER nullable | Required if applicable to model |
 | features | structured value | Approved feature catalogue or bounded structured field |
