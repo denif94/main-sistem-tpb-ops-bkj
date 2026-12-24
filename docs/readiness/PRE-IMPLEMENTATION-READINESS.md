@@ -115,6 +115,8 @@ The repository contains a substantial amount of design documentation, but the do
 
 ### Quality, capacity, and operations
 - [x] Test strategy and requirement-to-test traceability (strategy and initial matrix exist; detailed cases/evidence pending).
+- [x] Initial OpenAPI schema draft (linting, full endpoint coverage and schema review pending).
+- [x] Initial project risk register.
 - [ ] Synthetic test data specification.
 - [ ] D1 atomicity/concurrency test plan.
 - [ ] Whole-system daily read/write quota simulation.
@@ -210,7 +212,7 @@ High-priority unresolved inputs include:
 Completed in this branch:
 - Created PRD v2.0 as the current consolidated product baseline.
 - Created draft Architecture v2.0, Data Dictionary/ERD v2.0, Ticket/Batch State Machine v2.0, API Contract v1.0, Permission Matrix v2.0, Report Ticket v2.0, Work Stage/Evidence v0.1, Security Threat Model v0.1, Test Strategy v2.0, Technical POC Plan v2.0, Migration Plan v2.0, Deployment/Recovery Plan v2.0, UI/UX Specification v0.1, and Implementation Roadmap v2.0.
-- Created the document index, owner decision register, and initial requirement-to-design-to-test traceability matrix.
+- Created the document index, owner decision register, initial project risk register, and requirement-to-design-to-test traceability matrix.
 - Audited the existing documentation hierarchy and identified major legacy conflicts.
 
 Not completed or not approved:
