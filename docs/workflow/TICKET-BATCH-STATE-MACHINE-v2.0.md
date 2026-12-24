@@ -194,7 +194,7 @@ Every command must enforce and test:
 ## 10. Items intentionally not frozen
 
 The following are not inferred from legacy Group-stage documentation:
-- exact number and names of field-work stages;
+- exact names/order of the six individual Ticket work stages and the two physical Mobilization Batch activities;
 - whether physical-trip stages require photos, odometer, GPS or other evidence;
 - per-work-type photo checklist and minimum image quality/size;
 - final cancellation roles and approval rules;
