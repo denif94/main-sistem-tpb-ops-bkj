@@ -145,7 +145,7 @@ No NEW or REJECTED status. A failed verification returns the Ticket to REVISION.
 - No free-text search, status filter, or user-selectable business sort in MVP.
 - Server always enforces Work Location authorization; Customer filtering never bypasses scope.
 - Revision first; then urgent/overdue; then oldest; stable Ticket ID as final tie-breaker.
-- due_at remains null until an approved SLA policy exists.
+- due_at remains null until an approved SLA policy exists. No overdue ordering is applied while there is no SLA policy.
 
 ### 7.3 Claim and Execution
 - Claim is online-only and atomic.
