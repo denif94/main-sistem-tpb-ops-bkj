@@ -237,6 +237,54 @@ BEGIN
   END;
 END;
 
+CREATE TABLE ticket_verifier_assignments (
+  assignment_id   TEXT PRIMARY KEY,
+  ticket_id       TEXT NOT NULL,
+  verifier_user_id TEXT NOT NULL,
+  assigned_by     TEXT NOT NULL,
+  assigned_at     INTEGER NOT NULL,
+  ended_at        INTEGER,
+  end_reason_code TEXT,
+  FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (verifier_user_id) REFERENCES users(user_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (assigned_by) REFERENCES users(user_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CHECK (
+    (ended_at IS NULL AND end_reason_code IS NULL)
+    OR (ended_at IS NOT NULL AND end_reason_code IS NOT NULL
+      AND length(trim(end_reason_code)) > 0)
+  )
+);
+
+CREATE UNIQUE INDEX ux_ticket_verifier_one_active
+  ON ticket_verifier_assignments(ticket_id)
+  WHERE ended_at IS NULL;
+
+CREATE TRIGGER trg_ticket_verifier_active_supervisor_insert
+BEFORE INSERT ON ticket_verifier_assignments
+BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM users
+    WHERE user_id=NEW.verifier_user_id
+      AND role='SUPERVISOR' AND status='ACTIVE'
+  ) THEN RAISE(ABORT,'TICKET_VERIFIER_MUST_BE_ACTIVE_SUPERVISOR') END;
+END;
+
+CREATE TRIGGER trg_ticket_verifier_assignment_history_update
+BEFORE UPDATE ON ticket_verifier_assignments
+WHEN OLD.ended_at IS NOT NULL
+  OR NEW.ticket_id <> OLD.ticket_id
+  OR NEW.verifier_user_id <> OLD.verifier_user_id
+  OR NEW.assigned_by <> OLD.assigned_by
+  OR NEW.assigned_at <> OLD.assigned_at
+  OR NEW.ended_at IS NULL
+  OR NEW.end_reason_code IS NULL
+BEGIN
+  SELECT RAISE(ABORT,'TICKET_VERIFIER_ASSIGNMENT_HISTORY_IMMUTABLE');
+END;
+
 CREATE TABLE report_schedules (
   schedule_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(customer_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
   schedule_name TEXT NOT NULL, report_type TEXT NOT NULL, title_template TEXT NOT NULL,
