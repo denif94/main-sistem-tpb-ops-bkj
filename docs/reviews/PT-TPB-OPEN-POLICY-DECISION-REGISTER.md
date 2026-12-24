@@ -1,43 +1,46 @@
-# PT TPB Open Policy Decision Register
+# PT TPB Policy Decision Register
 
-**Status:** Engineering recommendations for owner review; none of the recommendations below are owner-approved policy.
+**Status:** Owner decisions recorded; implementation and validation remain pending.
 **Date:** 2026-12-24
 **Branch:** `fix/phase-1-timestamp-units`
-**Authority:** The Consolidated Engineering Baseline v1.0 and Ticket-centric target contracts remain controlling. This register does not authorize production implementation, migration, or deployment.
+**Authority:** Decisions below were explicitly supplied by the PT TPB owner. They authorize specification and isolated-branch implementation only; they do not authorize production deployment, migration, or PR merge.
 
-## Purpose
+## Owner-approved decisions
 
-Separate decisions that can be recommended technically from business, security, and retention policies that only PT TPB's owner can approve. Do not silently convert a recommendation into an implementation rule.
+| ID | Topic | Owner decision | Implementation requirements / remaining limits |
+|---|---|---|---|
+| POL-01 | Ticket / Batch references | Sequential human-readable references, generated and saved automatically by the online server only. No official reference is allocated offline. Separate Ticket and Batch sequences. | Use internal immutable UUID/ULID keys; allocate display references transactionally with a UNIQUE constraint. Proposed formats: `TPB-TKT-YYYY-NNNNNN` and `TPB-MOB-YYYY-NNNNNN`. Confirm year rollover and gap behavior in implementation tests; never rely on offline sequence allocation. |
+| POL-02 | Command receipt retention and backup | Full receipt payload retention is initially 90 days. Owner allows considering 30 days if technically safe. Automatic backup to external storage is required; Google Drive or another external store, with offline download as an alternative/secondary recovery path. | Never delete idempotency identity/tombstones while a client could retry. Compact payload after approved retention; keep minimal permanent key/hash/result identity. Design encrypted automatic backup, versioning, integrity verification, access controls, restore tests, and backup failure alerts. Exact backup provider, schedule, encryption-key custody, and final 30-vs-90-day retention remain technical design items. Business/security event retention is separate and must not be silently shortened. |
+| POL-03 | Offline encryption recovery | User-held recovery secret. | Generate and confirm during enrollment; provide clear safe-storage instructions and recovery procedure. If secret is lost, unsynced encrypted local data may be unrecoverable. Validate on physical Android devices. |
+| POL-04 | Offline authorization lease | 24 hours. | Lease is server-issued and bound to user, device, and authorized scope. After expiry, preserve encrypted unsent work and allow safe sync/revalidation, but block starting new offline work until online revalidation. |
+| POL-05 | Stuck claim recovery | Manual online Superuser recovery after 12 hours of inactivity, with reason and audit. | Show last server activity, active Execution, device state, and pending sync indicators. Preserve old Claim/Execution history and all unsynced evidence. This recovery policy is distinct from the daily automatic PENDING rule in POL-10. |
+| POL-06 | SLA | No automatic SLA in MVP. | No inferred due date or overdue calculation. Priority may remain manually selected. |
+| POL-07 | Competency Matrix and in-app safety workflows | Defer all Competency Matrix calculations/gates and all in-app occupational-safety controls/workflows from MVP to a later development phase. No competency requirement blocks Claim or Execution in MVP. Field safety management remains outside the application for MVP. | Do not build competency/safety modules or gates in MVP. This scope deferral does not waive applicable legal/company safety obligations or remove field controls. Record as an explicit residual operational risk and revisit before later safety-module scope. |
+| POL-08 | Report Ticket verifier | Verifier is selected when the Ticket is created. Use the same verification flow as other work Tickets. | Verifier must be an authorized Supervisor. Changes/substitution require authorization and audit history. |
+| POL-09 | Report recurrence | Automatic recurring Report Tickets. Timezone WITA; calendar every day; Ticket may be created at any time before its reporting period ends; missed schedule is skipped with no catch-up. Schedule owner is Ticket Creator; verifier is a Supervisor selected when the schedule/Ticket is configured. | Use versioned schedules and unique idempotency key by schedule + normalized reporting period. Scheduler creates independent Tickets only; it never claims, starts, verifies, or closes them. Define period boundaries and generation idempotency in `Asia/Makassar`. No catch-up/backfill for missed periods. |
+| POL-10 | Automatic pending at calendar-day boundary | All claimed/in-progress work Tickets that remain unfinished at the change of WITA calendar date automatically transition to PENDING at 00:00 WITA. Normal work hours are 06:00–18:00; 18:00–00:00 is the completion/synchronization/pending-processing window. | Server-side, atomic, idempotent, auditable transition. End active Execution and release active Claim consistently while preserving Execution history. Do not change unclaimed QUEUED Tickets, already-PENDING Tickets, AWAITING_VERIFICATION, CLOSED, or CANCELLED Tickets. Preserve local unsynced evidence; late sync must not silently restore old active status and must enter explicit conflict reconciliation. Use a unique daily boundary key to prevent duplicate scheduler execution. |
 
-## Decision register
+## Single operational timezone
 
-| ID | Topic | Current confirmed constraint | Engineering recommendation | Owner decision still required |
-|---|---|---|---|---|
-| POL-01 | Ticket / Batch references | References must be opaque, immutable, globally unique, independent of Customer/Location, and system-generated. | Generate references online only inside the same atomic server transaction that creates the Ticket/Batch. Use separate prefixes (for example `TPB-TKT-` and `TPB-MOB-`) plus a cryptographically random, URL-safe token; enforce a database UNIQUE constraint and regenerate on collision. Keep UUID/ULID internal IDs as canonical keys. Offline drafts use local UUIDs and receive the human reference only after server acceptance. | Approve display format, token length/character set, and whether year or site code may appear. Recommendation: no Customer/Location/site/year encoding, and no offline allocation. |
-| POL-02 | Command receipt retention | Same actor + device + command ID + payload must replay the canonical result. A retry after receipt deletion could re-execute an old command. | Do not hard-delete idempotency identity while any supported client may retry. Separate compact permanent idempotency tombstones (key, payload hash, terminal result reference) from larger response payloads, which may be archived or compacted under a verified process. Keep append-only business/security events under a separately approved retention schedule. | Approve maximum offline retry/recovery horizon and legal/company retention schedule. Until then, automatic receipt/event deletion stays disabled. |
-| POL-03 | Offline encryption recovery | AES-GCM local encryption is prototyped. Lost passphrase currently has no recovery; device revocation cannot remotely erase a device that remains offline. | Prefer a user-held recovery secret generated at enrollment, stored outside the device, with a controlled recovery ceremony and audit. Do not silently escrow every user's key with a single Superuser. Recovery must rotate/wrap a new local key and must not expose plaintext data to the server. If recovery secret is lost, disclose that local data may be unrecoverable. | Approve recovery model, accountable roles, user procedure, and acceptable recovery burden. Security review and physical-device testing required before use. |
-| POL-04 | Offline unlock/authorization lease | Previously authorized work may be progressed offline; server-side revocation takes effect only when the device reconnects. No lease duration is approved. | Use a finite, server-issued offline authorization lease bound to user, device, scope, and last server validation. On expiry, allow preservation/export/sync of encrypted unsent work but block starting new offline work until online revalidation. Do not set the duration in code before field-work duration and risk tolerance are confirmed. | Approve maximum offline duration and behavior for a shift that crosses lease expiry. Validate against actual mining-site connectivity. |
-| POL-05 | Stuck claim / execution recovery | No automatic claim expiry. Superuser recovery requires reason/audit and must preserve unsynced work as a conflict. | Keep automatic expiry disabled. Provide an online-only Superuser recovery action that shows last server activity, active execution, device status, and pending sync indicators; require explicit reason and retain the old claim/execution history. Recovery must never silently discard offline payloads. | Approve inactivity/grace criteria, evidence required before force release, and who may authorize recovery. |
-| POL-06 | SLA / overdue priority | Queue prioritizes urgent/overdue work, but `due_at` remains NULL until an approved SLA policy exists. | Keep SLA assignment configurable by Ticket Type/customer contract only after policy approval. Do not infer due dates from creation time or use a default number of hours. Queue must treat NULL due date as not overdue. | Approve priority classes, response/completion targets, calendar, holidays, pause conditions, and who can override urgency. |
-| POL-07 | Competency matrix | Claims must validate active, verified, unexpired competency requirements when configured. No skill requirement may be invented where no matrix exists. | Start with a controlled matrix by Ticket Type and work risk, mapping competency, required level, evidence, issuer, validity, and verifier. A missing matrix must be an explicit configuration gap for designated high-risk work, not an implicit pass. Do not hard-code certificate names before HSE/operations review. | Approve work-type mapping, minimum qualifications, validity rules, and who verifies certificates. |
-| POL-08 | Report Ticket verifier | Report is a Ticket Type. Ticket Groups do not exist; Mobilization Batch is a physical trip and cannot be used as a generic Report container. | Assign an effective verifier directly to each Report Ticket (or use the common Ticket verifier assignment if that becomes the approved canonical model). Do not create a Report-only Mobilization Batch. Keep Report requestor as an external contact snapshot, separate from internal verifier. | Confirm whether verifier is selected at creation, inherited from a schedule, or assigned later by Supervisor; approve substitute-verifier rules for Reports. |
-| POL-09 | Report recurrence and target dates | Report discovery supports Daily/Weekly/Monthly schedules and optional target completion date; schedule behavior is not yet reconciled with the Ticket-centric API/DDL. | Model a versioned Report Schedule that creates independent queued Report Tickets idempotently by schedule ID + normalized reporting period. Scheduler creates Tickets only; it never claims, starts, or closes them. Report Tickets do not require Customer/Location unless the report scope explicitly does. | Confirm schedule ownership, timezone WITA, holidays/weekend behavior, lead time, catch-up limit, PIC/verifier assignment, and notification policy. |
+All business operations use **WITA / `Asia/Makassar`** as the only operational timezone:
+- Display all user-facing timestamps and times in WITA.
+- Compute calendar dates, 00:00 day boundaries, recurring Report periods, and date-based policy rules in `Asia/Makassar`.
+- Ignore browser/device local timezone for business calculations.
+- Persist timestamps as unambiguous UTC/epoch instants; convert explicitly to/from `Asia/Makassar` at application boundaries. This is a storage representation, not a second business timezone.
+- Test devices configured to WIB, WITA, WIT, and UTC; business date and scheduler behavior must remain identical in WITA.
 
 ## Implementation gates
 
-1. Items POL-01 through POL-09 are proposals, not approved policy.
-2. The database and Worker may implement only constraints already present in the controlling baseline or separately approved owner decisions.
-3. Where a decision is not approved, preserve a safe non-destructive state: no automatic receipt deletion, no automatic claim expiry, no invented SLA, no offline reference allocation, and no generic Report Batch.
-4. A policy approval does not by itself approve production deployment. Security, D1/R2 capacity, integration, Android, recovery, and restore tests remain separate gates.
-5. Any later owner decision must update this register and the affected canonical API/DDL/workflow documents together, then pass CI.
+1. These decisions are owner-approved policy inputs, not proof that the features are implemented.
+2. Update canonical API, DDL, Worker, client/offline contracts, and tests together.
+3. POL-02 requires a safe backup/restore design before any automatic payload compaction or deletion is enabled.
+4. POL-10 must be tested against offline unsynced work, active Execution, retries, duplicate scheduler invocations, and late synchronization.
+5. POL-09 requires deterministic period boundaries and duplicate-generation tests.
+6. POL-07 removes application gates only; it does not waive field safety responsibilities.
+7. Production deployment, database migration, employee onboarding, and PR merge remain separate approval gates.
 
 ## Current disposition
 
-- POL-01: recommendation ready for owner review; not implemented.
-- POL-02: destructive retention remains disabled; policy open.
-- POL-03: recovery prototype/design required; policy open.
-- POL-04: lease not implemented; policy open.
-- POL-05: no automatic expiry; recovery procedure incomplete.
-- POL-06: no SLA/due-date defaults.
-- POL-07: competency enforcement is conditional on configured verified requirements.
-- POL-08/POL-09: Report Ticket reconciliation required before implementation.
+- Owner policy choices POL-01 through POL-10 recorded on 2026-12-24.
+- Technical design, implementation, integration, and tests are not implied by policy approval.
+- Production gate remains **HOLD** until all required end-to-end, security, recovery, backup/restore, and capacity gates pass.
