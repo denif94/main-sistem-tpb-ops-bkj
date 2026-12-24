@@ -46,7 +46,7 @@ Legend:
 | Create/manage Mobilization Batch | TBD | C | TBD | C |
 | Act as Batch PIC | C | C | C | C |
 | Designate/reassign Batch PIC | — | C | TBD | C |
-| Cancel Ticket | TBD | TBD | TBD | C |
+| Cancel Ticket (final command) | — | — | — | A, reason + audit |
 | Cancel Batch | TBD | C | TBD | C |
 | Release own claim before execution | C | C | C | A |
 | Release/transfer another user's claim | — | TBD | TBD | A |
@@ -114,7 +114,7 @@ Viewing a global queue or a Batch does not automatically grant Claim, Execute, V
 - Batch close/cancel does not mutate Ticket status.
 - Claimed but unstarted Ticket requires explicit disposition before Batch close.
 - PIC reassignment is Supervisor-authorized and audited.
-- Cancellation actor/approval matrix remains TBD.
+- Cancellation is Superuser-executed only; other roles may submit a cancellation request with reason. Final cancellation reason and audit are mandatory.
 
 ## 7. Offline permissions
 
@@ -160,13 +160,13 @@ Audit at minimum:
 
 Audit fields: event ID, authenticated actor, optional supervised-person metadata, action, entity, server timestamp, prior/new version/state, reason, source, command/correlation ID, device ID where relevant. Do not log secrets or full sensitive attachment payloads.
 
-## 10. Open permissions requiring owner decision
+## 10. Historical open permissions (superseded by final decision addendum)
 
-- Manager verification authority (OPEN-014 is not this; verify role assignment requires explicit approval).
+- Manager verification authority is denied; Manager is monitoring/reporting only.
 - Whether Manager may create/manage Batch or designate PIC.
-- Cancellation roles and approval path (OPEN-015).
-- Whether Supervisor can release another user's claim when no execution is active.
-- Whether Batch creator can always close/cancel or PIC/Supervisor only.
+- Cancellation is Superuser-executed only; requests from other roles do not change Ticket status.
+- Supervisor may release a claimed-but-unstarted Ticket within scope with reason.
+- Batch PIC or Supervisor may close; Superuser may override with reason/audit.
 - Whether self-verification is prohibited for Supervisor/Manager/Superuser beyond Technician restriction.
 - Exact export permissions by report type and role.
 
