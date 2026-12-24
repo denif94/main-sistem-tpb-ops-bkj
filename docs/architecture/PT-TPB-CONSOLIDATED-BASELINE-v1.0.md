@@ -1,3 +1,5 @@
+**SUPERSEDED WORKING BASELINE — NOT CURRENT IMPLEMENTATION AUTHORITY.** This document predates later owner decisions consolidated in [PRD v2.0](../product/PRD-v2.0.md) and the [Owner Decision Register](../readiness/OPEN-DECISIONS-AND-ASSUMPTIONS.md). In particular, remove/ignore Ticket Group, Group Claim, Team/Competency-based eligibility, and any conflicting queue, Report Ticket, Batch, Pending, reference, or offline rules. Use [Architecture v2.0](ARCHITECTURE-SPECIFICATION-v2.0.md) and the [Pre-Implementation Readiness Pack](../readiness/PRE-IMPLEMENTATION-READINESS.md).
+
 # PT TPB Operational Management System — Consolidated Engineering Baseline v1.0
 
 **Status:** Consolidated engineering baseline; not production deployment approval  

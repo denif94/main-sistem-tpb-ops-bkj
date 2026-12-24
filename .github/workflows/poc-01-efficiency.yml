@@ -1,4 +1,4 @@
-name: POC-01 D1 Efficiency Local Tests
+name: PT TPB DDL, Work Packet and Offline Local Tests
 
 on:
   push:
@@ -8,6 +8,11 @@ on:
       - architecture/pttpb-redesign-stage-1
       - consolidation/pttpb-mainline-2026-12-23
       - main
+      - docs/pre-implementation-readiness
+    paths:
+      - 'poc/poc-01/**'
+      - 'scripts/validate_pttpb_ddl_draft.py'
+      - '.github/workflows/poc-01-efficiency.yml'
   workflow_dispatch:
 
 permissions:
@@ -42,8 +47,7 @@ jobs:
       - name: Validate DDL draft syntax and core constraints
         run: python ../../scripts/validate_pttpb_ddl_draft.py
 
-      - name: Run existing POC-01 local D1 compatibility tests
-        run: npm test
+      # Historical Group-centric POC-01 A-E suite is intentionally excluded.
       - name: Run isolated PT TPB DDL draft local D1 compatibility tests
         run: npm run test:ddl
 

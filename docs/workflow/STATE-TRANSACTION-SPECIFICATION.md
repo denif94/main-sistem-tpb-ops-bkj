@@ -1,3 +1,5 @@
+**HISTORICAL / SUPERSEDED STATE MODEL.** This specification contains Ticket Group/Group lifecycle and Group Claim behavior. Do not implement it. Use [Ticket/Batch State Machine v2.0](TICKET-BATCH-STATE-MACHINE-v2.0.md).
+
 > **HISTORICAL / SUPERSEDED DOCUMENT — RECONCILIATION REQUIRED.** This document predates the current Ticket-centric redesign and may contain Ticket Group, Group Claim, Processor Lock, or Group-level workflow assumptions. It is retained for traceability and may be reused only after each section is reconciled with the [Consolidated Engineering Baseline v1.0](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md). It is not current implementation authority or production approval.
 
 # State & Transaction Specification — PT TPB Operational Management System

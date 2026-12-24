@@ -1,3 +1,5 @@
+**SUPERSEDED DRAFT — NOT CURRENT STATE-MACHINE AUTHORITY.** This draft contains older Team/Competency, dispatch, Batch, and cancellation assumptions. Use [Ticket/Batch State Machine v2.0](../workflow/TICKET-BATCH-STATE-MACHINE-v2.0.md) and [Decision Register](../readiness/OPEN-DECISIONS-AND-ASSUMPTIONS.md).
+
 # PT TPB Operational System — State-Transition Matrix & Command Contracts
 
 **Document status:** Draft v0.1 — normalized behavior contract; not implementation approval  

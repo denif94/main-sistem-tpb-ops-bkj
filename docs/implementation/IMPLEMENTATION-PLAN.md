@@ -1,3 +1,5 @@
+**HISTORICAL / SUPERSEDED IMPLEMENTATION PLAN.** This plan predates the current Ticket-centric and preparation-first requirements. Use [Implementation Roadmap v2.0](IMPLEMENTATION-ROADMAP-v2.0.md). Frontend/core implementation remains on hold until readiness gates pass.
+
 > **HISTORICAL / SUPERSEDED DOCUMENT — RECONCILIATION REQUIRED.** This document predates the current Ticket-centric redesign and may contain Ticket Group, Group Claim, Processor Lock, or Group-level workflow assumptions. It is retained for traceability and may be reused only after each section is reconciled with the [Consolidated Engineering Baseline v1.0](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md). It is not current implementation authority or production approval.
 
 # Implementation Plan — PT TPB Operational Management System
