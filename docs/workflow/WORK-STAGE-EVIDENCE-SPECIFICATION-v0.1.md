@@ -10,7 +10,7 @@
 
 ## 1. Authority and supersession
 
-The old Stage Dictionary v1.0 contains Group-level stages and depends on Ticket Group/Group Claim. It is not valid as an implementation contract after the Ticket-centric redesign. This document preserves the current confirmed evidence principles and explicitly identifies what is not yet decided.
+The old Stage Dictionary v1.0 contains four Group-level activities in an older eight-stage model and depends on Ticket Group/Group Claim. It is not valid as an implementation contract after the later six-Ticket-stage plus two-Batch-activity decision. This document preserves the current confirmed evidence principles and explicitly identifies what is not yet decided.
 
 ## 2. Locked evidence principles
 
@@ -27,7 +27,7 @@ The old Stage Dictionary v1.0 contains Group-level stages and depends on Ticket 
 
 ## 3. Stage model — not yet frozen
 
-The current Ticket-centric architecture must not inherit Group-level stages from the historical eight-stage dictionary. The final list of Ticket work stages, their names, order and applicability by Ticket Type requires owner review.
+The current Ticket-centric architecture must not inherit Group-level stages from the historical eight-stage dictionary. The current approved structure is **six individual Ticket work stages plus two physical Mobilization Batch activities**. The older eight-stage mixed Group/Ticket model is superseded. Exact names, order, per-type applicability and evidence requirements still require owner review.
 
 Required stage definition fields:
 
