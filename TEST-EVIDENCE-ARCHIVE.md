@@ -3,6 +3,7 @@
 This branch is not the current test authority. Use `main:docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md` for verified current CI runs.
 
 ## Verified runs retained as reference
+- Documentation run #124: final repository document validator and Redocly OpenAPI 3.1 lint passed on main commit `7be6be42fc95588fea4f4943e466236a37c3de97`. https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51545779771
 - Documentation run #121: documentation link/invariant validator and Redocly OpenAPI 3.1 lint passed on main commit `fcc1427b4d377e8682bd88aa416f8e5a3401c37b`. https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51545437720
 - POC run #483: all DDL/Worker, Work Packet, IndexedDB/offline and Chromium offline workflow jobs passed on main commit `160d375c087632ebae064a88ff7c738c8caa2d26`. https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51544983085
 - POC run #482: 105/105 passed on commit `05bfae6651f8e3f833c1de4cfd11033a52144af1`. Scope: DDL/Worker 62/62; Work Packet 6/6; IndexedDB/offline outbox 27/27; Chromium offline browser smoke 10/10.
