@@ -66,3 +66,52 @@ export async function generateCurrentRecurringReportTickets(db, nowMs) {
   }
   return {businessTimezone:"Asia/Makassar",businessDate:today,eligible:schedules.results.length,generated};
 }
+
+function requireText(value, name) {
+  if (typeof value !== "string" || !value.trim()) throw new TypeError(name + " is required");
+  return value.trim();
+}
+function scheduleSnapshotValues(schedule, actorUserId, createdAt) {
+  return [schedule.schedule_id,schedule.current_version,schedule.schedule_name,schedule.report_type,schedule.title_template,
+    schedule.frequency,schedule.start_date,schedule.end_date,schedule.requestor_name,schedule.requestor_contact,
+    schedule.request_source,schedule.report_scope,schedule.owner_user_id,schedule.verifier_user_id,
+    schedule.default_processor_user_id,schedule.status,actorUserId,createdAt];
+}
+export async function createReportSchedule(db, input, actor, nowMs) {
+  if (!actor || !actor.userId || (input.ownerUserId && actor.userId !== input.ownerUserId)) throw new Error("REPORT_SCHEDULE_OWNER_MUST_BE_CREATOR");
+  if (!Number.isSafeInteger(nowMs) || nowMs<0) throw new TypeError("valid epoch milliseconds are required");
+  const schedule={
+    schedule_id:input.scheduleId||crypto.randomUUID(),schedule_name:requireText(input.scheduleName,"scheduleName"),
+    report_type:requireText(input.reportType,"reportType"),title_template:requireText(input.titleTemplate,"titleTemplate"),
+    frequency:input.frequency,start_date:requireText(input.startDate,"startDate"),end_date:input.endDate||null,
+    requestor_name:requireText(input.requestorName,"requestorName"),requestor_contact:input.requestorContact||null,
+    request_source:requireText(input.requestSource,"requestSource"),report_scope:requireText(input.reportScope,"reportScope"),
+    owner_user_id:actor.userId,verifier_user_id:requireText(input.verifierUserId,"verifierUserId"),
+    default_processor_user_id:input.defaultProcessorUserId||null,status:input.status||"ACTIVE",current_version:1
+  };
+  const insertSchedule=db.prepare("INSERT INTO report_schedules (schedule_id,schedule_name,report_type,title_template,frequency,start_date,end_date,requestor_name,requestor_contact,request_source,report_scope,owner_user_id,verifier_user_id,default_processor_user_id,status,current_version,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(schedule.schedule_id,schedule.schedule_name,schedule.report_type,schedule.title_template,schedule.frequency,schedule.start_date,schedule.end_date,schedule.requestor_name,schedule.requestor_contact,schedule.request_source,schedule.report_scope,schedule.owner_user_id,schedule.verifier_user_id,schedule.default_processor_user_id,schedule.status,1,nowMs,nowMs);
+  const insertVersion=db.prepare("INSERT INTO report_schedule_versions (schedule_id,version,schedule_name,report_type,title_template,frequency,start_date,end_date,requestor_name,requestor_contact,request_source,report_scope,owner_user_id,verifier_user_id,default_processor_user_id,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(...scheduleSnapshotValues(schedule,actor.userId,nowMs));
+  await db.batch([insertSchedule,insertVersion]);
+  const generation=schedule.status==="ACTIVE"?await generateCurrentRecurringReportTickets(db,nowMs):{generated:0};
+  return {scheduleId:schedule.schedule_id,version:1,ownerUserId:actor.userId,generation};
+}
+export async function updateReportSchedule(db,input,actor,nowMs) {
+  const current=await db.prepare("SELECT * FROM report_schedules WHERE schedule_id=?").bind(input.scheduleId).first();
+  if(!current) throw new Error("REPORT_SCHEDULE_NOT_FOUND");
+  if(!actor||actor.userId!==current.owner_user_id) throw new Error("REPORT_SCHEDULE_OWNER_ONLY");
+  if(Number(current.current_version)!==Number(input.expectedVersion)) throw new Error("REPORT_SCHEDULE_VERSION_CONFLICT");
+  const allowed=new Set(["schedule_name","report_type","title_template","frequency","start_date","end_date","requestor_name","requestor_contact","request_source","report_scope","verifier_user_id","default_processor_user_id","status"]);
+  for(const key of Object.keys(input.patch||{})) if(!allowed.has(key)) throw new Error("REPORT_SCHEDULE_FIELD_NOT_EDITABLE:"+key);
+  const next={...current,...(input.patch||{}),current_version:Number(current.current_version)+1};
+  for(const field of ["schedule_name","report_type","title_template","start_date","requestor_name","request_source","report_scope","verifier_user_id"]) requireText(next[field],field);
+  const update=db.prepare("UPDATE report_schedules SET schedule_name=?,report_type=?,title_template=?,frequency=?,start_date=?,end_date=?,requestor_name=?,requestor_contact=?,request_source=?,report_scope=?,verifier_user_id=?,default_processor_user_id=?,status=?,current_version=?,updated_at=? WHERE schedule_id=? AND owner_user_id=? AND current_version=?")
+    .bind(next.schedule_name,next.report_type,next.title_template,next.frequency,next.start_date,next.end_date,next.requestor_name,next.requestor_contact,next.request_source,next.report_scope,next.verifier_user_id,next.default_processor_user_id,next.status,next.current_version,nowMs,input.scheduleId,actor.userId,input.expectedVersion);
+  const version=db.prepare("INSERT INTO report_schedule_versions (schedule_id,version,schedule_name,report_type,title_template,frequency,start_date,end_date,requestor_name,requestor_contact,request_source,report_scope,owner_user_id,verifier_user_id,default_processor_user_id,status,created_by,created_at) SELECT schedule_id,current_version,schedule_name,report_type,title_template,frequency,start_date,end_date,requestor_name,requestor_contact,request_source,report_scope,owner_user_id,verifier_user_id,default_processor_user_id,status,?,? FROM report_schedules WHERE schedule_id=? AND current_version=? AND changes()=1")
+    .bind(actor.userId,nowMs,input.scheduleId,next.current_version);
+  const results=await db.batch([update,version]);
+  if(Number(results[0]?.meta?.changes??0)!==1) throw new Error("REPORT_SCHEDULE_VERSION_CONFLICT");
+  const generation=next.status==="ACTIVE"?await generateCurrentRecurringReportTickets(db,nowMs):{generated:0};
+  return {scheduleId:input.scheduleId,version:next.current_version,generation};
+}
