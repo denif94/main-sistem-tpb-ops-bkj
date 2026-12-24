@@ -131,7 +131,7 @@ A change to a locked decision requires a direct owner instruction. Before changi
 5. Required tests and operational changes.
 6. Owner approval and effective version/date.
 
-**End of Owner Decision Register**
+
 
 
 ## 7. Final decision closure (2026-12-24)
@@ -161,3 +161,4 @@ The remaining items in Section 4 of the final register are technical proof oblig
 
 | TECH-011 | Critical | Prove sustainable evidence retention at the approved photo volume within Rp0, including actual company Google Drive/archive capacity. | R2 Free is 10 GB-month and personal Google storage is 15 GB shared; six photos per operational Ticket may exceed these capacities. | No paid storage, no evidence reduction, no automatic deletion; preserve HOLD until measured archive capacity and restore pass. |
 
+**End of Owner Decision Register**
