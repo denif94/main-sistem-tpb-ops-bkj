@@ -283,8 +283,8 @@ describe("PT TPB Work Packet DDL experiment — isolated local D1", () => {
       target.statements += 1;
     };
     for (let wave = 0; wave < 15; wave++) {
-      await Promise.all(Array.from({ length: 10 }, async (_, actor) => {
-        const n = wave * 10 + actor + 1;
+      await Promise.all(Array.from({ length: 10 }, async (_, actorIndex) => {
+        const n = wave * 10 + actorIndex + 1;
         const ticketId = "wp-daily-ticket-" + String(n).padStart(4, "0");
         const claimId = "wp-daily-claim-" + String(n).padStart(4, "0");
         const executionId = "wp-daily-execution-" + String(n).padStart(4, "0");
