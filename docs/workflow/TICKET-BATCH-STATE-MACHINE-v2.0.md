@@ -155,9 +155,8 @@ Filters:
 
 Ordering:
 1. REVISION first.
-2. Urgent/overdue precedence — exact comparator requires owner decision OPEN-002.
-3. Oldest created time.
-4. Stable Ticket ID.
+2. Oldest created time.
+3. Stable Ticket ID. No additional priority/overdue sort is applied in the accepted UI v2 direction.
 
 Recommendation:
 - Optional and user-triggered after first successful claim.
