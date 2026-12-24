@@ -1,3 +1,5 @@
+**SUPERSEDED DRAFT — NOT CURRENT API AUTHORITY.** Reconcile against [API Contract v1.0](API-CONTRACT-v1.0.md), [OpenAPI v1 draft](openapi-v1-draft.yaml), [PRD v2.0](../product/PRD-v2.0.md), and [Owner Decision Register](../readiness/OPEN-DECISIONS-AND-ASSUMPTIONS.md). Do not implement unresolved Team/Competency, legacy Batch, or Report assumptions from this file.
+
 # PT TPB API Target Contract — Ticket-Centric and Offline Sync v0.1
 
 **Status:** Draft for architecture alignment; not approved for production implementation.  
