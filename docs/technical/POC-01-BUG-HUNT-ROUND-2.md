@@ -1,3 +1,5 @@
+> **EXPERIMENTAL TEST EVIDENCE — NOT A PRODUCTION READINESS CERTIFICATE.** This report applies only to the exact POC version, test data, environment and test scope recorded below. Do not infer hosted-provider, production, Android-device, capacity, security or operational readiness. For current verified CI results and remaining gates, use `docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md` and `AI-START-HERE.md`.
+
 # POC-01 Bug Hunt — Round 2 Source Audit
 
 **Branch:** `poc/poc-01-bug-hunt-hardening`  
