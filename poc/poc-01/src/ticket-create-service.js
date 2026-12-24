@@ -51,7 +51,7 @@ async function hasCustomerScope(db, userId, customerId, now) {
 
 async function readReceipt(db, actorId, deviceId, commandId) {
   return db.prepare(`
-    SELECT command_type,payload_sha256,response_json
+    SELECT command_type,payload_sha256,outcome,response_json
     FROM command_receipts
     WHERE actor_user_id=? AND device_id=? AND command_id=?
   `).bind(actorId, deviceId, commandId).first();
