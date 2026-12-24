@@ -14,8 +14,9 @@ Prove that the candidate technical platform can satisfy the approved business, s
 
 A POC is a bounded experiment. It must not become a parallel unfinished product or be treated as production code.
 
-## 2. Candidate platform under test
+## 2. Owner-accepted target platform under test
 
+- Cloudflare Pages for the responsive PWA.
 - Cloudflare Workers for authenticated commands and bounded reads.
 - Cloudflare D1 for canonical relational state and atomic business commands.
 - Private Cloudflare R2 for evidence bytes.
