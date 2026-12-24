@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** For MVP, remove all competency matrix/skill gate design and all in-app occupational-safety workflows. Use WITA (`Asia/Makassar`) for all business time. Claimed unfinished QUEUED/IN_PROGRESS Tickets transition to PENDING at 00:00 WITA; AWAITING_VERIFICATION is unaffected; Batch remains under PIC/Supervisor closure. Ticket and Batch references are sequential online-only. Receipt response detail is 30 days with encrypted daily Google Drive backup and permanent tombstones; compaction only after restore verification. Recurring Reports generate at 00:00 WITA, Daily every calendar day, no catch-up, Ticket Creator schedule owner, Supervisor verifier selected at creation. These decisions supersede conflicting older architecture assumptions below.
+
 # PT TPB Operational System — Architecture Redesign
 
 **Status:** Consolidated engineering baseline v1.0; not production deployment approval  

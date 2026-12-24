@@ -1,3 +1,5 @@
+> **OWNER POLICY ADDENDUM — 2026-12-24.** Add automated tests for WITA date boundaries independent of device timezone; daily PENDING idempotency and atomic release; AWAITING_VERIFICATION/terminal-state preservation; late-sync expected-version conflict; online reference concurrency/year rollover; recurring Report period uniqueness and skip-missed/no-catch-up; receipt compaction blocked without verified backup; Google Drive backup integrity/restore. No competency or in-app safety workflow tests are part of MVP. Capacity replay must not be presented as whole-system proof until Report, backup, R2, Worker and other modules are included.
+
 > **HISTORICAL / SUPERSEDED DOCUMENT — RECONCILIATION REQUIRED.** This document predates the current Ticket-centric redesign and may contain Ticket Group, Group Claim, Processor Lock, or Group-level workflow assumptions. It is retained for traceability and may be reused only after each section is reconciled with the [Consolidated Engineering Baseline v1.0](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md). It is not current implementation authority or production approval.
 
 # Test Strategy — PT TPB Operational Management System
