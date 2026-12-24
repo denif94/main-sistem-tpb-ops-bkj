@@ -13,7 +13,7 @@
 
 This pack defines all work that must be completed before frontend construction or core application implementation begins.
 
-**Current instruction:** freeze new frontend and core application coding. Existing POC code is experimental evidence only; it is not a final product implementation and does not prove that the specification is complete. Do not extend Ticket APIs, create UI screens, run production migrations, create a production Worker, deploy, or merge to `main` during this preparation stage.
+**Current instruction:** freeze new frontend and core application coding. Documentation-only updates may be merged to `main` after review because the owner explicitly requested repository publication. Existing POC code is experimental evidence only; it is not a final product implementation. Do not extend application APIs, create frontend screens, run production migrations, create production Workers, deploy, or integrate KKH during this preparation stage.
 
 Documentation, specification review, synthetic-data modelling, architecture analysis, local-only technical feasibility experiments explicitly approved as preparation evidence, and test-plan design may continue.
 
@@ -205,7 +205,7 @@ High-priority unresolved inputs include:
 6. No production data in experiments.
 7. No implementation work should be added to this documentation branch except tools/scripts that validate documents and schemas without creating application functionality.
 
-## 9. Current status
+## 9. Historical status at initial audit
 
 **Overall status: HOLD — preparation is not complete.**
 
@@ -231,3 +231,10 @@ Not completed or not approved:
 **No frontend or core application implementation is authorized by this document.**
 
 **End of Pre-Implementation Readiness Pack**
+
+
+## 10. Final preparation update (2026-12-24)
+
+The initial open business/specification questions have been closed in [Final Business and Analyst Decisions v1.0](FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md). The six Ticket stages and two Batch activities are in [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md); Master Data is in [Master Data Final Specification v1.0](../data/MASTER-DATA-FINAL-SPECIFICATION-v1.0.md).
+
+The latest audit is [Final Pre-Implementation Audit v1.0](FINAL-PRE-IMPLEMENTATION-AUDIT-v1.0.md). Specification consolidation is complete. D1 concurrency, full quota simulation, R2 integrity, physical Android/offline security, encrypted Google Drive restore, live Rp0 identity-provider validation, OpenAPI lint/contract coverage, source-data migration dry run and final CI remain technical gates. No frontend/core implementation or production deployment is authorized.
