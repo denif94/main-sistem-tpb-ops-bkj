@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 **SUPERSEDED DRAFT — NOT CURRENT API AUTHORITY.** Reconcile against [API Contract v1.0](API-CONTRACT-v1.0.md), [OpenAPI v1 draft](openapi-v1-draft.yaml), [PRD v2.0](../product/PRD-v2.0.md), and [Owner Decision Register](../readiness/OPEN-DECISIONS-AND-ASSUMPTIONS.md). Do not implement unresolved Team/Competency, legacy Batch, or Report assumptions from this file.
 
 # PT TPB API Target Contract — Ticket-Centric and Offline Sync v0.1
