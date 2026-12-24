@@ -526,3 +526,19 @@ system_settings:
 - [ ] Ensure no Competency Matrix or Ticket Group tables remain in the current target model.
 
 **End of Canonical Data Dictionary and ERD v2.0**
+
+
+## Binding Master Data and Evidence Addendum (2026-12-24)
+
+The [Master Data Final Specification v1.0](MASTER-DATA-FINAL-SPECIFICATION-v1.0.md) is authoritative where this v2.0 draft differs.
+
+Corrections:
+1. Remove the Customer field “Combined GPS/Dashcam dismantle history (derived)”. Dismantle history is a linked Dismantle transaction history, not a combined Customer Master field.
+2. Customer Code is unique and immutable once used. PIC1 Name/Phone are mandatory. PIC2 is optional; if supplied, both name and phone are mandatory.
+3. There is no Vehicle Master. Vehicle ID is required on Operational Tickets and device records, may repeat across Customers, and is not a unique identity. Same Customer + Vehicle ID allows at most one active GPS and one active Dashcam.
+4. GPS SN, IMEI, Unit ID and GSM are mandatory and unique within their own field type. Dashcam IMEI is mandatory/unique; SN and GSM optional subject to status rules.
+5. GPS types: APM, UECO, U1, A1, Other. Dashcam types: JC371, JC400, AI DASH CAM, MINI AI DASH CAM, Other. Dashcam memory-card options: 64GB, 128GB, 256GB, 512GB, 1TB, Other (analyst completion; verify compatibility before implementation).
+6. Pending Validation is not eligible for Maintenance or Dismantle. Dismantle only from Active; creates linked Dismantle transaction; status becomes Nonactive. Lastcheck defaults to installation date if no maintenance exists.
+7. Dashcam Offline has blank Unit ID and GSM; Nonactive has blank GSM. Active Dismantle Date is blank; Nonactive Dismantle Date is required.
+8. Reinstallation creates a new immutable installation period. Moving to another Customer requires Dismantle then new installation.
+9. Add the six-stage work/evidence and attachment rules from [Work Stage/Evidence v1.0](../workflow/WORK-STAGE-EVIDENCE-SPECIFICATION-v1.0.md).
