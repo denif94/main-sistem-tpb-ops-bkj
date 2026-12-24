@@ -75,7 +75,7 @@ The audit identified and requires these corrections to be reflected in the curre
 | Role/cancellation policy | PASS at specification level | Final Decisions v1.0 |
 | Report period and no-backfill | PASS at specification level | Final Decisions v1.0 |
 | Backup policy | PASS as requirement | Real Drive upload/restore not proven |
-| OpenAPI syntax/schema validation | PASS at lint level | Redocly minimal lint passed in Actions run 51541097642 on commit 3a3725d32bd4bc818da5d4d78483685aaf839904; full semantic contract tests remain pending |
+| OpenAPI syntax/schema validation | PASS at lint level | Redocly minimal lint passed in main Actions run 51542266470 on commit 67f26bca117b74aa392d0d71abd5fe607b16aa16; full semantic contract tests remain pending |
 | D1 atomicity/concurrency | NOT PROVEN | No final reproducible test evidence inspected |
 | Whole-system D1/R2/Workers quota simulation | NOT PROVEN | Must measure with 30% reserve |
 | R2 integrity/retry/orphan cleanup | NOT PROVEN | Must run isolated provider POC |
@@ -84,7 +84,7 @@ The audit identified and requires these corrections to be reflected in the curre
 | Google Drive encrypted backup/restore | NOT PROVEN | Upload, isolated restore and hashes required |
 | Live identity-provider/Rp0 | NOT PROVEN | Must validate without billing |
 | Source-data inventory/migration dry run | NOT PROVEN | Actual company source files not inventoried |
-| Documentation link/invariant validation | PASS | Python validator passed in Actions run 51541097642 on commit 3a3725d32bd4bc818da5d4d78483685aaf839904 |
+| Documentation link/invariant validation | PASS | Python validator passed in main Actions run 51542266470 on commit 67f26bca117b74aa392d0d71abd5fe607b16aa16 |
 | Final CI on exact merge commit | PASS | Main Actions run 51541906440; DDL/Worker 62/62, Work Packet 6/6, IndexedDB/offline 27/27, Chromium 10/10 |
 
 ## 6. Remaining technical gates
@@ -161,7 +161,7 @@ The historical Group-centric POC-01 A-E suite was excluded. These local tests do
 - Pull Request #2: https://github.com/denif94/main-sistem-tpb-ops-bkj/pull/2 — MERGED.
 - Squash merge commit: `05bfae6651f8e3f833c1de4cfd11033a52144af1`.
 - 54 changed files were documentation, CSV import templates, documentation validation script and GitHub Actions workflows. No frontend, core application or production data code changed.
-- Latest main documentation validation: PASS — Actions run 51542098237 on commit `fbc71c501381cab52c5a1c21e73b997ce38bd104`; local links/invariants and OpenAPI 3.1 Redocly lint passed.
+- Latest main documentation validation: PASS — Actions run 51542266470 on commit `67f26bca117b74aa392d0d71abd5fe607b16aa16`; local links/invariants and OpenAPI 3.1 Redocly lint passed.
 - Main local validation suite: PASS — Actions run 51541906440 on merge commit `05bfae6651f8e3f833c1de4cfd11033a52144af1`; DDL/Worker 62/62, Work Packet 6/6, IndexedDB/offline 27/27, Chromium offline browser 10/10. Total 105/105 test cases passed.
 - Historical Group-centric A-E stress tests were excluded from the successful final validation run.
 - The local test results do not prove hosted D1/R2, physical Android, Firebase, Google Drive restore, full-system quota, or production security.
