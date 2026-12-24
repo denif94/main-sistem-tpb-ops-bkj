@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-CANONICAL — DO NOT IMPLEMENT FROM THIS FILE.** Retained for audit trail and historical context only. Active authority: `AI-START-HERE.md`, `docs/readiness/INDEX.md`, `docs/readiness/FINAL-DECISIONS-AND-ASSUMPTIONS-v1.0.md`, and canonical files listed in `docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md`. If this file conflicts with those sources, this file is superseded.
+
 > **DISCOVERY REFERENCE — REQUIRES TICKET-CENTRIC RECONCILIATION.** This document was imported from the Report Ticket discovery branch. Its Ticket Group, Group PIC, and Report-only Batch assumptions are historical and are not current implementation rules. In the target model, a Report is a Ticket Type; Ticket Groups do not exist, and Mobilization Batch is only a physical trip. Preserve useful Report fields, period rules, stages, output evidence, and recurrence concepts, but reconcile assignment, PIC, verification, and physical-trip applicability against [the Consolidated Engineering Baseline](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md) before implementation.
 
 # Report Ticket Specification — PT TPB Operational Management System
