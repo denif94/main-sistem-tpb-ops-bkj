@@ -80,7 +80,7 @@ describe("PT TPB DDL v0.1 — local Workers D1-compatible validation", () => {
       "customers", "work_locations", "users", "teams", "team_memberships",
       "user_location_scopes", "ticket_types", "tickets", "ticket_claims", "ticket_executions",
       "mobilization_batches", "mobilization_ticket_memberships", "ticket_events",
-      "mobilization_events", "attachments", "devices", "device_events", "command_receipts", "system_job_receipts", "reference_sequences"
+      "mobilization_events", "attachments", "devices", "device_events", "command_receipts", "system_job_receipts", "reference_sequences", "backup_runs"
     ]) expect(names.has(name), "missing table " + name).toBe(true);
     expect(names.has("ticket_groups")).toBe(false);
     const count = await db.prepare("SELECT COUNT(*) AS n FROM tickets").first();
