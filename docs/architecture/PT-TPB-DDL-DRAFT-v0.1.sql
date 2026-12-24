@@ -159,8 +159,8 @@ CREATE TABLE tickets (
   ticket_id          TEXT PRIMARY KEY,
   -- Allocated online by the server; nullable only in synthetic/legacy fixtures.
   ticket_ref         TEXT UNIQUE,
-  customer_id        TEXT NOT NULL,
-  work_location_id   TEXT NOT NULL,
+  customer_id        TEXT,
+  work_location_id   TEXT,
   ticket_type_id     TEXT NOT NULL,
   priority           TEXT NOT NULL
                      CHECK (priority IN ('LOW', 'NORMAL', 'HIGH', 'URGENT')),
@@ -189,6 +189,7 @@ CREATE TABLE tickets (
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   FOREIGN KEY (created_by) REFERENCES users(user_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CHECK ((customer_id IS NULL AND work_location_id IS NULL) OR (customer_id IS NOT NULL AND work_location_id IS NOT NULL)),
   CHECK (length(trim(summary)) > 0),
   CHECK (due_at IS NULL OR due_at >= created_at),
   CHECK (
@@ -207,6 +208,81 @@ CREATE TABLE tickets (
          (status <> 'CLOSED' AND closed_at IS NULL)),
   CHECK ((status = 'CANCELLED' AND cancelled_at IS NOT NULL) OR
          (status <> 'CANCELLED' AND cancelled_at IS NULL))
+);
+
+-- Report Tickets may exist without Customer/Work Location; normal operational Tickets require both.
+CREATE TRIGGER trg_tickets_non_report_requires_location_insert BEFORE INSERT ON tickets
+WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) <> 'REPORT'
+  AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NULL)
+BEGIN SELECT RAISE(ABORT, 'NON_REPORT_TICKET_REQUIRES_CUSTOMER_LOCATION'); END;
+CREATE TRIGGER trg_tickets_non_report_requires_location_update BEFORE UPDATE OF ticket_type_id,customer_id,work_location_id ON tickets
+WHEN (SELECT type_code FROM ticket_types WHERE ticket_type_id=NEW.ticket_type_id) <> 'REPORT'
+  AND (NEW.customer_id IS NULL OR NEW.work_location_id IS NULL)
+BEGIN SELECT RAISE(ABORT, 'NON_REPORT_TICKET_REQUIRES_CUSTOMER_LOCATION'); END;
+
+CREATE TABLE report_schedules (
+  schedule_id TEXT PRIMARY KEY, schedule_name TEXT NOT NULL, report_type TEXT NOT NULL, title_template TEXT NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('DAILY','WEEKLY','MONTHLY')),
+  start_date TEXT NOT NULL, end_date TEXT, requestor_name TEXT NOT NULL, requestor_contact TEXT,
+  request_source TEXT NOT NULL, report_scope TEXT NOT NULL, owner_user_id TEXT NOT NULL, verifier_user_id TEXT NOT NULL,
+  default_processor_user_id TEXT, status TEXT NOT NULL CHECK (status IN ('ACTIVE','PAUSED','INACTIVE')),
+  current_version INTEGER NOT NULL DEFAULT 1 CHECK (current_version>=1), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  FOREIGN KEY (owner_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (verifier_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (default_processor_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CHECK (length(trim(schedule_name))>0 AND length(trim(report_type))>0 AND length(trim(title_template))>0),
+  CHECK (length(start_date)=10 AND start_date GLOB '????-??-??'),
+  CHECK (end_date IS NULL OR (length(end_date)=10 AND end_date GLOB '????-??-??' AND end_date>=start_date)),
+  CHECK (length(trim(requestor_name))>0 AND length(trim(request_source))>0 AND length(trim(report_scope))>0)
+);
+
+CREATE TABLE report_schedule_versions (
+  schedule_id TEXT NOT NULL, version INTEGER NOT NULL CHECK (version>=1), schedule_name TEXT NOT NULL, report_type TEXT NOT NULL,
+  title_template TEXT NOT NULL, frequency TEXT NOT NULL CHECK (frequency IN ('DAILY','WEEKLY','MONTHLY')),
+  start_date TEXT NOT NULL, end_date TEXT, requestor_name TEXT NOT NULL, requestor_contact TEXT, request_source TEXT NOT NULL,
+  report_scope TEXT NOT NULL, owner_user_id TEXT NOT NULL, verifier_user_id TEXT NOT NULL, default_processor_user_id TEXT,
+  status TEXT NOT NULL CHECK (status IN ('ACTIVE','PAUSED','INACTIVE')), created_by TEXT NOT NULL, created_at INTEGER NOT NULL,
+  PRIMARY KEY (schedule_id,version),
+  FOREIGN KEY (schedule_id) REFERENCES report_schedules(schedule_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (owner_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (verifier_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (default_processor_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (created_by) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT
+);
+
+CREATE TRIGGER trg_report_schedule_owner_verifier_insert BEFORE INSERT ON report_schedules BEGIN
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.owner_user_id AND status='ACTIVE')
+    THEN RAISE(ABORT,'REPORT_SCHEDULE_OWNER_NOT_ACTIVE') END;
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE user_id=NEW.verifier_user_id AND role='SUPERVISOR' AND status='ACTIVE')
+    THEN RAISE(ABORT,'REPORT_VERIFIER_MUST_BE_ACTIVE_SUPERVISOR') END;
+END;
+CREATE TRIGGER trg_report_schedule_version_no_update BEFORE UPDATE ON report_schedule_versions
+BEGIN SELECT RAISE(ABORT,'REPORT_SCHEDULE_VERSION_IMMUTABLE'); END;
+CREATE TRIGGER trg_report_schedule_version_no_delete BEFORE DELETE ON report_schedule_versions
+BEGIN SELECT RAISE(ABORT,'REPORT_SCHEDULE_VERSION_IMMUTABLE'); END;
+
+CREATE TABLE report_ticket_details (
+  ticket_id TEXT PRIMARY KEY, report_type TEXT NOT NULL, period_start_date TEXT NOT NULL, period_end_date TEXT NOT NULL,
+  requestor_name TEXT NOT NULL, requestor_contact TEXT, request_source TEXT NOT NULL, report_scope TEXT NOT NULL,
+  verifier_user_id TEXT NOT NULL, schedule_id TEXT, schedule_version INTEGER, default_processor_user_id TEXT, created_at INTEGER NOT NULL,
+  FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (verifier_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (schedule_id, schedule_version) REFERENCES report_schedule_versions(schedule_id,version) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (default_processor_user_id) REFERENCES users(user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CHECK (length(period_start_date)=10 AND period_start_date GLOB '????-??-??'),
+  CHECK (length(period_end_date)=10 AND period_end_date GLOB '????-??-??' AND period_end_date>=period_start_date),
+  CHECK (length(trim(requestor_name))>0 AND length(trim(request_source))>0 AND length(trim(report_scope))>0),
+  CHECK ((schedule_id IS NULL AND schedule_version IS NULL) OR (schedule_id IS NOT NULL AND schedule_version IS NOT NULL))
+);
+
+CREATE TABLE report_schedule_periods (
+  schedule_id TEXT NOT NULL, schedule_version INTEGER NOT NULL, period_start_date TEXT NOT NULL, period_end_date TEXT NOT NULL,
+  ticket_id TEXT NOT NULL UNIQUE, idempotency_key TEXT NOT NULL UNIQUE, generated_at INTEGER NOT NULL,
+  PRIMARY KEY (schedule_id,period_start_date,period_end_date),
+  FOREIGN KEY (schedule_id, schedule_version) REFERENCES report_schedule_versions(schedule_id,version) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CHECK (length(period_start_date)=10 AND period_start_date GLOB '????-??-??'),
+  CHECK (length(period_end_date)=10 AND period_end_date GLOB '????-??-??' AND period_end_date>=period_start_date)
 );
 
 CREATE TABLE ticket_claims (
@@ -547,6 +623,8 @@ CREATE TABLE reference_sequences (
 -- ---------------------------------------------------------------------------
 -- These are intentionally few. Keep only after EXPLAIN QUERY PLAN and local
 -- Rows Read + Rows Written measurements demonstrate net benefit.
+
+CREATE INDEX ix_report_schedules_due ON report_schedules(status,frequency,start_date,end_date);
 
 CREATE INDEX ix_tickets_queue_location_status_created
   ON tickets(work_location_id, status, created_at, ticket_id);
