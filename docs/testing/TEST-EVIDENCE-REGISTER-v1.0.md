@@ -6,6 +6,7 @@ A green CI run proves only the exact tests and code revision in that run.
 
 ## Verified CI runs
 
+| Docs #121 | `fcc1427b4d377e8682bd88aa416f8e5a3401c37b` | PASS | Python documentation link/invariant validator; Redocly OpenAPI 3.1 lint | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51545437720 |
 | Run | Commit tested | Result | Scope | URL |
 |---|---|---|---|---|
 | POC #483 | `160d375c087632ebae064a88ff7c738c8caa2d26` | PASS; all workflow test jobs successful | DDL draft validation, local D1 compatibility, Work Packet, IndexedDB/offline outbox and Chromium offline browser smoke | https://github.com/denif94/main-sistem-tpb-ops-bkj/actions/runs/51544983085 |
