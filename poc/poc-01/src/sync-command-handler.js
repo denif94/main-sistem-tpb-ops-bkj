@@ -4,6 +4,7 @@ import { runDailyPendingTransitions } from "./daily-pending-scheduler.js";
 import { isWitaMidnightCronInstant } from "./wita-time.js";
 import { generateCurrentRecurringReportTickets } from "./report-scheduler.js";
 import { createTicket } from "./ticket-create-service.js";
+import { listActionableTickets } from "./ticket-queue-service.js";
 
 const encoder = new TextEncoder();
 
@@ -311,6 +312,41 @@ async function processCommand(db, actor, deviceId, command, payloadHash, now, in
     replayed: false
   };
   return result;
+}
+
+export async function handleTicketQueueRequest(request, env) {
+  if (env.TICKET_QUEUE_API_ENABLED !== "true") {
+    return json({ ok: false, code: "NOT_FOUND" }, 404);
+  }
+  const claims = await authenticate(request, env);
+  if (!claims) return json({ ok: false, code: "UNAUTHORIZED" }, 401);
+
+  const deviceId = env.ENVIRONMENT === "test" && env.AUTH_MODE === "test-hs256"
+    ? claims.device_id : request.headers.get("x-device-id");
+  if (typeof deviceId !== "string" || !deviceId.trim() || deviceId.length > 128) {
+    return json({ ok: false, code: "DEVICE_REQUIRED" }, 403);
+  }
+  const actor = await resolveActor(env.DDL_DB, claims, deviceId);
+  if (!actor) return json({ ok: false, code: "DEVICE_OR_USER_INACTIVE" }, 403);
+
+  const url = new URL(request.url);
+  const allowed = new Set(["customerId", "cursor"]);
+  for (const key of url.searchParams.keys()) {
+    if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) {
+      return json({ ok: false, code: "UNSUPPORTED_QUEUE_QUERY" }, 400);
+    }
+  }
+  const customerId = url.searchParams.has("customerId") ? url.searchParams.get("customerId") : null;
+  const cursor = url.searchParams.has("cursor") ? url.searchParams.get("cursor") : null;
+  try {
+    const result = await listActionableTickets(env.DDL_DB, actor, {
+      customerId, cursorToken: cursor, nowMs: Date.now()
+    });
+    return json({ ok: true, ...result });
+  } catch (error) {
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    return json({ ok: false, code: error?.code || "TICKET_QUEUE_FAILED" }, status);
+  }
 }
 
 export async function handleTicketCreateRequest(request, env) {
