@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** Implement in this order: WITA time service and daily auto-PENDING; online-only Ticket/Batch reference allocation; Report recurring scheduler at 00:00 WITA with every-day Daily frequency and skip-missed/no-catch-up; receipt 30-day compaction only after encrypted daily Google Drive backup and restore verification. Remove Competency Matrix and in-app safety workflows from MVP. Do not enable production compaction, migration, or deployment until gates pass.
+
 > **HISTORICAL / SUPERSEDED DOCUMENT — RECONCILIATION REQUIRED.** This document predates the current Ticket-centric redesign and may contain Ticket Group, Group Claim, Processor Lock, or Group-level workflow assumptions. It is retained for traceability and may be reused only after each section is reconciled with the [Consolidated Engineering Baseline v1.0](../architecture/PT-TPB-CONSOLIDATED-BASELINE-v1.0.md). It is not current implementation authority or production approval.
 
 # Implementation Plan — PT TPB Operational Management System

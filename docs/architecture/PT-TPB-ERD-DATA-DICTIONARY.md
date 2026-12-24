@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** The owner removed Competency Matrix calculations, skills, and competency gates from MVP; no `skills`, `user_skills`, or `ticket_skill_requirements` tables are part of the current DDL. All business timestamps use WITA (`Asia/Makassar`). Claimed unfinished QUEUED and IN_PROGRESS Tickets auto-transition to PENDING at 00:00 WITA; AWAITING_VERIFICATION remains unchanged. Ticket/Batch references are sequential and server-generated online only. Receipt response detail retention is 30 days with permanent tombstones and encrypted daily Google Drive backup; compaction waits for verified backup and restore. Recurring Reports generate at 00:00 WITA, Daily includes all calendar days, no catch-up, schedule owner is Ticket Creator, Supervisor verifier selected at creation. These decisions override conflicting older material below.
+
 # PT TPB Operational System — ERD & Data Dictionary (Stage 1)
 
 **Document status:** Draft v0.1 — logical data design for review; not implementation approval  

@@ -1,3 +1,5 @@
+> **OWNER POLICY OVERRIDE — 2026-12-24.** Add transition `AUTO_PENDING_DAY_BOUNDARY`: claimed QUEUED (no Execution) and IN_PROGRESS (active Execution) transition to PENDING at 00:00 WITA. End active Execution and release Claim atomically; preserve Execution history and local unsynced evidence; increment Ticket version and audit SYSTEM actor. Do not alter unclaimed QUEUED, PENDING, AWAITING_VERIFICATION, CLOSED, or CANCELLED. Do not close or alter Batch status/membership. No competency or safety workflow is part of MVP. All business time uses WITA.
+
 # PT TPB Operational System — State-Transition Matrix & Command Contracts
 
 **Document status:** Draft v0.1 — normalized behavior contract; not implementation approval  
