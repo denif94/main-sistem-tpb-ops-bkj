@@ -88,3 +88,12 @@ Read [AI-START-HERE.md](../../AI-START-HERE.md) first. It is the mandatory hando
 Use [Repository Document Register](REPOSITORY-DOCUMENT-REGISTER-v1.0.md) to identify authority: CANONICAL, SUPPORTING, HISTORICAL or EXPERIMENTAL. A file's presence does not make it authoritative. Use [Test Evidence Register](../testing/TEST-EVIDENCE-REGISTER-v1.0.md) for exact CI run IDs and limitations.
 
 The `Arsip` branch is historical/testing evidence only. `main` is the sole active source of truth.
+
+## Task 09–10 remediation and operations links
+
+- [Task 09 WITA Midnight Scheduler Hardening Handover](../handover/TASK-09-WITA-MIDNIGHT-SCHEDULER-HARDENING-HANDOVER.md)
+- [Task 10 Final Consolidated Remediation Handover](../handover/TASK-10-FINAL-CONSOLIDATED-REMEDIATION-HANDOVER.md)
+- [Cloudflare Plan Limits and Cost Alerts](../operations/CLOUDFLARE-PLAN-LIMITS-AND-COST-ALERTS.md)
+- [Static Assets versus Pages Decision](../operations/STATIC-ASSETS-VS-PAGES-DECISION.md)
+- [Backup Monitoring and Restore Runbook](../operations/BACKUP-MONITORING-AND-RESTORE-RUNBOOK.md)
+- [Task 10 Deployment and Operations Readiness](../operations/TASK-10-DEPLOYMENT-OPERATIONS-READINESS.md)

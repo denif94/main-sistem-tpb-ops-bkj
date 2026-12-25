@@ -398,6 +398,43 @@ export function computeBatchAllowedActions(actor, batch) {
   return actions;
 }
 
+async function assertEligibleActivePic(db, actor, picUserId, workLocationId, commandId) {
+  // Legacy non-production dev identities are synthetic and not backed by the user directory.
+  if (actor?.authSource === "DEV_ADAPTER_NON_PRODUCTION") return;
+  const user = await db
+    .prepare(`SELECT user_id, role, status FROM users WHERE user_id = ?`)
+    .bind(picUserId)
+    .first();
+  if (!user || user.status !== "ACTIVE" || ![ROLES.TECHNICIAN, ROLES.SUPERVISOR, ROLES.SUPERUSER].includes(user.role)) {
+    throw commandError(
+      new ApiError(400, ERROR_CODES.PIC_INVALID, "PIC must be an active Technician, Supervisor, or Superuser account.", {
+        picUserId: "Select an active eligible PIC."
+      }),
+      commandId
+    );
+  }
+  // Approved Superuser global-scope policy: Superuser accounts are not location-scope limited.
+  if (user.role === ROLES.SUPERUSER) return;
+  const now = nowUtcMs();
+  const scope = await db
+    .prepare(
+      `SELECT scope_id FROM user_location_scopes
+       WHERE user_id = ? AND work_location_id = ? AND status = 'ACTIVE'
+         AND valid_from <= ? AND (valid_until IS NULL OR valid_until > ?)
+       LIMIT 1`
+    )
+    .bind(picUserId, workLocationId, now, now)
+    .first();
+  if (!scope) {
+    throw commandError(
+      new ApiError(400, ERROR_CODES.PIC_INVALID, "PIC must have an active Work Location scope for this Batch.", {
+        picUserId: "Select a PIC assigned to this Work Location."
+      }),
+      commandId
+    );
+  }
+}
+
 export async function createBatch(db, input, actor, correlationId, { commandId, payloadHash }) {
   if (!isFieldExecutionRole(actor)) {
     throw commandError(
@@ -474,6 +511,7 @@ export async function createBatch(db, input, actor, correlationId, { commandId, 
       commandId
     );
   }
+  await assertEligibleActivePic(db, actor, picUserId, input.workLocationId, commandId);
 
   const initialTickets = [];
   for (const ticketId of input.ticketIds) {
@@ -1351,6 +1389,7 @@ export async function reassignBatchPic(db, batchId, { expectedVersion, commandId
       commandId
     );
   }
+  await assertEligibleActivePic(db, actor, payload.picUserId, batch.work_location_id, commandId);
 
   const now = nowUtcMs();
   const nextVersion = batch.version + 1;

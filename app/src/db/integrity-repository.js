@@ -344,7 +344,13 @@ export async function runIntegrityCheck(env, { now = Date.now(), staleUploadMs =
     }
     for (const id of ids) {
       const att = attachmentById.get(id);
-      if (!att || att.ticket_id !== row.ticket_id || att.workflow_stage !== row.stage_code || att.upload_state !== "VERIFIED") {
+      if (
+        !att ||
+        att.ticket_id !== row.ticket_id ||
+        att.execution_id !== row.execution_id ||
+        att.workflow_stage !== row.stage_code ||
+        att.upload_state !== "VERIFIED"
+      ) {
         findings.push(
           finding(
             FINDING_CLASSES.RECOVERABLE,
@@ -362,6 +368,8 @@ export async function runIntegrityCheck(env, { now = Date.now(), staleUploadMs =
 
   // Attachments and R2 evidence objects.
   const ticketIds = new Set((await query(db, `SELECT ticket_id FROM tickets`)).map((r) => r.ticket_id));
+  const executionRows = await query(db, `SELECT execution_id, ticket_id FROM ticket_executions`);
+  const executionById = new Map(executionRows.map((r) => [r.execution_id, r]));
   const evidenceObjects = bucket ? await listAllR2(bucket, "evidence/") : [];
   const objectKeys = new Set(evidenceObjects.map((o) => o.key));
   const attachmentKeys = new Set(attachmentRows.map((a) => a.object_key));
@@ -377,6 +385,21 @@ export async function runIntegrityCheck(env, { now = Date.now(), staleUploadMs =
           { ticketId: att.ticket_id }
         )
       );
+    }
+    if (att.execution_id) {
+      const execution = executionById.get(att.execution_id);
+      if (!execution || execution.ticket_id !== att.ticket_id) {
+        findings.push(
+          finding(
+            FINDING_CLASSES.CONFIRMED_CORRUPTION,
+            "ATTACHMENT_EXECUTION_INVALID",
+            "ATTACHMENT",
+            att.attachment_id,
+            "Attachment references a missing execution or an execution of another Ticket.",
+            { ticketId: att.ticket_id, executionId: att.execution_id }
+          )
+        );
+      }
     }
     if (ACTIVE_ATTACHMENT_STATES.includes(att.upload_state)) {
       if (bucket) {
@@ -465,6 +488,99 @@ export async function runIntegrityCheck(env, { now = Date.now(), staleUploadMs =
       );
     }
   }
+  let backupFindings = 0;
+  if (bucket) {
+    const backupObjects = await listAllR2(bucket, "backups/");
+    const backupKeys = new Map();
+    for (const obj of backupObjects) {
+      const parts = obj.key.split("/");
+      if (parts.length >= 3 && parts[1]) {
+        if (!backupKeys.has(parts[1])) backupKeys.set(parts[1], new Set());
+        backupKeys.get(parts[1]).add(obj.key);
+      }
+    }
+    for (const [backupId, keys] of backupKeys) {
+      const manifestKey = `backups/${backupId}/manifest.json`;
+      if (!keys.has(manifestKey)) {
+        backupFindings += 1;
+        findings.push(
+          finding(
+            FINDING_CLASSES.WARNING,
+            "BACKUP_MANIFEST_MISSING",
+            "BACKUP",
+            backupId,
+            "Backup archive has objects but no manifest.",
+            { objectCount: keys.size }
+          )
+        );
+        continue;
+      }
+      const manifestObj = await bucket.get(manifestKey);
+      if (!manifestObj) continue;
+      try {
+        const manifest = JSON.parse(await manifestObj.text());
+        if (!manifest?.database?.key || !keys.has(manifest.database.key)) {
+          backupFindings += 1;
+          findings.push(
+            finding(
+              FINDING_CLASSES.WARNING,
+              "BACKUP_DATABASE_ARTIFACT_MISSING",
+              "BACKUP",
+              backupId,
+              "Backup manifest references a missing database snapshot artifact."
+            )
+          );
+        }
+        for (const item of manifest?.objects ?? []) {
+          if (!item?.archiveKey || !keys.has(item.archiveKey)) {
+            backupFindings += 1;
+            findings.push(
+              finding(
+                FINDING_CLASSES.WARNING,
+                "BACKUP_OBJECT_ARTIFACT_MISSING",
+                "BACKUP",
+                backupId,
+                "Backup manifest references an evidence object that is missing from the archive.",
+                { objectKey: item?.key ?? null, archiveKey: item?.archiveKey ?? null }
+              )
+            );
+          }
+        }
+        const manifestObjectKeys = new Set([
+          manifestKey,
+          manifest.database.key,
+          ...(manifest.objects ?? []).map((item) => item.archiveKey)
+        ]);
+        for (const key of keys) {
+          if (!manifestObjectKeys.has(key)) {
+            backupFindings += 1;
+            findings.push(
+              finding(
+                FINDING_CLASSES.WARNING,
+                "BACKUP_UNMANIFESTED_OBJECT",
+                "BACKUP",
+                backupId,
+                "Backup archive contains an object not listed in its manifest.",
+                { archiveKey: key }
+              )
+            );
+          }
+        }
+      } catch {
+        backupFindings += 1;
+        findings.push(
+          finding(
+            FINDING_CLASSES.WARNING,
+            "BACKUP_MANIFEST_INVALID",
+            "BACKUP",
+            backupId,
+            "Backup manifest is not valid JSON."
+          )
+        );
+      }
+    }
+  }
+  checks.push({ name: "backup_archive_reconciliation", findings: backupFindings });
   if (!bucket) {
     findings.push(
       finding(
@@ -505,11 +621,14 @@ export async function runIntegrityCheck(env, { now = Date.now(), staleUploadMs =
       db,
       `SELECT s.scope_id, s.user_id, s.work_location_id, s.status,
               u.user_id AS user_exists, u.status AS user_status,
-              wl.work_location_id AS location_exists
+              wl.work_location_id AS location_exists, wl.status AS location_status
        FROM user_location_scopes s
        LEFT JOIN users u ON u.user_id = s.user_id
        LEFT JOIN work_locations wl ON wl.work_location_id = s.work_location_id
-       WHERE s.status = 'ACTIVE' AND (u.user_id IS NULL OR wl.work_location_id IS NULL OR u.status <> 'ACTIVE')`
+       WHERE s.status = 'ACTIVE' AND (
+         u.user_id IS NULL OR u.status <> 'ACTIVE' OR
+         wl.work_location_id IS NULL OR wl.status <> 'ACTIVE'
+       )`
     ),
     (r) =>
       finding(
@@ -518,7 +637,7 @@ export async function runIntegrityCheck(env, { now = Date.now(), staleUploadMs =
         "USER_LOCATION_SCOPE",
         r.scope_id,
         "Active location scope references a missing or inactive user/location.",
-        { userId: r.user_id, userStatus: r.user_status, workLocationId: r.work_location_id }
+        { userId: r.user_id, userStatus: r.user_status, workLocationId: r.work_location_id, locationStatus: r.location_status }
       )
   );
 

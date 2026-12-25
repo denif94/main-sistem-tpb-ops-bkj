@@ -27,6 +27,7 @@ export function mapAttachmentRow(row) {
     customerId: row.customer_id,
     workLocationId: row.work_location_id ?? null,
     workflowStage: row.workflow_stage,
+    executionId: row.execution_id ?? null,
     stageLabel: getStageDefinition(row.workflow_stage)?.label ?? row.workflow_stage,
     category: row.category,
     otherDescription: row.other_description ?? null,
@@ -148,6 +149,7 @@ export async function createUploadIntent(db, input, actor, correlationId = null)
     if (existing) {
       const same =
         existing.ticket_id === input.entityId &&
+        (input.executionId === undefined || existing.execution_id === input.executionId) &&
         existing.workflow_stage === input.workflowStage &&
         existing.category === input.category &&
         existing.sha256 === input.sha256 &&
@@ -178,6 +180,7 @@ export async function createUploadIntent(db, input, actor, correlationId = null)
   if (!activeExecution || activeExecution.technician_id !== actor.userId) {
     throw attachmentError(403, ERROR_CODES.CLAIM_NOT_OWNED, "Only the active execution owner can upload this Ticket's evidence.");
   }
+  input.executionId = activeExecution.execution_id;
   const activeClaim = await getActiveClaim(db, ticket.ticket_id);
   if (!activeClaim || activeClaim.assigned_to !== actor.userId) {
     throw attachmentError(403, ERROR_CODES.CLAIM_NOT_OWNED, "Execution owner does not match the active claim owner.");
@@ -245,6 +248,7 @@ export async function createUploadIntent(db, input, actor, correlationId = null)
     ticket_id: ticket.ticket_id,
     customer_id: ticket.customer_id,
     work_location_id: ticket.work_location_id ?? null,
+    execution_id: activeExecution.execution_id,
     workflow_stage: input.workflowStage,
     category: input.category,
     other_description: input.otherDescription ?? null,
@@ -274,8 +278,8 @@ export async function createUploadIntent(db, input, actor, correlationId = null)
              work_location_id, workflow_stage, category, other_description, media_type, byte_size,
              sha256, upload_state, object_key, upload_token_hash, upload_token_expires_at,
              uploaded_by, uploaded_by_role, captured_by, captured_at, source, file_name,
-             created_at, updated_at
-           ) VALUES (?, ?, 'TICKET', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPLOAD_AUTHORIZED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             created_at, updated_at, execution_id
+           ) VALUES (?, ?, 'TICKET', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPLOAD_AUTHORIZED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           row.attachment_id,
@@ -300,7 +304,8 @@ export async function createUploadIntent(db, input, actor, correlationId = null)
           row.source,
           row.file_name,
           row.created_at,
-          row.updated_at
+          row.updated_at,
+          row.execution_id
         ),
       db
         .prepare(

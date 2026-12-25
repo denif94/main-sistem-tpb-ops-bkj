@@ -27,6 +27,7 @@ import { runWitaBoundaryPending } from "./jobs/wita-boundary.js";
 import { ApiError, ERROR_CODES } from "./lib/errors.js";
 import { generateCorrelationId, generateId } from "./lib/ids.js";
 import { errorResponse, jsonResponse } from "./lib/response.js";
+import { assertSameOriginMutation, enforceRateLimit } from "./lib/rate-limit.js";
 import {
   handleCreateCustomer,
   handleGetCustomer,
@@ -107,6 +108,25 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
     }
 
     try {
+      assertSameOriginMutation(request, method);
+
+      // Bounded API rate limits for sensitive and resource-intensive endpoints (L-03).
+      if (method === "POST" && pathname === "/api/v1/auth/login") {
+        await enforceRateLimit(env.DB, "login-ip", request, 60, 60 * 1000);
+      } else if (method === "POST" && pathname === "/api/v1/auth/change-password") {
+        await enforceRateLimit(env.DB, "change-password", request, 30, 60 * 1000);
+      } else if (method === "POST" && pathname === "/api/v1/sync/commands") {
+        await enforceRateLimit(env.DB, "sync-commands", request, 120, 60 * 1000);
+      } else if (method === "POST" && pathname === "/api/v1/attachments/upload-intents") {
+        await enforceRateLimit(env.DB, "upload-intents", request, 180, 60 * 1000);
+      } else if (method === "POST" && pathname === "/api/v1/admin/backups") {
+        await enforceRateLimit(env.DB, "backup-create", request, 30, 60 * 1000);
+      } else if (method === "POST" && /^\/api\/v1\/admin\/backups\/[^/]+\/restore$/.test(pathname)) {
+        await enforceRateLimit(env.DB, "backup-restore", request, 10, 60 * 1000);
+      } else if (method === "GET" && pathname === "/api/v1/admin/integrity") {
+        await enforceRateLimit(env.DB, "integrity-scan", request, 30, 60 * 1000);
+      }
+
       // GET /api/v1/health — liveness check (no sensitive config exposed)
       if (pathname === "/api/v1/health" && method === "GET") {
         return jsonResponse({ status: "ok", module: "customer-master-work-location" }, 200, correlationId);
@@ -447,7 +467,7 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
 
       // /api/v1/tickets/:ticketId/:action
       const ticketActionMatch = pathname.match(
-        /^\/api\/v1\/tickets\/([^/]+)\/(claim|release|start|pending|completion|verification|cancel-request|cancel)$/
+        /^\/api\/v1\/tickets\/([^/]+)\/(claim|release|start|pending|completion|verification|cancel-request|cancel|dispatch|force-release|reassign-verifier)$/
       );
       if (ticketActionMatch) {
         const ticketId = decodeSegment(ticketActionMatch[1]);

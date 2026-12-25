@@ -45,7 +45,7 @@ describe("Task 06 Backup, Restore Guardrails & Failure Handling", () => {
     expect(createRes.status).toBe(201);
     const backup = createRes.data.data;
     expect(backup.backupId).toMatch(/^bkp_/);
-    expect(backup.database.schema.migrationFiles).toHaveLength(5);
+    expect(backup.database.schema.migrationFiles).toHaveLength(6);
     expect(backup.database.schema.fingerprint).toMatch(/^[a-f0-9]{64}$/);
     expect(backup.database.rowCounts.customers).toBeGreaterThanOrEqual(1);
     expect(backup.database.rowCounts.work_locations).toBeGreaterThanOrEqual(1);

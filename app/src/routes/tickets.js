@@ -5,11 +5,14 @@ import {
   cancelTicket,
   claimTicket,
   createTicket,
+  dispatchTicket,
+  forceReleaseClaim,
   getTicketDetail,
   listMyTickets,
   listTicketEvents,
   listTicketHistory,
   listTicketQueue,
+  reassignVerifier,
   releaseClaim,
   requestCancellation,
   startTicket,
@@ -35,7 +38,10 @@ import {
   validateCancelPayload,
   validateCompletionPayload,
   validateCreateTicketPayload,
+  validateDispatchPayload,
+  validateForceReleasePayload,
   validatePendingPayload,
+  validateReassignVerifierPayload,
   validateReleasePayload,
   validateVerificationPayload
 } from "../lib/ticket-validation.js";
@@ -236,7 +242,10 @@ const COMMAND_PAYLOAD_KEYS = Object.freeze({
   completion: new Set(["evidenceRefs", "attachmentIds", "finalOutputRef", "finalOutputAttachmentId", "note"]),
   verification: new Set(["decision", "reasonCode"]),
   cancel: new Set(["reason"]),
-  "cancel-request": new Set(["reason"])
+  "cancel-request": new Set(["reason"]),
+  dispatch: new Set(["technicianUserId"]),
+  "force-release": new Set(["reason"]),
+  "reassign-verifier": new Set(["verifierUserId", "reason"])
 });
 
 const COMMAND_HANDLERS = Object.freeze({
@@ -279,6 +288,21 @@ const COMMAND_HANDLERS = Object.freeze({
     type: "REQUEST_TICKET_CANCELLATION",
     execute: (db, ticketId, ctx, payload, actor, correlationId) =>
       requestCancellation(db, ticketId, ctx, validateCancelPayload(payload), actor, correlationId)
+  },
+  dispatch: {
+    type: "DISPATCH_TICKET",
+    execute: (db, ticketId, ctx, payload, actor, correlationId) =>
+      dispatchTicket(db, ticketId, ctx, validateDispatchPayload(payload), actor, correlationId)
+  },
+  "force-release": {
+    type: "FORCE_RELEASE_CLAIM",
+    execute: (db, ticketId, ctx, payload, actor, correlationId) =>
+      forceReleaseClaim(db, ticketId, ctx, validateForceReleasePayload(payload), actor, correlationId)
+  },
+  "reassign-verifier": {
+    type: "REASSIGN_VERIFIER",
+    execute: (db, ticketId, ctx, payload, actor, correlationId) =>
+      reassignVerifier(db, ticketId, ctx, validateReassignVerifierPayload(payload), actor, correlationId)
   }
 });
 

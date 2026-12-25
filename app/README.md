@@ -1,13 +1,13 @@
-# PT TPB OMS — Local Development App (Tasks 01–05)
+# PT TPB OMS — Local Development App (Tasks 01–10)
 
-Local-only implementation of **Customer Master & Work Location** (Task 01), **Ticketing Core & Ticket Lifecycle** (Task 02), **Mobilization Batch** (Task 03), **Authentication, Users & Location Scopes** (Task 04) and **Evidence, Photo Workflow & Offline Synchronization** (Task 05) for PT Trisatria Persada Borneo (PT TPB).
+Local-only implementation of **Customer Master & Work Location** (Task 01), **Ticketing Core & Ticket Lifecycle** (Task 02), **Mobilization Batch** (Task 03), **Authentication, Users & Location Scopes** (Task 04), **Evidence, Photo Workflow & Offline Synchronization** (Task 05), **Integration, Backup & Recovery** (Task 06), **Activation Race Fix & CI** (Task 08), **WITA Scheduler Hardening** (Task 09), and **Final Consolidated Remediation** (Task 10) for PT Trisatria Persada Borneo (PT TPB). Task 10 remains incomplete for owner-decision/hosted items documented in its handover; it is not an independent audit or production-readiness claim.
 
 > **Important:** This is a local development implementation only. It is **not** approved for production, uses application-owned D1 credentials/sessions (no external identity provider), and does **not** deploy any hosted cloud resources.
 
 ## Architecture (Rp0 Target Stack)
 
 - **Backend API:** Cloudflare Workers (`src/`) — zero runtime dependencies.
-- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql` … `migrations/0005_evidence_work_stages_offline_sync.sql`).
+- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql` … `migrations/0006_task10_remediation.sql`).
 - **Private evidence storage:** local Cloudflare R2 binding `ATTACHMENTS` (`pttpb-oms-local-attachments`); no hosted bucket is created or deployed.
 - **Frontend UI:** Responsive vanilla ES-module SPA compatible with Cloudflare Pages (`public/`), with IndexedDB offline queue (`public/js/offline-store.js`, `public/js/sync-engine.js`).
 - **Tests:** Vitest + `@cloudflare/vitest-plugin` against the local D1/Workers runtime (`test/`).
@@ -32,7 +32,7 @@ npm run dev:strict
 To run automated checks:
 
 ```bash
-npm test                    # Vitest suite (144 tests)
+npm test                    # Full Vitest suite
 npm run build:check         # wrangler deploy --dry-run
 ```
 

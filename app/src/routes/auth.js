@@ -130,10 +130,14 @@ export async function handleLogin(request, env, correlationId) {
 
   const user = await findUserByUsername(env.DB, input.username);
   if (!user) {
+    // Equalize PBKDF2 work for unknown usernames to reduce timing-based account enumeration.
+    await verifyPassword(input.password, "AAAAAAAAAAAAAAAAAAAAAA==", "0".repeat(64), 100000);
     for (const key of keys) await recordLoginFailure(env.DB, key);
     throw new ApiError(401, ERROR_CODES.INVALID_CREDENTIALS, "Invalid username or password.");
   }
   if (!user.password_hash) {
+    await verifyPassword(input.password, "AAAAAAAAAAAAAAAAAAAAAA==", "0".repeat(64), 100000);
+    for (const key of keys) await recordLoginFailure(env.DB, key);
     throw new ApiError(403, ERROR_CODES.ACCOUNT_NOT_ACTIVATED, "Account has not been activated yet.");
   }
   const passwordOk = await verifyPassword(

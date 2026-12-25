@@ -326,16 +326,34 @@ describe("Task 05 Offline Synchronization & Business Rules", () => {
     const content = await apiRequest(`/api/v1/attachments/${photo.attachmentId}/content`, { actor: USERS.tech1 });
     expect(content.status).toBe(200);
 
-    // Pending ticket lifecycle remains valid: reclaim, start, then stage completion with fresh version works.
+    // Pending ticket lifecycle remains valid: reclaim and start create a new execution.
+    // M-09: evidence from the earlier execution must not satisfy the new execution.
     await claim(ticketId, USERS.tech1);
     await start(ticketId, USERS.tech1);
     const resumed = await getTicket(ticketId, USERS.tech1);
-    const syncResumed = await syncRequest([
+    const syncOldEvidence = await syncRequest([
       syncCommand({
         ticketId,
         expectedVersion: resumed.version,
         commandType: "COMPLETE_WORK_STAGE",
         payload: preparePayload([photo.attachmentId])
+      })
+    ]);
+    expect(syncOldEvidence.data.results[0].outcome).toBe("REJECTED");
+    expect(syncOldEvidence.data.results[0].errorCode).toBe("EVIDENCE_INCOMPLETE");
+    const freshPhoto = await uploadEvidence({
+      ticketId,
+      actor: USERS.tech1,
+      workflowStage: "PREPARE",
+      category: "PREPARATION_CONTEXT",
+      bytes: makeJpegBytes(64, 64, "post-resume-evidence")
+    });
+    const syncResumed = await syncRequest([
+      syncCommand({
+        ticketId,
+        expectedVersion: resumed.version,
+        commandType: "COMPLETE_WORK_STAGE",
+        payload: preparePayload([freshPhoto.attachmentId])
       })
     ]);
     expect(syncResumed.data.results[0].outcome).toBe("ACCEPTED");

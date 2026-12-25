@@ -17,7 +17,8 @@ export const ALL_MIGRATIONS = [
   "0002_ticketing_core.sql",
   "0003_mobilization_batches.sql",
   "0004_auth_users_location_scopes.sql",
-  "0005_evidence_work_stages_offline_sync.sql"
+  "0005_evidence_work_stages_offline_sync.sql",
+  "0006_task10_remediation.sql"
 ];
 
 export function splitStatements(sql) {

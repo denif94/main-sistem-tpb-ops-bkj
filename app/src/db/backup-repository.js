@@ -10,7 +10,8 @@ export const EXPECTED_MIGRATION_FILES = Object.freeze([
   "0002_ticketing_core.sql",
   "0003_mobilization_batches.sql",
   "0004_auth_users_location_scopes.sql",
-  "0005_evidence_work_stages_offline_sync.sql"
+  "0005_evidence_work_stages_offline_sync.sql",
+  "0006_task10_remediation.sql"
 ]);
 
 // Dependency order for inserts; deletes/restore emptiness checks use reverse order.
@@ -37,6 +38,7 @@ export const RESTORE_TABLE_ORDER = Object.freeze([
   "command_receipts",
   "scheduler_runs",
   "reference_sequences",
+  "api_rate_limits",
   "audit_events"
 ]);
 
@@ -417,6 +419,7 @@ export async function verifyBackup(env, backupId) {
   const errors = [];
   let checkedObjects = 0;
   let checkedRows = 0;
+  let dbPayload = null;
 
   const dbObj = await bucket.get(manifest.database.key);
   if (!dbObj) {
@@ -428,7 +431,7 @@ export async function verifyBackup(env, backupId) {
       errors.push({ code: "BACKUP_INVALID", message: "Database snapshot hash or size mismatch." });
     } else {
       try {
-        const dbPayload = JSON.parse(new TextDecoder().decode(bytes));
+        dbPayload = JSON.parse(new TextDecoder().decode(bytes));
         if (!dbPayload.tables || typeof dbPayload.tables !== "object") {
           errors.push({ code: "BACKUP_INVALID", message: "Database snapshot tables are missing." });
         } else {
@@ -450,7 +453,13 @@ export async function verifyBackup(env, backupId) {
     }
   }
 
-  for (const item of manifest.objects ?? []) {
+  const manifestObjects = manifest.objects ?? [];
+  const manifestByKey = new Map();
+  for (const item of manifestObjects) {
+    if (manifestByKey.has(item.key)) {
+      errors.push({ code: "BACKUP_INVALID", message: `Duplicate object entry in manifest for ${item.key}.` });
+    }
+    manifestByKey.set(item.key, item);
     const obj = await bucket.get(item.archiveKey);
     checkedObjects += 1;
     if (!obj) {
@@ -463,8 +472,35 @@ export async function verifyBackup(env, backupId) {
       errors.push({ code: "BACKUP_INVALID", message: `Backup object hash mismatch for ${item.key}.` });
     }
   }
-  if (checkedObjects !== (manifest.objects ?? []).length) {
+  if (checkedObjects !== manifestObjects.length) {
     errors.push({ code: "BACKUP_INCOMPLETE", message: "Object count mismatch." });
+  }
+  if (manifest.totalObjects !== undefined && manifest.totalObjects !== manifestObjects.length) {
+    errors.push({ code: "BACKUP_INVALID", message: "Manifest totalObjects does not match object list." });
+  }
+  // M-07: reconcile active attachment metadata with the manifest object inventory/hashes.
+  if (dbPayload?.tables && Array.isArray(dbPayload.tables.attachments)) {
+    for (const att of dbPayload.tables.attachments) {
+      if (!["UPLOADED", "VERIFIED"].includes(att.upload_state)) continue;
+      const item = manifestByKey.get(att.object_key);
+      if (!item) {
+        errors.push({ code: "BACKUP_INCOMPLETE", message: `Active attachment object is absent from the backup manifest: ${att.attachment_id}.` });
+      } else if (Number(att.byte_size) !== Number(item.byteSize) || att.sha256 !== item.sha256) {
+        errors.push({ code: "BACKUP_INVALID", message: `Active attachment metadata does not match backup object hash/size: ${att.attachment_id}.` });
+      }
+    }
+  }
+  // M-07: detect unmanifested objects inside this backup archive prefix.
+  const archiveObjects = await listAllObjects(bucket, `${BACKUP_PREFIX}${backupId}/`);
+  const expectedArchiveKeys = new Set([
+    archiveKeyFor(backupId, "manifest.json"),
+    archiveKeyFor(backupId, "database.json"),
+    ...manifestObjects.map((item) => item.archiveKey)
+  ]);
+  for (const obj of archiveObjects) {
+    if (!expectedArchiveKeys.has(obj.key)) {
+      errors.push({ code: "BACKUP_INVALID", message: `Backup archive contains an unmanifested object: ${obj.key}.` });
+    }
   }
   const valid = errors.length === 0;
   return {

@@ -1076,6 +1076,7 @@ export async function submitCompletion(db, ticketId, { expectedVersion, commandI
     if (
       !finalAttachment ||
       finalAttachment.ticket_id !== ticketId ||
+      finalAttachment.execution_id !== activeExecution.execution_id ||
       finalAttachment.workflow_stage !== "HANDOVER" ||
       finalAttachment.category !== "FINAL_DOCUMENT" ||
       finalAttachment.media_type !== "application/pdf" ||
@@ -1126,6 +1127,7 @@ export async function submitCompletion(db, ticketId, { expectedVersion, commandI
       if (
         !att ||
         att.ticket_id !== ticketId ||
+        att.execution_id !== activeExecution.execution_id ||
         att.upload_state !== "VERIFIED"
       ) {
         throw commandError(
@@ -1691,6 +1693,232 @@ export function computeAllowedActions(actor, detail) {
     actions.push("REQUEST_CANCELLATION");
   }
   return actions;
+}
+
+export async function dispatchTicket(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
+  const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
+  assertExpectedVersion(ticket, expectedVersion, commandId);
+  if (actor.role !== ROLES.SUPERVISOR && actor.role !== ROLES.SUPERUSER) {
+    throw commandError(new ApiError(403, ERROR_CODES.FORBIDDEN, "Only a Supervisor or Superuser can dispatch a Ticket."), commandId);
+  }
+  if (!ACTIONABLE_TICKET_STATUSES.includes(ticket.status)) {
+    throw commandError(
+      new ApiError(409, ERROR_CODES.TICKET_NOT_ACTIONABLE, "Only QUEUED, PENDING, or REVISION Tickets can be dispatched."),
+      commandId,
+      { canonical: { entityId: ticket.ticket_id, version: ticket.version, status: ticket.status } }
+    );
+  }
+  if (ticket.ticket_kind !== "OPERATIONAL" || !ticket.work_location_id) {
+    throw commandError(new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Only Operational Tickets with a Work Location can be dispatched."), commandId);
+  }
+  const activeClaim = await getActiveClaimRow(db, ticketId);
+  if (activeClaim) {
+    throw commandError(new ApiError(409, ERROR_CODES.ALREADY_CLAIMED, "This Ticket already has an active claim."), commandId);
+  }
+  const technicianUserId = payload.technicianUserId;
+  if (actor.authSource !== "DEV_ADAPTER_NON_PRODUCTION") {
+    const technician = await db
+      .prepare(`SELECT user_id, role, status FROM users WHERE user_id = ?`)
+      .bind(technicianUserId)
+      .first();
+    if (!technician || technician.role !== ROLES.TECHNICIAN || technician.status !== "ACTIVE") {
+      throw commandError(new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Dispatch target must be an active Technician."), commandId);
+    }
+    const now = nowUtcMs();
+    const scope = await db
+      .prepare(
+        `SELECT scope_id FROM user_location_scopes
+         WHERE user_id = ? AND work_location_id = ? AND status = 'ACTIVE'
+           AND valid_from <= ? AND (valid_until IS NULL OR valid_until > ?) LIMIT 1`
+      )
+      .bind(technicianUserId, ticket.work_location_id, now, now)
+      .first();
+    if (!scope) {
+      throw commandError(new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Dispatch target must have an active scope for this Work Location."), commandId);
+    }
+  }
+
+  const now = nowUtcMs();
+  const nextVersion = ticket.version + 1;
+  const claimId = generateId("claim");
+  const eventId = generateId("evt");
+  const auditId = generateId("aud");
+  const responseBody = buildCommandAccepted({ commandId, ticketId, version: nextVersion, status: ticket.status });
+  const results = await runTicketBatch(
+    db,
+    [
+      db
+        .prepare(
+          `UPDATE tickets
+           SET version = version + 1, updated_at = ?
+           WHERE ticket_id = ? AND version = ? AND status IN ('REVISION', 'QUEUED', 'PENDING')
+             AND NOT EXISTS (SELECT 1 FROM ticket_claims WHERE ticket_id = ? AND state = 'ACTIVE')`
+        )
+        .bind(now, ticketId, expectedVersion, ticketId),
+      db
+        .prepare(
+          `INSERT INTO ticket_claims (
+             claim_id, ticket_id, claim_mode, requested_by, assigned_to, assigned_by,
+             state, created_at, ended_at, end_reason_code, version
+           )
+           SELECT ?, ?, 'SUPERVISOR_DISPATCH', ?, ?, ?, 'ACTIVE', ?, NULL, NULL, 1
+           WHERE EXISTS (SELECT 1 FROM tickets WHERE ticket_id = ? AND version = ?)`
+        )
+        .bind(claimId, ticketId, actor.userId, technicianUserId, actor.userId, now, ticketId, nextVersion),
+      eventInsertStatement(db, {
+        eventId, ticketId, eventType: "TICKET_DISPATCHED", actorUserId: actor.userId, actorRole: actor.role,
+        now, priorStatus: ticket.status, newStatus: ticket.status, nextVersion, commandId,
+        metadata: { claimId, assignedTo: technicianUserId, dispatchMode: "SUPERVISOR_DISPATCH" }
+      }),
+      auditInsertStatement(db, {
+        auditId, actorUserId: actor.userId, actorRole: actor.role, actionCode: "TICKET_DISPATCHED",
+        ticketId, priorVersion: ticket.version, newVersion: nextVersion, correlationId, source: actor.authSource,
+        metadata: { ticketRef: ticket.ticket_ref, claimId, assignedTo: technicianUserId }, now
+      }),
+      gatedReceiptStatement(db, {
+        commandId, actor, commandType: "DISPATCH_TICKET", ticketId, payloadHash,
+        resultStatus: 200, resultBody: responseBody, now, nextVersion
+      })
+    ],
+    commandId
+  );
+  if (updateMetaChanges(results) !== 1) {
+    const current = await getTicketRowById(db, ticketId);
+    if (!current) throw notFound(commandId);
+    if (current.version !== expectedVersion) throw staleVersionError(current, commandId);
+    throw commandError(new ApiError(409, ERROR_CODES.INVALID_STATE_TRANSITION, "Ticket state changed before dispatch."), commandId);
+  }
+  return { status: 200, body: responseBody };
+}
+
+export async function forceReleaseClaim(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
+  const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
+  assertExpectedVersion(ticket, expectedVersion, commandId);
+  if (actor.role !== ROLES.SUPERUSER) {
+    throw commandError(new ApiError(403, ERROR_CODES.FORBIDDEN, "Only a Superuser can force release a claim."), commandId);
+  }
+  const activeClaim = await getActiveClaimRow(db, ticketId);
+  if (!activeClaim) {
+    throw commandError(new ApiError(409, ERROR_CODES.CLAIM_MISSING, "No active claim exists for this Ticket."), commandId);
+  }
+  const activeExecution = await getActiveExecutionRow(db, ticketId);
+  if (activeExecution || ticket.status === "IN_PROGRESS") {
+    throw commandError(
+      new ApiError(409, ERROR_CODES.FORCE_RELEASE_PROTECTED, "Active execution evidence is protected. Require the owner to synchronize and submit Pending or Completion before release."),
+      commandId,
+      { canonical: { entityId: ticket.ticket_id, version: ticket.version, status: ticket.status } }
+    );
+  }
+  const now = nowUtcMs();
+  const nextVersion = ticket.version + 1;
+  const eventId = generateId("evt");
+  const auditId = generateId("aud");
+  const responseBody = buildCommandAccepted({ commandId, ticketId, version: nextVersion, status: ticket.status });
+  const results = await runTicketBatch(
+    db,
+    [
+      db
+        .prepare(`UPDATE tickets SET version = version + 1, updated_at = ? WHERE ticket_id = ? AND version = ?`)
+        .bind(now, ticketId, expectedVersion),
+      db
+        .prepare(
+          `UPDATE ticket_claims SET state = 'RELEASED', ended_at = ?, end_reason_code = 'FORCE_RELEASED', version = version + 1
+           WHERE claim_id = ? AND state = 'ACTIVE' AND EXISTS (SELECT 1 FROM tickets WHERE ticket_id = ? AND version = ?)`
+        )
+        .bind(now, activeClaim.claim_id, ticketId, nextVersion),
+      eventInsertStatement(db, {
+        eventId, ticketId, eventType: "CLAIM_FORCE_RELEASED", actorUserId: actor.userId, actorRole: actor.role,
+        now, priorStatus: ticket.status, newStatus: ticket.status, nextVersion, commandId,
+        reasonCode: null, metadata: { claimId: activeClaim.claim_id, reason: payload.reason, priorAssignee: activeClaim.assigned_to }
+      }),
+      auditInsertStatement(db, {
+        auditId, actorUserId: actor.userId, actorRole: actor.role, actionCode: "TICKET_CLAIM_FORCE_RELEASED",
+        ticketId, priorVersion: ticket.version, newVersion: nextVersion, reasonText: payload.reason,
+        correlationId, source: actor.authSource, metadata: { ticketRef: ticket.ticket_ref, claimId: activeClaim.claim_id }, now
+      }),
+      gatedReceiptStatement(db, {
+        commandId, actor, commandType: "FORCE_RELEASE_CLAIM", ticketId, payloadHash,
+        resultStatus: 200, resultBody: responseBody, now, nextVersion
+      })
+    ],
+    commandId
+  );
+  if (updateMetaChanges(results) !== 1) {
+    const current = await getTicketRowById(db, ticketId);
+    if (!current) throw notFound(commandId);
+    if (current.version !== expectedVersion) throw staleVersionError(current, commandId);
+    throw commandError(new ApiError(409, ERROR_CODES.INVALID_STATE_TRANSITION, "Ticket state changed before force release."), commandId);
+  }
+  return { status: 200, body: responseBody };
+}
+
+export async function reassignVerifier(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
+  const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
+  assertExpectedVersion(ticket, expectedVersion, commandId);
+  if (actor.role !== ROLES.SUPERUSER) {
+    throw commandError(new ApiError(403, ERROR_CODES.FORBIDDEN, "Only a Superuser can reassign the Ticket verifier."), commandId);
+  }
+  if (TERMINAL_TICKET_STATUSES.includes(ticket.status)) {
+    throw commandError(new ApiError(409, ERROR_CODES.INVALID_STATE_TRANSITION, "Closed or cancelled Tickets cannot change verifier."), commandId);
+  }
+  const targetId = payload.verifierUserId;
+  if (targetId === ticket.verifier_user_id) {
+    throw commandError(new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "The new verifier must differ from the current verifier."), commandId);
+  }
+  const target = await db.prepare(`SELECT user_id, role, status FROM users WHERE user_id = ?`).bind(targetId).first();
+  if (!target || target.role !== ROLES.SUPERVISOR || target.status !== "ACTIVE") {
+    throw commandError(new ApiError(400, ERROR_CODES.VERIFIER_FORBIDDEN, "The new verifier must be an active Supervisor."), commandId);
+  }
+  const [latestSubmission, latestExecution] = await Promise.all([
+    getLatestSubmissionRow(db, ticketId),
+    getLatestExecutionRow(db, ticketId)
+  ]);
+  if (
+    targetId === ticket.created_by ||
+    targetId === ticket.submitted_by ||
+    (latestSubmission && targetId === latestSubmission.submitted_by) ||
+    (latestExecution && targetId === latestExecution.technician_id)
+  ) {
+    throw commandError(new ApiError(400, ERROR_CODES.VERIFIER_FORBIDDEN, "The new verifier must be independent of the creator, submitter, and execution owner."), commandId);
+  }
+  const now = nowUtcMs();
+  const nextVersion = ticket.version + 1;
+  const eventId = generateId("evt");
+  const auditId = generateId("aud");
+  const responseBody = buildCommandAccepted({ commandId, ticketId, version: nextVersion, status: ticket.status });
+  const results = await runTicketBatch(
+    db,
+    [
+      db.prepare(`UPDATE tickets SET verifier_user_id = ?, version = version + 1, updated_at = ? WHERE ticket_id = ? AND version = ?`)
+        .bind(targetId, now, ticketId, expectedVersion),
+      eventInsertStatement(db, {
+        eventId, ticketId, eventType: "VERIFIER_REASSIGNED", actorUserId: actor.userId, actorRole: actor.role,
+        now, priorStatus: ticket.status, newStatus: ticket.status, nextVersion, commandId,
+        metadata: { previousVerifierUserId: ticket.verifier_user_id, verifierUserId: targetId, reason: payload.reason }
+      }),
+      auditInsertStatement(db, {
+        auditId, actorUserId: actor.userId, actorRole: actor.role, actionCode: "TICKET_VERIFIER_REASSIGNED",
+        ticketId, priorVersion: ticket.version, newVersion: nextVersion, reasonText: payload.reason,
+        correlationId, source: actor.authSource,
+        metadata: { ticketRef: ticket.ticket_ref, previousVerifierUserId: ticket.verifier_user_id, verifierUserId: targetId }, now
+      }),
+      gatedReceiptStatement(db, {
+        commandId, actor, commandType: "REASSIGN_VERIFIER", ticketId, payloadHash,
+        resultStatus: 200, resultBody: responseBody, now, nextVersion
+      })
+    ],
+    commandId
+  );
+  if (updateMetaChanges(results) !== 1) {
+    const current = await getTicketRowById(db, ticketId);
+    if (!current) throw notFound(commandId);
+    if (current.version !== expectedVersion) throw staleVersionError(current, commandId);
+    throw commandError(new ApiError(409, ERROR_CODES.INVALID_STATE_TRANSITION, "Ticket state changed before verifier reassignment."), commandId);
+  }
+  return { status: 200, body: responseBody };
 }
 
 export async function getTicketDetail(db, ticketId, actor) {

@@ -170,6 +170,14 @@ export async function completeWorkStage(db, ticketId, { expectedVersion, command
         commandId
       );
     }
+    if (attachment.execution_id !== activeExecution.execution_id) {
+      throw commandError(
+        new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "Evidence attachment belongs to a different execution.", {
+          evidenceAttachmentIds: "All evidence must belong to the active execution."
+        }),
+        commandId
+      );
+    }
     if (attachment.workflow_stage !== payload.stageCode) {
       throw commandError(
         new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "Evidence attachment belongs to a different workflow stage.", {
@@ -397,22 +405,43 @@ export async function getCompletionStageState(db, ticketId, executionId) {
   const stages = (stagesRes.results ?? []).map(mapStageRow);
   const attachmentRes = await db
     .prepare(
-      `SELECT workflow_stage, media_type, category, COUNT(*) AS total
+      `SELECT attachment_id, workflow_stage, media_type, category
        FROM attachments
-       WHERE ticket_id = ? AND upload_state = 'VERIFIED'
-       GROUP BY workflow_stage, media_type, category`
+       WHERE ticket_id = ? AND execution_id = ? AND upload_state = 'VERIFIED'`
     )
-    .bind(ticketId)
+    .bind(ticketId, executionId)
     .all();
-  const verified = attachmentRes.results ?? [];
+  const verifiedById = new Map((attachmentRes.results ?? []).map((row) => [row.attachment_id, row]));
   const missingStages = [];
+  let hasFinalPdf = false;
   for (const def of WORK_STAGE_DEFINITIONS) {
     const completed = stages.find((s) => s.stageCode === def.code);
-    const hasEvidence = verified.some((row) => row.workflow_stage === def.code && Number(row.total) > 0);
-    if (!completed || !hasEvidence) missingStages.push(def.code);
+    const allowed = allowedCategoriesForStage(def.code);
+    const evidenceValid =
+      Boolean(completed) &&
+      completed.executionId === executionId &&
+      completed.evidenceAttachmentIds.length > 0 &&
+      completed.evidenceAttachmentIds.every((id) => {
+        const att = verifiedById.get(id);
+        return Boolean(
+          att &&
+            att.workflow_stage === def.code &&
+            allowed.includes(att.category)
+        );
+      });
+    if (!evidenceValid) {
+      missingStages.push(def.code);
+      continue;
+    }
+    if (
+      def.code === "HANDOVER" &&
+      completed.evidenceAttachmentIds.some((id) => {
+        const att = verifiedById.get(id);
+        return att && att.category === "FINAL_DOCUMENT" && att.media_type === "application/pdf";
+      })
+    ) {
+      hasFinalPdf = true;
+    }
   }
-  const hasFinalPdf = verified.some(
-    (row) => row.workflow_stage === "HANDOVER" && row.media_type === "application/pdf" && row.category === "FINAL_DOCUMENT"
-  );
   return { stages, missingStages, hasFinalPdf };
 }

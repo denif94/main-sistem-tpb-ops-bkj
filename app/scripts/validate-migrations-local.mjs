@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { NodeD1, ALL_MIGRATIONS, applyMigrationFiles } from "./lib/local-runtime.mjs";
 
 const EXPECTED_TABLES = [
+  "api_rate_limits",
   "attachments",
   "audit_events",
   "command_receipts",
@@ -36,6 +37,7 @@ const EXPECTED_TABLES = [
 
 const EXPECTED_INDEXES = [
   "idx_attachments_client_id",
+  "idx_attachments_execution",
   "idx_attachments_state",
   "idx_attachments_ticket",
   "idx_attachments_ticket_sha",
@@ -179,7 +181,7 @@ async function main() {
   for (const table of ["customers", "customer_pic_history", "work_locations", "users", "user_location_scopes", "tickets"]) {
     beforeCounts[table] = Number((await upgradeDb.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).n);
   }
-  const upgradeStatements = await applyMigrationFiles(upgradeDb, ["0005_evidence_work_stages_offline_sync.sql"]);
+  const upgradeStatements = await applyMigrationFiles(upgradeDb, ALL_MIGRATIONS.slice(4));
   const upgradeSchema = await verifyCommon(upgradeDb, "upgrade");
   for (const [table, count] of Object.entries(beforeCounts)) {
     const after = Number((await upgradeDb.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).n);
@@ -194,6 +196,10 @@ async function main() {
     ticket_work_stages: Number((await upgradeDb.prepare(`SELECT COUNT(*) AS n FROM ticket_work_stages`).first()).n)
   };
   assert(newTableCounts.attachments === 0 && newTableCounts.ticket_work_stages === 0, "upgrade: new tables must start empty");
+  const rateLimitCount = Number((await upgradeDb.prepare(`SELECT COUNT(*) AS n FROM api_rate_limits`).first()).n);
+  assert(rateLimitCount === 0, "upgrade: api_rate_limits must start empty");
+  const attachmentColumns = (await upgradeDb.prepare(`PRAGMA table_info(attachments)`).all()).results.map((c) => c.name);
+  assert(attachmentColumns.includes("execution_id"), "upgrade: attachments.execution_id column missing");
   // Historical record immutability trigger still applies after upgrade.
   const deleteTicket = await upgradeDb
     .prepare(`DELETE FROM tickets WHERE ticket_id='tkt-upgrade-1'`)
@@ -229,7 +235,9 @@ async function main() {
     },
     scenarioB: {
       fromMigrations: ALL_MIGRATIONS.slice(0, 4),
-      appliedMigration: "0005_evidence_work_stages_offline_sync.sql",
+      appliedMigrations: ALL_MIGRATIONS.slice(4),
+      executionScopeColumnActive: true,
+      rateLimitTableActive: true,
       statementsExecuted: upgradeStatements,
       preservedRows: beforeCounts,
       newTablesEmpty: newTableCounts,

@@ -364,3 +364,48 @@ export function validateCancelPayload(payload) {
   }
   return { reason };
 }
+export function validateDispatchPayload(payload) {
+  const allowed = new Set(["technicianUserId"]);
+  const extra = Object.keys(payload).filter((k) => !allowed.has(k));
+  if (extra.length > 0) fail(`Unsupported payload field(s): ${extra.join(", ")}.`);
+  const technicianUserId = trimmedString(payload.technicianUserId);
+  if (!technicianUserId) {
+    fail("A named Technician is required for dispatch.", {
+      technicianUserId: "Select an active Technician assigned to this Work Location."
+    });
+  }
+  if (technicianUserId.length > 80) {
+    fail("Technician user ID is invalid.", { technicianUserId: "Technician user ID is invalid." });
+  }
+  return { technicianUserId };
+}
+
+export function validateForceReleasePayload(payload) {
+  const extra = Object.keys(payload).filter((k) => k !== "reason");
+  if (extra.length > 0) fail(`Unsupported payload field(s): ${extra.join(", ")}.`);
+  const reason = trimmedString(payload.reason);
+  if (!reason) {
+    fail("A reason is required to force release a claim.", { reason: "Enter the force-release reason." }, ERROR_CODES.REASON_REQUIRED);
+  }
+  if (reason.length > MAX_REASON) {
+    fail("Force-release reason is too long.", { reason: `Reason must be at most ${MAX_REASON} characters.` });
+  }
+  return { reason };
+}
+
+export function validateReassignVerifierPayload(payload) {
+  const allowed = new Set(["verifierUserId", "reason"]);
+  const extra = Object.keys(payload).filter((k) => !allowed.has(k));
+  if (extra.length > 0) fail(`Unsupported payload field(s): ${extra.join(", ")}.`);
+  const fieldErrors = {};
+  const verifierUserId = trimmedString(payload.verifierUserId);
+  if (!verifierUserId) fieldErrors.verifierUserId = "Select an eligible independent Supervisor.";
+  else if (verifierUserId.length > 80) fieldErrors.verifierUserId = "Verifier user ID is invalid.";
+  const reason = trimmedString(payload.reason);
+  if (!reason) fieldErrors.reason = "Enter the verifier reassignment reason.";
+  else if (reason.length > MAX_REASON) fieldErrors.reason = `Reason must be at most ${MAX_REASON} characters.`;
+  if (Object.keys(fieldErrors).length > 0) {
+    fail("Verifier reassignment validation failed.", fieldErrors, fieldErrors.reason && !fieldErrors.verifierUserId ? ERROR_CODES.REASON_REQUIRED : ERROR_CODES.VALIDATION_ERROR);
+  }
+  return { verifierUserId, reason };
+}
