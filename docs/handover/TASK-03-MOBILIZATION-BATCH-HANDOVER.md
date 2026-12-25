@@ -10,7 +10,7 @@
 | Repository | `https://github.com/denif94/main-sistem-tpb-ops-bkj` |
 | Active branch | `main` (`Arsip` is historical only and was not touched) |
 | Baseline commit SHA (Task 02 tip verified before Task 03 work) | `9991220a188116ee50b08c8f4fe26604c837328c` |
-| Task 03 implementation commit SHA | `__TASK03_IMPL_SHA__` |
+| Task 03 implementation commit SHA | `45ec922ddc296ee89341f3a41b3d9d50ad747ce8` |
 | Handover SHA-update commit SHA | Created directly after this file update; final remote `main` tip is reported in the final response and verified with `git ls-remote origin main` |
 | Environment | Local development only; Rp0; no hosted or production resources created |
 | Data | Synthetic data only in tests and seeds |
@@ -235,7 +235,7 @@ Unresolved business decisions (documented rather than guessed):
 ## 12. Commit SHA and Git Verification
 
 - Baseline verified before Task 03 edits: `git ls-remote origin refs/heads/main` = `9991220a188116ee50b08c8f4fe26604c837328c` (Task 02 handover tip).
-- Task 03 implementation commit SHA: `__TASK03_IMPL_SHA__` (contains the bounded Task 03 implementation and this handover document).
+- Task 03 implementation commit SHA: `45ec922ddc296ee89341f3a41b3d9d50ad747ce8` (contains the bounded Task 03 implementation and this handover document).
 - A direct follow-up commit on `main` replaces the placeholder above with that exact implementation SHA; the final remote `main` tip is reported in the final response and verified with `git ls-remote origin main`.
 - No force push, no history rewrite, no new branch and no `Arsip` branch usage. The push is directly to `main` as authorized by the owner. No production deployment occurred.
 
