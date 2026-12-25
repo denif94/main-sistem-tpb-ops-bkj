@@ -512,12 +512,24 @@ export async function activateAccount(db, { username, activationCode, newPasswor
     throw new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Password validation failed.", { newPassword: passwordError });
   }
   const cred = await hashNewPassword(newPassword);
+  // Consume the activation code first. The code UPDATE is guarded by used_at IS NULL, so in a
+  // concurrent activation only one request can change 1 row. The credential upsert and the audit
+  // insert use SELECT ... WHERE changes() = 1, so a losing request writes nothing and the batch
+  // commits no credential or audit change before the post-batch error is thrown.
   const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE user_activation_codes SET used_at = ?
+         WHERE code_id = ? AND user_id = ? AND used_at IS NULL AND expires_at > ?`
+      )
+      .bind(now, codeRow.code_id, user.user_id, now),
     db
       .prepare(
         `INSERT INTO user_credentials (
            user_id, password_hash, password_salt, password_iterations, password_changed_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)
+         )
+         SELECT ?, ?, ?, ?, ?, ?, ?
+         WHERE changes() = 1
          ON CONFLICT(user_id) DO UPDATE SET
            password_hash = excluded.password_hash,
            password_salt = excluded.password_salt,
@@ -527,19 +539,18 @@ export async function activateAccount(db, { username, activationCode, newPasswor
       )
       .bind(user.user_id, cred.passwordHash, cred.passwordSalt, cred.passwordIterations, now, now, now),
     db
-      .prepare(`UPDATE user_activation_codes SET used_at = ? WHERE code_id = ? AND used_at IS NULL`)
-      .bind(now, codeRow.code_id),
-    db
       .prepare(
         `INSERT INTO audit_events (
            audit_event_id, actor_user_id, actor_role, action_code,
            entity_type, entity_id, prior_version, new_version,
            reason_text, correlation_id, source, metadata_json, occurred_at
-         ) VALUES (?, ?, ?, 'ACCOUNT_ACTIVATED', 'USER', ?, NULL, ?, NULL, NULL, 'LOCAL_CREDENTIAL_SESSION', NULL, ?)`
+         )
+         SELECT ?, ?, ?, 'ACCOUNT_ACTIVATED', 'USER', ?, NULL, ?, NULL, NULL, 'LOCAL_CREDENTIAL_SESSION', NULL, ?
+         WHERE changes() = 1`
       )
       .bind(generateId("aud"), user.user_id, user.role, user.user_id, user.version, now)
   ]);
-  if (Number(results?.[1]?.meta?.changes ?? 0) !== 1) {
+  if (Number(results?.[0]?.meta?.changes ?? 0) !== 1) {
     throw new ApiError(400, ERROR_CODES.ACTIVATION_CODE_INVALID, "Activation code is invalid or already used.");
   }
   return { userId: user.user_id, username: user.username, displayName: user.display_name, role: user.role };

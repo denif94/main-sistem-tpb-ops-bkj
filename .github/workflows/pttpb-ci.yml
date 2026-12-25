@@ -1,0 +1,66 @@
+name: PT TPB Application CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pttpb-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application-quality-gate:
+    name: Application quality gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          # node:sqlite is unflagged from Node 22.13.0; engines require >=22.
+          node-version: '22.13.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies from lockfile
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate database migrations (local fresh and upgrade)
+        working-directory: app
+        run: node scripts/validate-migrations-local.mjs
+
+      - name: Run complete Vitest test suite
+        working-directory: app
+        run: npm test
+
+      - name: Run production build dry-run
+        working-directory: app
+        run: npm run build:check
+
+      - name: Run local backup/restore validation
+        working-directory: app
+        run: node scripts/backup-restore-local.mjs
+
+      - name: Run local data integrity scanner
+        working-directory: app
+        run: node scripts/integrity-check-local.mjs
+
+      - name: Validate PT TPB documentation
+        run: python3 scripts/validate_pttpb_docs.py
