@@ -25,7 +25,7 @@ import {
 } from "./routes/users.js";
 import { runWitaBoundaryPending } from "./jobs/wita-boundary.js";
 import { ApiError, ERROR_CODES } from "./lib/errors.js";
-import { generateCorrelationId } from "./lib/ids.js";
+import { generateCorrelationId, generateId } from "./lib/ids.js";
 import { errorResponse, jsonResponse } from "./lib/response.js";
 import {
   handleCreateCustomer,
@@ -558,11 +558,46 @@ export default {
     return defaultHandler(request, env);
   },
   /**
-   * Scheduled entry point for future Cloudflare Cron Trigger integration.
-   * No trigger is configured/deployed by Task 02. The required cron is 0 16 * * * (00:00 WITA).
+   * Cloudflare Cron Trigger entry point (cron: 0 16 * * * UTC = 00:00 Asia/Makassar).
+   * The scheduled event timestamp is authoritative. A missing/invalid timestamp is
+   * rejected and never falls back to the wall clock. The job itself enforces the
+   * 00:00-00:05 WITA delivery window and rejects daytime invocation.
    */
   async scheduled(event, env) {
-    const scheduledTime = Number(event?.scheduledTime) || Date.now();
+    const rawScheduledTime = event?.scheduledTime;
+    const scheduledTime = typeof rawScheduledTime === "number" ? rawScheduledTime : Number(rawScheduledTime);
+    if (!Number.isFinite(scheduledTime) || scheduledTime <= 0) {
+      const result = {
+        jobName: "WITA_DAY_BOUNDARY_PENDING",
+        executionId: generateId("wita"),
+        businessDate: null,
+        executionTimestamp: null,
+        status: "SKIPPED_INVALID_TIMESTAMP",
+        skipped: true,
+        alreadyCompleted: false,
+        completed: false,
+        reason: "INVALID_SCHEDULED_TIME",
+        processedCount: 0,
+        skippedCount: 0,
+        remainingCount: null,
+        processedTicketIds: [],
+        releasedClaimTicketIds: [],
+        error: null
+      };
+      logEvent("warn", "wita_boundary_run_skipped", {
+        jobName: result.jobName,
+        executionId: result.executionId,
+        businessDate: null,
+        executionTimestamp: null,
+        status: result.status,
+        processedCount: 0,
+        skippedCount: 0,
+        remainingCount: null,
+        reason: result.reason,
+        error: null
+      });
+      return result;
+    }
     return runWitaBoundaryPending(env.DB, { now: scheduledTime });
   }
 };

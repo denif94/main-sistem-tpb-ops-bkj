@@ -3,6 +3,11 @@
   "name": "pttpb-oms-local",
   "main": "src/index.js",
   "compatibility_date": "2026-12-24",
+  // WITA 00:00 daily boundary = 16:00 UTC previous calendar day (WITA has no DST).
+  // Local `wrangler dev` does not execute Cron Triggers unless --test-scheduled is used.
+  "triggers": {
+    "crons": ["0 16 * * *"]
+  },
   "observability": {
     "enabled": true,
     "traces": {

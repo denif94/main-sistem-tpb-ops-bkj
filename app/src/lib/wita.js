@@ -1,6 +1,13 @@
 const WITA_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WITA_TIME_ZONE = "Asia/Makassar";
 
+/**
+ * Daily Cron Triggers can be delivered a few seconds after 00:00 WITA.
+ * The guard accepts only the first five minutes of the WITA business date.
+ * Normal working hours (06:00-18:00 WITA) can never pass this guard.
+ */
+export const WITA_BOUNDARY_GRACE_MS = 5 * 60 * 1000;
+
 const dateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: WITA_TIME_ZONE,
   year: "numeric",
@@ -45,6 +52,45 @@ export function isValidWitaDate(value) {
     check.getUTCMonth() === month - 1 &&
     check.getUTCDate() === day
   );
+}
+
+/**
+ * Validates that a UTC epoch millisecond timestamp is the intended 00:00 WITA business-date
+ * boundary (or within a small delivery grace window after it).
+ *
+ * Returns:
+ *   ok: true only for 00:00:00.000 WITA through 00:05:00.000 WITA.
+ *   businessDate: the WITA calendar date derived from the timestamp itself.
+ *   boundaryUtcMs: the exact 00:00 WITA instant in UTC epoch milliseconds.
+ *   offsetMs: timestamp - boundaryUtcMs (negative means before the boundary).
+ *   reason: null when ok, otherwise INVALID_TIMESTAMP | BEFORE_BOUNDARY | NOT_BOUNDARY_WINDOW.
+ */
+export function evaluateWitaBoundaryTime(utcMs, { toleranceMs = WITA_BOUNDARY_GRACE_MS } = {}) {
+  const numeric = Number(utcMs);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return {
+      ok: false,
+      businessDate: null,
+      boundaryUtcMs: null,
+      offsetMs: null,
+      toleranceMs,
+      reason: "INVALID_TIMESTAMP"
+    };
+  }
+  const businessDate = getWitaBusinessDate(numeric);
+  const boundaryUtcMs = witaDayStartUtcMs(businessDate);
+  const offsetMs = numeric - boundaryUtcMs;
+  const ok = offsetMs >= 0 && offsetMs <= toleranceMs;
+  let reason = null;
+  if (!ok) reason = offsetMs < 0 ? "BEFORE_BOUNDARY" : "NOT_BOUNDARY_WINDOW";
+  return { ok, businessDate, boundaryUtcMs, offsetMs, toleranceMs, reason };
+}
+
+/**
+ * True only when the timestamp is within the 00:00 WITA boundary delivery window.
+ */
+export function isWitaMidnightBoundary(utcMs, options = {}) {
+  return evaluateWitaBoundaryTime(utcMs, options).ok;
 }
 
 /**
