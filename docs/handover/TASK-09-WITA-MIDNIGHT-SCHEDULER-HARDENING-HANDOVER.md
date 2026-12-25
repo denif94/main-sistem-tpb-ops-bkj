@@ -167,13 +167,19 @@ Actual commands and results on the Task 09 working tree (local workspace Node v2
 | `cd app && node scripts/backup-restore-local.mjs` | **PASS** — exit 0, integrity OK with 0 findings. |
 | `cd app && node scripts/integrity-check-local.mjs` | **PASS** — exit 0; required synthetic findings detected; row counts unchanged; no automatic repair. |
 | `python3 scripts/validate_pttpb_docs.py` | **PASS** — `10 required documents and all invariant checks.` |
-| `npx --yes yaml-lint .github/workflows/pttpb-ci.yml` | Not re-run separately for Task 09; workflow file unchanged from Task 08. |
+| `npx --yes yaml-lint .github/workflows/pttpb-ci.yml` | **PASS** — `YAML Lint successful.` (after the Node pin correction below). |
+
+### Hosted GitHub Actions result
+
+- First hosted `PT TPB Application CI` run for Task 09 commit `0e40ed6` (run `51797271027`) completed with **failure** at step **Run complete Vitest test suite**. Cause recorded in the job log: Node `22.13.0` was below the installed dependency engine requirements (`wrangler@4.176.0`, `miniflare@5.20261216.0`, `undici@8.13.1`, `@cloudflare/workers-utils@0.67.0` all require Node `>=22.19.0`), so Vitest config loading failed in `undici` (`Cannot read properties of undefined (reading 'bind')`). Install dependencies and migration validation succeeded; build/backup/integrity/docs steps were skipped after the failure.
+- Correction: `.github/workflows/pttpb-ci.yml` Node version pin changed from `22.13.0` to **`22.19.0`**, which satisfies both `node:sqlite` availability (unflagged from 22.13.0) and the dependency engines (`>=22.19.0`). No test or check was weakened.
+- The hosted result of the corrected workflow run is reported in the Task 09 completion report after push. Local results above are separate from the hosted result.
+- The existing `PT TPB Documentation Readiness Validation` run for the same commit completed with **success**.
 
 Not run or not verifiable locally:
 
-- **Hosted GitHub Actions result:** the workflow updated/pushed after the Task 09 commit will run on GitHub runners; local Vitest and the other checks above are local results, not a hosted Actions run. Hosted result is reported after push if available.
 - **Hosted Cloudflare Cron/Worker/D1/R2 test:** no production or staging resource was created or deployed.
-- Local checks ran on Node v24.22.1; CI pins Node 22.13.0. The exact CI Node runtime was not executed locally.
+- Local checks ran on Node v24.22.1; CI pins Node 22.19.0. The exact CI Node runtime was not executed locally; hosted CI verifies it.
 
 ---
 
@@ -189,7 +195,7 @@ Not run or not verifiable locally:
 | `app/README.md` | Updated WITA scheduler paragraph to match Task 09 configuration and note no deployment. |
 | `docs/handover/TASK-09-WITA-MIDNIGHT-SCHEDULER-HARDENING-HANDOVER.md` | This handover. |
 
-Not changed: ticket lifecycle rules, batch rules, customer/location rules, evidence/offline sync rules, backup architecture/destination, auth algorithm/PBKDF2 iterations/password policy, device master, recurring Report Ticket generation, migrations/schema, production Cloudflare resource settings, Task 07 audit/roadmap, Task 08 CI workflow, `app/package.json`/lockfile. No production resources were created or deployed. Task 10 was not started.
+Not changed: ticket lifecycle rules, batch rules, customer/location rules, evidence/offline sync rules, backup architecture/destination, auth algorithm/PBKDF2 iterations/password policy, device master, recurring Report Ticket generation, migrations/schema, production Cloudflare resource settings, Task 07 audit/roadmap, `app/package.json`/lockfile. The Task 08 CI workflow logic was kept; only its Node version pin changed from `22.13.0` to `22.19.0` after the first hosted run showed dependency engine requirements above `22.13.0` (`>=22.19.0`). No production resources were created or deployed. Task 10 was not started.
 
 ---
 

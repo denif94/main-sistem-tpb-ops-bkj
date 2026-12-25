@@ -28,8 +28,8 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          # node:sqlite is unflagged from Node 22.13.0; engines require >=22.
-          node-version: '22.13.0'
+          # node:sqlite is unflagged from 22.13.0; wrangler/miniflare/undici require >=22.19.0.
+          node-version: '22.19.0'
           cache: npm
           cache-dependency-path: app/package-lock.json
 
