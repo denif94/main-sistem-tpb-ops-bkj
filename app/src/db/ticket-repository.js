@@ -1,5 +1,13 @@
 import { isEligibleSupervisor, LOCAL_DEV_SUPERVISORS } from "../config/supervisors.js";
-import { ROLES, isFieldExecutionRole } from "../auth/authorization.js";
+import {
+  ROLES,
+  buildTicketScopeSql,
+  canAccessCustomer,
+  canAccessLocation,
+  isFieldExecutionRole,
+  isTicketRowInScope,
+  scopeFilter
+} from "../auth/authorization.js";
 import {
   buildCommandAccepted,
   commandError,
@@ -201,6 +209,23 @@ function requireTicketExists(row, commandId) {
   return row;
 }
 
+function assertTicketInScope(actor, ticket, commandId = null) {
+  if (!isTicketRowInScope(actor, ticket)) {
+    throw notFound(commandId);
+  }
+}
+
+async function canUseVerifier(db, actor, verifierUserId) {
+  if (actor?.authSource === "DEV_ADAPTER_NON_PRODUCTION" && isEligibleSupervisor(verifierUserId)) {
+    return true;
+  }
+  const row = await db
+    .prepare(`SELECT role, status FROM users WHERE user_id = ?`)
+    .bind(verifierUserId)
+    .first();
+  return Boolean(row && row.role === "SUPERVISOR" && row.status === "ACTIVE");
+}
+
 function staleVersionError(ticket, commandId) {
   return commandError(
     new ApiError(
@@ -323,7 +348,7 @@ export async function createTicket(db, input, actor, correlationId, { commandId,
       .prepare(`SELECT work_location_id, customer_id, status FROM work_locations WHERE work_location_id = ?`)
       .bind(input.workLocationId)
       .first();
-    if (!location) {
+    if (!location || !canAccessLocation(actor, input.workLocationId)) {
       throw commandError(
         new ApiError(404, ERROR_CODES.LOCATION_NOT_FOUND, "Referenced Work Location does not exist.", {
           workLocationId: "Select a valid Work Location."
@@ -350,9 +375,16 @@ export async function createTicket(db, input, actor, correlationId, { commandId,
         commandId
       );
     }
+  } else if (!canAccessCustomer(actor, input.customerId)) {
+    throw commandError(
+      new ApiError(404, ERROR_CODES.CUSTOMER_NOT_FOUND, "Referenced Customer does not exist.", {
+        customerId: "Select a valid existing Customer."
+      }),
+      commandId
+    );
   }
 
-  if (!isEligibleSupervisor(input.verifierUserId)) {
+  if (!(await canUseVerifier(db, actor, input.verifierUserId))) {
     throw commandError(
       new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Selected Supervisor verifier is not eligible.", {
         verifierUserId: "Select an eligible active Supervisor."
@@ -512,6 +544,7 @@ export async function createTicket(db, input, actor, correlationId, { commandId,
 
 export async function claimTicket(db, ticketId, { expectedVersion, commandId, payloadHash }, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (!isFieldExecutionRole(actor)) {
@@ -630,6 +663,7 @@ export async function claimTicket(db, ticketId, { expectedVersion, commandId, pa
 
 export async function releaseClaim(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (!isFieldExecutionRole(actor)) {
@@ -757,6 +791,7 @@ export async function releaseClaim(db, ticketId, { expectedVersion, commandId, p
 
 export async function startTicket(db, ticketId, { expectedVersion, commandId, payloadHash }, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (!isFieldExecutionRole(actor)) {
@@ -864,6 +899,7 @@ export async function startTicket(db, ticketId, { expectedVersion, commandId, pa
 
 export async function submitPending(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (!isFieldExecutionRole(actor)) {
@@ -985,6 +1021,7 @@ export async function submitPending(db, ticketId, { expectedVersion, commandId, 
 
 export async function submitCompletion(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (!isFieldExecutionRole(actor)) {
@@ -1201,6 +1238,7 @@ export function validateVerificationAutomatic({
 
 export async function verifyTicket(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (actor.role !== ROLES.SUPERVISOR || actor.userId !== ticket.verifier_user_id) {
@@ -1348,6 +1386,7 @@ export async function verifyTicket(db, ticketId, { expectedVersion, commandId, p
 
 export async function cancelTicket(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (actor.role !== ROLES.SUPERUSER) {
@@ -1453,6 +1492,7 @@ export async function cancelTicket(db, ticketId, { expectedVersion, commandId, p
 
 export async function requestCancellation(db, ticketId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const ticket = requireTicketExists(await getTicketRowById(db, ticketId), commandId);
+  assertTicketInScope(actor, ticket, commandId);
   assertExpectedVersion(ticket, expectedVersion, commandId);
 
   if (TERMINAL_TICKET_STATUSES.includes(ticket.status)) {
@@ -1580,6 +1620,7 @@ export function computeAllowedActions(actor, detail) {
 export async function getTicketDetail(db, ticketId, actor) {
   const row = await getTicketRowById(db, ticketId);
   if (!row) return null;
+  if (actor && !isTicketRowInScope(actor, row)) return null;
 
   const [claimsRes, executionsRes, submissionsRes, eventsRes] = await db.batch([
     db.prepare(`SELECT * FROM ticket_claims WHERE ticket_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 30`).bind(ticketId),
@@ -1644,7 +1685,7 @@ export async function getTicketDetail(db, ticketId, actor) {
     executions,
     submissions,
     events,
-    allowedVerifier: isEligibleSupervisor(row.verifier_user_id),
+    allowedVerifier: await canUseVerifier(db, actor, row.verifier_user_id),
     verificationBlocked: verificationFailures.length > 0
   };
 
@@ -1677,7 +1718,7 @@ function decodeCursor(cursor) {
   }
 }
 
-export async function listTicketQueue(db, { customerId = null, cursor = null } = {}) {
+export async function listTicketQueue(db, { customerId = null, cursor = null, actor = null } = {}) {
   const conditions = ["t.status IN ('REVISION', 'QUEUED', 'PENDING')"];
   const params = [];
 
@@ -1705,6 +1746,12 @@ export async function listTicketQueue(db, { customerId = null, cursor = null } =
       )`
     );
     params.push(decoded.r, decoded.r, decoded.c, decoded.c, decoded.i);
+  }
+
+  if (actor) {
+    const scopeSql = buildTicketScopeSql(scopeFilter(actor), "t");
+    conditions.push(scopeSql.sql);
+    params.push(...scopeSql.params);
   }
 
   const sql = `
@@ -1755,7 +1802,7 @@ export async function listTicketQueue(db, { customerId = null, cursor = null } =
   };
 }
 
-export async function listTicketHistory(db, { status = "ALL", ticketType = null, customerId = null, workLocationId = null, search = "", limit = 20, offset = 0 } = {}) {
+export async function listTicketHistory(db, { status = "ALL", ticketType = null, customerId = null, workLocationId = null, search = "", limit = 20, offset = 0, actor = null } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
   const safeOffset = Math.max(Number(offset) || 0, 0);
   const conditions = ["t.status IN ('CLOSED', 'CANCELLED')"];
@@ -1784,6 +1831,11 @@ export async function listTicketHistory(db, { status = "ALL", ticketType = null,
       `(t.ticket_ref LIKE ? ESCAPE '\\' OR COALESCE(t.vehicle_id, '') LIKE ? ESCAPE '\\' OR t.summary LIKE ? ESCAPE '\\' OR c.customer_name LIKE ? ESCAPE '\\' OR COALESCE(t.report_title, '') LIKE ? ESCAPE '\\')`
     );
     params.push(escaped, escaped, escaped, escaped, escaped);
+  }
+  if (actor) {
+    const scopeSql = buildTicketScopeSql(scopeFilter(actor), "t");
+    conditions.push(scopeSql.sql);
+    params.push(...scopeSql.params);
   }
 
   const whereSql = conditions.join(" AND ");
@@ -1828,29 +1880,37 @@ export async function listTicketHistory(db, { status = "ALL", ticketType = null,
 }
 
 export async function listMyTickets(db, actor) {
+  const scopeSql = buildTicketScopeSql(scopeFilter(actor), "t");
   const res = await db
     .prepare(
       `${TICKET_SELECT}
-       WHERE EXISTS (
-         SELECT 1 FROM ticket_claims tc
-         WHERE tc.ticket_id = t.ticket_id AND tc.state = 'ACTIVE' AND tc.assigned_to = ?
+       WHERE (
+         EXISTS (
+           SELECT 1 FROM ticket_claims tc
+           WHERE tc.ticket_id = t.ticket_id AND tc.state = 'ACTIVE' AND tc.assigned_to = ?
+         )
+         OR EXISTS (
+           SELECT 1 FROM ticket_executions te
+           WHERE te.ticket_id = t.ticket_id AND te.ended_at IS NULL AND te.technician_id = ?
+         )
+         OR (t.status = 'AWAITING_VERIFICATION' AND t.verifier_user_id = ?)
        )
-       OR EXISTS (
-         SELECT 1 FROM ticket_executions te
-         WHERE te.ticket_id = t.ticket_id AND te.ended_at IS NULL AND te.technician_id = ?
-       )
-       OR (t.status = 'AWAITING_VERIFICATION' AND t.verifier_user_id = ?)
+       AND ${scopeSql.sql}
        ORDER BY t.updated_at DESC, t.ticket_id ASC
        LIMIT 50`
     )
-    .bind(actor.userId, actor.userId, actor.userId)
+    .bind(actor.userId, actor.userId, actor.userId, ...scopeSql.params)
     .all();
   return { items: (res.results ?? []).map(mapTicketSummary) };
 }
 
-export async function listTicketEvents(db, ticketId, { limit = 100, offset = 0 } = {}) {
-  const ticket = await db.prepare(`SELECT ticket_id FROM tickets WHERE ticket_id = ?`).bind(ticketId).first();
+export async function listTicketEvents(db, ticketId, { limit = 100, offset = 0, actor = null } = {}) {
+  const ticket = await db
+    .prepare(`SELECT ticket_id, ticket_kind, work_location_id, customer_id FROM tickets WHERE ticket_id = ?`)
+    .bind(ticketId)
+    .first();
   if (!ticket) return null;
+  if (actor && !isTicketRowInScope(actor, ticket)) return null;
   const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
   const safeOffset = Math.max(Number(offset) || 0, 0);
   const res = await db

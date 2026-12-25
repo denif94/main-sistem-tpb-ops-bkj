@@ -2,7 +2,7 @@
   "name": "pttpb-oms-app",
   "private": true,
   "type": "module",
-  "description": "PT TPB Operations Management System — Local development application (Tasks 01–03: Customer Master & Work Location; Ticketing Core & Ticket Lifecycle; Mobilization Batch)",
+  "description": "PT TPB Operations Management System — Local development application (Tasks 01–04: Customer Master & Work Location; Ticketing Core & Ticket Lifecycle; Mobilization Batch; Authentication, Users & Location Scopes)",
   "engines": {
     "node": ">=22.0.0"
   },

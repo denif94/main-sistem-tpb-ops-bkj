@@ -1,4 +1,10 @@
-import { requireAuthenticated, requireMasterDataWrite } from "../auth/authorization.js";
+import {
+  canAccessCustomer,
+  canAccessLocation,
+  requireAuthenticated,
+  requireMasterDataWrite,
+  scopeFilter
+} from "../auth/authorization.js";
 import { getCustomerRowById } from "../db/customer-repository.js";
 import {
   createLocation,
@@ -12,13 +18,16 @@ import { jsonResponse, readJsonBody } from "../lib/response.js";
 import { validateCreateLocation, validateUpdateLocation } from "../lib/validation.js";
 
 export async function handleListCustomerLocations(request, env, customerId, correlationId, authAdapter) {
-  await requireAuthenticated(request, env, authAdapter);
+  const actor = await requireAuthenticated(request, env, authAdapter);
+  if (!canAccessCustomer(actor, customerId)) {
+    throw new ApiError(404, ERROR_CODES.CUSTOMER_NOT_FOUND, "Customer was not found.");
+  }
   const customer = await getCustomerRowById(env.DB, customerId);
   if (!customer) {
     throw new ApiError(404, ERROR_CODES.CUSTOMER_NOT_FOUND, "Customer was not found.");
   }
 
-  const items = await listLocationsByCustomer(env.DB, customerId);
+  const items = await listLocationsByCustomer(env.DB, customerId, scopeFilter(actor));
   return jsonResponse({ items, customerId }, 200, correlationId);
 }
 
@@ -38,7 +47,10 @@ export async function handleCreateLocation(request, env, customerId, correlation
 }
 
 export async function handleGetLocation(request, env, locationId, correlationId, authAdapter) {
-  await requireAuthenticated(request, env, authAdapter);
+  const actor = await requireAuthenticated(request, env, authAdapter);
+  if (!canAccessLocation(actor, locationId)) {
+    throw new ApiError(404, ERROR_CODES.LOCATION_NOT_FOUND, "Work Location was not found.");
+  }
   const location = await getLocationById(env.DB, locationId);
   if (!location) {
     throw new ApiError(404, ERROR_CODES.LOCATION_NOT_FOUND, "Work Location was not found.");

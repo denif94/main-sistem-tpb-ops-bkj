@@ -1,10 +1,28 @@
 import {
   canManageMasterData,
+  canManageUsers,
   defaultAuthAdapter,
   getAuthMode,
   getBatchCapabilities,
   getTicketCapabilities
 } from "./auth/authorization.js";
+import {
+  handleActivateAccount,
+  handleBootstrapSuperuser,
+  handleChangePassword,
+  handleGetSession,
+  handleLogin,
+  handleLogout
+} from "./routes/auth.js";
+import {
+  handleCreateUser,
+  handleDeleteUser,
+  handleGetUser,
+  handleIssueActivationCode,
+  handleListUsers,
+  handleSetUserLocationScopes,
+  handleUpdateUser
+} from "./routes/users.js";
 import { runWitaBoundaryPending } from "./jobs/wita-boundary.js";
 import { ApiError, ERROR_CODES } from "./lib/errors.js";
 import { generateCorrelationId } from "./lib/ids.js";
@@ -76,13 +94,14 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
         return jsonResponse({ status: "ok", module: "customer-master-work-location" }, 200, correlationId);
       }
 
-      // GET /api/v1/auth-mode — lets the local UI know whether dev adapter is explicitly enabled
+      // GET /api/v1/auth-mode — explicit authentication mode metadata (no secrets)
       if (pathname === "/api/v1/auth-mode" && method === "GET") {
         const mode = getAuthMode(env);
         return jsonResponse(
           {
             authMode: mode,
             devAdapterEnabled: mode === "DEV_ADAPTER_NON_PRODUCTION",
+            localCredentialAuth: mode === "LOCAL_CREDENTIAL_SESSION",
             productionSecurityApproved: false
           },
           200,
@@ -90,16 +109,74 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
         );
       }
 
+      // Authentication endpoints
+      if (pathname === "/api/v1/auth/login") {
+        if (method === "POST") return await handleLogin(request, env, correlationId);
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      if (pathname === "/api/v1/auth/logout") {
+        if (method === "POST") return await handleLogout(request, env, correlationId);
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      if (pathname === "/api/v1/auth/activate") {
+        if (method === "POST") return await handleActivateAccount(request, env, correlationId);
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      if (pathname === "/api/v1/auth/change-password") {
+        if (method === "POST") return await handleChangePassword(request, env, correlationId, authAdapter);
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      if (pathname === "/api/v1/auth/bootstrap-superuser") {
+        if (method === "POST") return await handleBootstrapSuperuser(request, env, correlationId);
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      if (pathname === "/api/v1/auth/session") {
+        if (method === "GET") return await handleGetSession(request, env, correlationId, authAdapter);
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // Admin user management (Superuser only)
+      if (pathname === "/api/v1/admin/users") {
+        if (method === "GET") return await handleListUsers(request, env, url, correlationId, authAdapter);
+        if (method === "POST") return await handleCreateUser(request, env, correlationId, authAdapter);
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const adminUserActivationMatch = pathname.match(/^\/api\/v1\/admin\/users\/([^/]+)\/activation-code$/);
+      if (adminUserActivationMatch) {
+        const userId = decodeSegment(adminUserActivationMatch[1]);
+        if (method === "POST") {
+          return await handleIssueActivationCode(request, env, userId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const adminUserScopesMatch = pathname.match(/^\/api\/v1\/admin\/users\/([^/]+)\/location-scopes$/);
+      if (adminUserScopesMatch) {
+        const userId = decodeSegment(adminUserScopesMatch[1]);
+        if (method === "PUT") {
+          return await handleSetUserLocationScopes(request, env, userId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const adminUserMatch = pathname.match(/^\/api\/v1\/admin\/users\/([^/]+)$/);
+      if (adminUserMatch) {
+        const userId = decodeSegment(adminUserMatch[1]);
+        if (method === "GET") return await handleGetUser(request, env, userId, correlationId, authAdapter);
+        if (method === "PATCH") return await handleUpdateUser(request, env, userId, correlationId, authAdapter);
+        if (method === "DELETE") return await handleDeleteUser();
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
       // GET /api/v1/me — returns resolved actor identity and capabilities
       if (pathname === "/api/v1/me" && method === "GET") {
         const mode = getAuthMode(env);
         const identity = await authAdapter.resolveIdentity(request, env);
-        if (!identity) {
+        if (!identity || identity.status !== "ACTIVE") {
           return jsonResponse(
             {
               authenticated: false,
               authMode: mode,
               canManageMasterData: false,
+              canManageUsers: false,
               user: null
             },
             401,
@@ -110,14 +187,23 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
           {
             authenticated: true,
             authMode: mode,
+            authSource: identity.authSource,
             canManageMasterData: canManageMasterData(identity),
+            canManageUsers: canManageUsers(identity),
             ticketCapabilities: getTicketCapabilities(identity),
             batchCapabilities: getBatchCapabilities(identity),
             user: {
               userId: identity.userId,
+              username: identity.username ?? identity.userId,
               displayName: identity.displayName,
               role: identity.role,
-              status: identity.status
+              status: identity.status,
+              employeeNumber: identity.employeeNumber ?? null,
+              positionTitle: identity.positionTitle ?? null,
+              joinDate: identity.joinDate ?? null,
+              profilePhotoRef: identity.profilePhotoRef ?? null,
+              assignedLocations: identity.assignedLocations ?? [],
+              scopeAll: Boolean(identity.scopeAll)
             }
           },
           200,

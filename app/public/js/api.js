@@ -114,6 +114,37 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
   return {
     getAuthMode: () => request("/api/v1/auth-mode"),
     getMe: () => request("/api/v1/me"),
+    login: (username, password) =>
+      request("/api/v1/auth/login", { method: "POST", body: { username, password } }),
+    logout: () => request("/api/v1/auth/logout", { method: "POST", body: {} }),
+    activateAccount: (payload) => request("/api/v1/auth/activate", { method: "POST", body: payload }),
+    changePassword: (payload) =>
+      request("/api/v1/auth/change-password", { method: "POST", body: payload }),
+
+    // Task 04 Admin Users & Location Scopes (Superuser only)
+    listUsers: ({ q = "", status = "ALL", role = "ALL", limit = 50, offset = 0 } = {}) => {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set("q", q.trim());
+      if (status && status !== "ALL") params.set("status", status);
+      if (role && role !== "ALL") params.set("role", role);
+      params.set("limit", String(limit));
+      params.set("offset", String(offset));
+      return request(`/api/v1/admin/users?${params.toString()}`);
+    },
+    getUser: (userId) => request(`/api/v1/admin/users/${encodeURIComponent(userId)}`),
+    createUser: (payload) => request("/api/v1/admin/users", { method: "POST", body: payload }),
+    updateUser: (userId, payload) =>
+      request(`/api/v1/admin/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: payload }),
+    issueActivationCode: (userId) =>
+      request(`/api/v1/admin/users/${encodeURIComponent(userId)}/activation-code`, {
+        method: "POST",
+        body: {}
+      }),
+    setUserLocationScopes: (userId, payload) =>
+      request(`/api/v1/admin/users/${encodeURIComponent(userId)}/location-scopes`, {
+        method: "PUT",
+        body: payload
+      }),
     listCustomers: ({ q = "", status = "ALL", limit = 50, offset = 0 } = {}) => {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());

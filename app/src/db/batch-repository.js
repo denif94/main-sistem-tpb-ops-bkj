@@ -1,4 +1,10 @@
-import { ROLES, isFieldExecutionRole } from "../auth/authorization.js";
+import {
+  ROLES,
+  buildBatchScopeSql,
+  canAccessLocation,
+  isFieldExecutionRole,
+  scopeFilter
+} from "../auth/authorization.js";
 import { BATCH_ELIGIBLE_TICKET_STATUSES, TERMINAL_BATCH_STATUSES } from "../lib/batch-constants.js";
 import {
   buildCommandAccepted,
@@ -253,6 +259,12 @@ function requireBatchExists(row, commandId) {
   return row;
 }
 
+function assertBatchInScope(actor, batch, commandId = null) {
+  if (!canAccessLocation(actor, batch.work_location_id)) {
+    throw batchNotFound(commandId);
+  }
+}
+
 function staleBatchVersionError(batch, commandId) {
   return commandError(
     new ApiError(
@@ -446,6 +458,14 @@ export async function createBatch(db, input, actor, correlationId, { commandId, 
       commandId
     );
   }
+  if (!canAccessLocation(actor, input.workLocationId)) {
+    throw commandError(
+      new ApiError(404, ERROR_CODES.LOCATION_NOT_FOUND, "Referenced Work Location does not exist.", {
+        workLocationId: "Select a valid Work Location."
+      }),
+      commandId
+    );
+  }
 
   const picUserId = input.picUserId ?? actor.userId;
   if (picUserId !== actor.userId && actor.role !== ROLES.SUPERVISOR && actor.role !== ROLES.SUPERUSER) {
@@ -633,6 +653,7 @@ export async function attachTicketToBatch(
   correlationId
 ) {
   const batch = requireBatchExists(await getBatchRowById(db, batchId), commandId);
+  assertBatchInScope(actor, batch, commandId);
   if (!canModifyBatch(actor, batch)) {
     throw commandError(
       new ApiError(403, ERROR_CODES.BATCH_MODIFY_FORBIDDEN, "Only the Batch PIC, a Supervisor, or a Superuser can add Tickets to this Batch."),
@@ -766,6 +787,7 @@ export async function detachTicketFromBatch(
   correlationId
 ) {
   const batch = requireBatchExists(await getBatchRowById(db, batchId), commandId);
+  assertBatchInScope(actor, batch, commandId);
   if (!canModifyBatch(actor, batch)) {
     throw commandError(
       new ApiError(403, ERROR_CODES.BATCH_MODIFY_FORBIDDEN, "Only the Batch PIC, a Supervisor, or a Superuser can remove Tickets from this Batch."),
@@ -897,6 +919,7 @@ export async function detachTicketFromBatch(
 
 async function advanceBatchTrip(db, batchId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId, mode) {
   const batch = requireBatchExists(await getBatchRowById(db, batchId), commandId);
+  assertBatchInScope(actor, batch, commandId);
   if (!canModifyBatch(actor, batch)) {
     throw commandError(
       new ApiError(403, ERROR_CODES.BATCH_OPERATION_FORBIDDEN, "Only the Batch PIC, a Supervisor, or a Superuser can perform this Batch operation."),
@@ -1038,6 +1061,7 @@ async function getActiveMemberBlockingRows(db, batchId) {
 
 export async function closeBatch(db, batchId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const batch = requireBatchExists(await getBatchRowById(db, batchId), commandId);
+  assertBatchInScope(actor, batch, commandId);
   if (!canModifyBatch(actor, batch)) {
     throw commandError(
       new ApiError(403, ERROR_CODES.BATCH_OPERATION_FORBIDDEN, "Only the Batch PIC, a Supervisor, or a Superuser can close this Batch."),
@@ -1194,6 +1218,7 @@ export async function closeBatch(db, batchId, { expectedVersion, commandId, payl
 
 export async function cancelBatch(db, batchId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const batch = requireBatchExists(await getBatchRowById(db, batchId), commandId);
+  assertBatchInScope(actor, batch, commandId);
   if (actor.role !== ROLES.SUPERUSER) {
     throw commandError(
       new ApiError(403, ERROR_CODES.FORBIDDEN, "Only a Superuser can execute final Mobilization Batch cancellation."),
@@ -1303,6 +1328,7 @@ export async function cancelBatch(db, batchId, { expectedVersion, commandId, pay
 
 export async function reassignBatchPic(db, batchId, { expectedVersion, commandId, payloadHash }, payload, actor, correlationId) {
   const batch = requireBatchExists(await getBatchRowById(db, batchId), commandId);
+  assertBatchInScope(actor, batch, commandId);
   if (actor.role !== ROLES.SUPERVISOR && actor.role !== ROLES.SUPERUSER) {
     throw commandError(
       new ApiError(403, ERROR_CODES.PIC_FORBIDDEN, "Only a Supervisor or Superuser can reassign the Batch PIC."),
@@ -1399,11 +1425,17 @@ export async function reassignBatchPic(db, batchId, { expectedVersion, commandId
   return { status: 200, body: responseBody };
 }
 
-export async function listBatches(db, { status = "ALL", customerId = null, workLocationId = null, limit = 20, offset = 0 } = {}) {
+export async function listBatches(db, { status = "ALL", customerId = null, workLocationId = null, limit = 20, offset = 0, actor = null } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
   const safeOffset = Math.max(Number(offset) || 0, 0);
   const conditions = ["1 = 1"];
   const params = [];
+
+  if (actor) {
+    const scopeSql = buildBatchScopeSql(scopeFilter(actor), "b");
+    conditions.push(scopeSql.sql);
+    params.push(...scopeSql.params);
+  }
 
   if (status !== "ALL") {
     conditions.push("b.status = ?");
@@ -1440,6 +1472,7 @@ export async function listBatches(db, { status = "ALL", customerId = null, workL
 export async function getBatchDetail(db, batchId, actor) {
   const row = await getBatchRowById(db, batchId);
   if (!row) return null;
+  if (actor && !canAccessLocation(actor, row.work_location_id)) return null;
   const [membersRes, eventsRes] = await db.batch([
     db
       .prepare(`${MEMBERSHIP_SELECT} WHERE m.batch_id = ? ORDER BY m.attached_at DESC, m.rowid DESC LIMIT 200`)
@@ -1479,9 +1512,12 @@ export async function getBatchDetail(db, batchId, actor) {
   };
 }
 
-export async function listBatchSuggestionsForTicket(db, ticketId) {
+export async function listBatchSuggestionsForTicket(db, ticketId, actor = null) {
   const source = await getTicketForBatchRow(db, ticketId);
   if (!source) {
+    throw commandError(new ApiError(404, ERROR_CODES.TICKET_NOT_FOUND, "Ticket was not found."), null);
+  }
+  if (actor && !canAccessLocation(actor, source.work_location_id)) {
     throw commandError(new ApiError(404, ERROR_CODES.TICKET_NOT_FOUND, "Ticket was not found."), null);
   }
   if (!isTicketEligibleForBatch(source, source.customer_id, source.work_location_id)) {
@@ -1540,9 +1576,12 @@ export async function listBatchSuggestionsForTicket(db, ticketId) {
   };
 }
 
-export async function listBatchSuggestionsForBatch(db, batchId) {
+export async function listBatchSuggestionsForBatch(db, batchId, actor = null) {
   const batch = await getBatchRowById(db, batchId);
   if (!batch) {
+    throw commandError(new ApiError(404, ERROR_CODES.BATCH_NOT_FOUND, "Mobilization Batch was not found."), null);
+  }
+  if (actor && !canAccessLocation(actor, batch.work_location_id)) {
     throw commandError(new ApiError(404, ERROR_CODES.BATCH_NOT_FOUND, "Mobilization Batch was not found."), null);
   }
   const res = await db

@@ -1,13 +1,13 @@
-# PT TPB OMS — Local Development App (Tasks 01–03)
+# PT TPB OMS — Local Development App (Tasks 01–04)
 
-Local-only implementation of **Customer Master & Work Location** (Task 01), **Ticketing Core & Ticket Lifecycle** (Task 02) and **Mobilization Batch** (Task 03) for PT Trisatria Persada Borneo (PT TPB).
+Local-only implementation of **Customer Master & Work Location** (Task 01), **Ticketing Core & Ticket Lifecycle** (Task 02), **Mobilization Batch** (Task 03) and **Authentication, Users & Location Scopes** (Task 04) for PT Trisatria Persada Borneo (PT TPB).
 
-> **Important:** This is a local development implementation only. It is **not** approved for production, has **no** production authentication provider configured, and does **not** deploy any hosted cloud resources.
+> **Important:** This is a local development implementation only. It is **not** approved for production, uses application-owned D1 credentials/sessions (no external identity provider), and does **not** deploy any hosted cloud resources.
 
 ## Architecture (Rp0 Target Stack)
 
 - **Backend API:** Cloudflare Workers (`src/`) — zero runtime dependencies.
-- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql`, `migrations/0002_ticketing_core.sql`, `migrations/0003_mobilization_batches.sql`).
+- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql`, `migrations/0002_ticketing_core.sql`, `migrations/0003_mobilization_batches.sql`, `migrations/0004_auth_users_location_scopes.sql`).
 - **Frontend UI:** Responsive vanilla ES-module SPA compatible with Cloudflare Pages (`public/`).
 - **Tests:** Vitest + `@cloudflare/vitest-plugin` against the local D1/Workers runtime (`test/`).
 
@@ -31,16 +31,21 @@ npm run dev:strict
 To run automated checks:
 
 ```bash
-npm test                    # Vitest suite (99 tests)
+npm test                    # Vitest suite (119 tests)
 npm run build:check         # wrangler deploy --dry-run
 ```
 
-## Security Notice (Development Auth Adapter)
+## Authentication and Session Security (Task 04)
 
-- By default in `wrangler.jsonc`, `ENVIRONMENT` is `"production"` and `ALLOW_DEV_AUTH_ADAPTER` is `"false"` — every protected API endpoint fails closed with `401 UNAUTHENTICATED`.
+- Production/default mode uses application-owned D1 credentials: username + password hashed with PBKDF2-HMAC-SHA256 (Web Crypto, 100,000 iterations, per-user salt). Plaintext passwords are never stored or logged.
+- Login creates an opaque session token delivered in an `HttpOnly; SameSite=Strict` cookie (secure on HTTPS); only a SHA-256 token hash is stored in `user_sessions`. Absolute expiry 8 hours, idle expiry 30 minutes; logout and account deactivation revoke sessions; password change revokes other sessions.
+- Login failures are rate-limited (5 failures per 15 minutes locks the username for 15 minutes).
+- Superuser creates accounts and issues single-use 24-hour activation codes; the user sets their own password.
+- By default in `wrangler.jsonc`, `ENVIRONMENT` is `"production"` and `ALLOW_DEV_AUTH_ADAPTER` is `"false"` — client-supplied identity headers are ignored and unauthenticated requests fail closed with `401 UNAUTHENTICATED`.
 - Enabling `ALLOW_DEV_AUTH_ADAPTER="true"` outside `ENVIRONMENT="development"` is explicitly rejected with `500 AUTH_CONFIG_INVALID`.
-- The local development role switcher (`npm run dev`) is strictly for testing RBAC (`SUPERUSER` vs `SUPERVISOR`, `MANAGER`, `TECHNICIAN`) on a local machine. It does **not** provide production authentication or security.
-- Firebase Authentication Spark remains an unapproved candidate only and is not configured here.
+- The legacy dev header role switcher remains only in explicit development mode (`npm run dev`) for Task 01–03 regression personas. It is not production security. Real D1 users always have enforced location scopes.
+- Local development first Superuser: `POST /api/v1/auth/bootstrap-superuser` works only when no users exist and only in explicit development mode.
+- Work Location scopes are enforced by the backend for non-Superuser roles on Customers, Locations, Tickets (queue, mine, history, search, detail, events, commands), and Batches (list, detail, suggestions, create, commands). Superuser has global scope; other roles have assigned locations only.
 
 ## Implemented API Endpoints
 
@@ -77,6 +82,23 @@ Ticket mutations use the canonical command envelope `{ commandId, schemaVersion:
 - `POST /api/v1/tickets/:ticketId/cancel-request` — any role logs a reasoned cancellation request (status unchanged).
 - `GET /api/v1/supervisors` — local synthetic eligible Supervisor list.
 - `DELETE /api/v1/tickets/:ticketId` → `405 TICKET_HARD_DELETE_FORBIDDEN`.
+
+### Task 04 Authentication, Users & Location Scopes endpoints
+
+- `POST /api/v1/auth/login` — username/password login; sets session cookie.
+- `POST /api/v1/auth/logout` — revoke current session and clear cookie.
+- `GET /api/v1/auth/session` — authenticated own profile + capabilities.
+- `POST /api/v1/auth/activate` — username + activation code + new password.
+- `POST /api/v1/auth/change-password` — authenticated password change (revokes other sessions).
+- `POST /api/v1/auth/bootstrap-superuser` — development-only first Superuser when `users` is empty.
+- `GET /api/v1/admin/users` — list/search users (Superuser only).
+- `POST /api/v1/admin/users` — create user with optional Work Location scopes (Superuser only; no password accepted).
+- `GET /api/v1/admin/users/:userId` — user detail, credential status, scope history (Superuser only).
+- `PATCH /api/v1/admin/users/:userId` — edit profile/role/status with `expectedVersion` (Superuser only; self role/status change blocked).
+- `PUT /api/v1/admin/users/:userId/location-scopes` — replace active Work Location assignments with history preserved (Superuser only).
+- `POST /api/v1/admin/users/:userId/activation-code` — issue single-use 24-hour activation code shown once (Superuser only).
+- `DELETE /api/v1/admin/users/:userId` → `405 USER_HARD_DELETE_FORBIDDEN`.
+- All `/api/v1/me`, Customer, Location, Ticket, Batch endpoints now resolve D1 sessions and enforce location scope (out-of-scope records return not-found).
 
 ### Task 03 Mobilization Batch endpoints
 

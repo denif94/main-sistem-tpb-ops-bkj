@@ -7,9 +7,14 @@ import { mountCustomerDetail } from "./views/customer-detail.js";
 import { mountCustomerForm } from "./views/customer-form.js";
 import { mountCustomerList } from "./views/customer-list.js";
 import { mountLocationForm } from "./views/location-form.js";
+import { mountLogin } from "./views/login.js";
+import { mountProfile } from "./views/profile.js";
 import { mountTicketDetail } from "./views/ticket-detail.js";
 import { mountTicketForm } from "./views/ticket-form.js";
 import { mountTicketList } from "./views/ticket-list.js";
+import { mountUserDetail } from "./views/user-detail.js";
+import { mountUserForm } from "./views/user-form.js";
+import { mountUserList } from "./views/user-list.js";
 
 const appContainer = document.getElementById("app");
 const authBanner = document.getElementById("auth-banner");
@@ -20,33 +25,40 @@ const confirmMessage = document.getElementById("confirm-message");
 const confirmReason = document.getElementById("confirm-reason");
 const confirmSubmitBtn = document.getElementById("confirm-submit-btn");
 
+const EMPTY_TICKET_CAPS = {
+  canCreateTicket: false,
+  canClaimTicket: false,
+  canExecuteTicket: false,
+  canVerifyTicket: false,
+  canCancelTicket: false,
+  canRequestCancellation: false
+};
+const EMPTY_BATCH_CAPS = {
+  canViewBatches: false,
+  canCreateBatch: false,
+  canModifyBatch: false,
+  canStartBatch: false,
+  canCloseBatch: false,
+  canCancelBatch: false,
+  canReassignPic: false
+};
+
 const state = {
-  authMode: "UNCONFIGURED_FAIL_CLOSED",
+  authMode: "LOCAL_CREDENTIAL_SESSION",
   devAdapterEnabled: false,
+  authenticated: false,
+  authSource: null,
   user: null,
   canManageMasterData: false,
-  ticketCapabilities: {
-    canCreateTicket: false,
-    canClaimTicket: false,
-    canExecuteTicket: false,
-    canVerifyTicket: false,
-    canCancelTicket: false,
-    canRequestCancellation: false
-  },
-  batchCapabilities: {
-    canViewBatches: false,
-    canCreateBatch: false,
-    canModifyBatch: false,
-    canStartBatch: false,
-    canCloseBatch: false,
-    canCancelBatch: false,
-    canReassignPic: false
-  },
+  canManageUsers: false,
+  ticketCapabilities: { ...EMPTY_TICKET_CAPS },
+  batchCapabilities: { ...EMPTY_BATCH_CAPS },
   customerSearch: "",
   customerStatusFilter: "ALL",
   batchFilters: { status: "ALL", customerId: "" },
   ticketQueueFilters: { customerId: "" },
-  ticketHistoryFilters: { status: "ALL", ticketType: "", customerId: "", q: "" }
+  ticketHistoryFilters: { status: "ALL", ticketType: "", customerId: "", q: "" },
+  userFilters: { q: "", role: "ALL", status: "ALL" }
 };
 
 const api = createApiClient({
@@ -92,68 +104,127 @@ function navigate(hash) {
   }
 }
 
+function updateNav() {
+  const navUsers = document.getElementById("nav-users");
+  const navProfile = document.getElementById("nav-profile");
+  const navLogin = document.getElementById("nav-login");
+  navUsers?.classList.toggle("hidden", !(state.authenticated && state.canManageUsers));
+  navProfile?.classList.toggle("hidden", !state.authenticated);
+  navLogin?.classList.toggle("hidden", state.authenticated);
+}
+
 function renderAuthBanner() {
-  if (state.devAdapterEnabled) {
-    const selected = getSelectedDevRole();
+  if (!state.authenticated) {
+    if (state.devAdapterEnabled) {
+      const selected = getSelectedDevRole();
+      authBanner.className = "auth-banner";
+      authBanner.innerHTML = `
+        <div class="auth-banner-inner">
+          <span><strong>DEVELOPMENT AUTH ADAPTER ACTIVE</strong> — Local testing only. Does <strong>not</strong> provide production security.</span>
+          <div class="dev-role-control">
+            <label for="dev-role-select">Dev Role:</label>
+            <select id="dev-role-select" aria-label="Select local development role">
+              <option value="SUPERUSER" ${selected === "SUPERUSER" ? "selected" : ""}>Superuser</option>
+              <option value="SUPERVISOR" ${selected === "SUPERVISOR" ? "selected" : ""}>Supervisor</option>
+              <option value="MANAGER" ${selected === "MANAGER" ? "selected" : ""}>Manager</option>
+              <option value="TECHNICIAN" ${selected === "TECHNICIAN" ? "selected" : ""}>Technician</option>
+            </select>
+          </div>
+        </div>
+      `;
+      authBanner.querySelector("#dev-role-select")?.addEventListener("change", async (e) => {
+        setSelectedDevRole(e.target.value);
+        await loadIdentity();
+        updateNav();
+        renderAuthBanner();
+        renderRoute();
+      });
+      return;
+    }
     authBanner.className = "auth-banner";
     authBanner.innerHTML = `
       <div class="auth-banner-inner">
-        <span><strong>DEVELOPMENT AUTH ADAPTER ACTIVE</strong> — Local testing only. Does <strong>not</strong> provide production security.</span>
-        <div class="dev-role-control">
-          <label for="dev-role-select">Dev Role:</label>
-          <select id="dev-role-select" aria-label="Select local development role">
-            <option value="SUPERUSER" ${selected === "SUPERUSER" ? "selected" : ""}>Superuser (Master Data write, cancel, claim/execute, manage Batches)</option>
-            <option value="SUPERVISOR" ${selected === "SUPERVISOR" ? "selected" : ""}>Supervisor (claim/execute, verify, manage Batches, reassign Batch PIC)</option>
-            <option value="MANAGER" ${selected === "MANAGER" ? "selected" : ""}>Manager (view-only monitoring/reporting; no claim/execute/verify/Batch changes)</option>
-            <option value="TECHNICIAN" ${selected === "TECHNICIAN" ? "selected" : ""}>Technician (claim/execute own Tickets, create Batches, manage own PIC Batches)</option>
-          </select>
-        </div>
+        <span><strong>Not signed in.</strong> Sign in with your account to continue.</span>
       </div>
     `;
-    authBanner.querySelector("#dev-role-select")?.addEventListener("change", async (e) => {
-      setSelectedDevRole(e.target.value);
-      await loadIdentity();
-      renderAuthBanner();
-      renderRoute();
-    });
     return;
   }
 
-  authBanner.className = "auth-banner auth-banner-error";
+  const u = state.user;
+  const scopeNote = u.scopeAll
+    ? "Global scope"
+    : `${(u.assignedLocations ?? []).length} assigned Work Location(s)`;
+  authBanner.className = "auth-banner";
   authBanner.innerHTML = `
     <div class="auth-banner-inner">
-      <span><strong>Authentication Required:</strong> No production identity provider is configured, and the development identity adapter is disabled by default. Protected API calls are blocked (fail-closed).</span>
+      <span>
+        <strong>${escapeHtml(u.displayName)}</strong> · ${escapeHtml(u.role)} · ${escapeHtml(scopeNote)}
+        ${state.devAdapterEnabled && state.authSource !== "SESSION" ? " · DEV ADAPTER" : ""}
+      </span>
+      <div class="dev-role-control">
+        ${
+          state.devAdapterEnabled && state.authSource !== "SESSION"
+            ? `<label for="dev-role-select">Dev Role:</label>
+               <select id="dev-role-select" aria-label="Select local development role">
+                 ${["SUPERUSER", "SUPERVISOR", "MANAGER", "TECHNICIAN"]
+                   .map(
+                     (r) =>
+                       `<option value="${r}" ${getSelectedDevRole() === r ? "selected" : ""}>${r}</option>`
+                   )
+                   .join("")}
+               </select>`
+            : ""
+        }
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-logout">Logout</button>
+      </div>
     </div>
   `;
+  authBanner.querySelector("#dev-role-select")?.addEventListener("change", async (e) => {
+    setSelectedDevRole(e.target.value);
+    await loadIdentity();
+    updateNav();
+    renderAuthBanner();
+    renderRoute();
+  });
+  authBanner.querySelector("#btn-logout")?.addEventListener("click", async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore logout transport errors; clear local state anyway
+    }
+    clearSessionState();
+    if (state.devAdapterEnabled) {
+      await loadIdentity();
+    }
+    updateNav();
+    renderAuthBanner();
+    navigate("#/login");
+    renderRoute();
+  });
+}
+
+function clearSessionState() {
+  state.authenticated = false;
+  state.authSource = null;
+  state.user = null;
+  state.canManageMasterData = false;
+  state.canManageUsers = false;
+  state.ticketCapabilities = { ...EMPTY_TICKET_CAPS };
+  state.batchCapabilities = { ...EMPTY_BATCH_CAPS };
 }
 
 async function loadIdentity() {
   try {
     const me = await api.getMe();
-    state.user = me.user;
+    state.authenticated = Boolean(me.authenticated);
+    state.authSource = me.authSource ?? null;
+    state.user = me.user ?? null;
     state.canManageMasterData = Boolean(me.canManageMasterData);
-    state.ticketCapabilities = me.ticketCapabilities ?? state.ticketCapabilities;
-    state.batchCapabilities = me.batchCapabilities ?? state.batchCapabilities;
+    state.canManageUsers = Boolean(me.canManageUsers);
+    state.ticketCapabilities = me.ticketCapabilities ?? { ...EMPTY_TICKET_CAPS };
+    state.batchCapabilities = me.batchCapabilities ?? { ...EMPTY_BATCH_CAPS };
   } catch {
-    state.user = null;
-    state.canManageMasterData = false;
-    state.ticketCapabilities = {
-      canCreateTicket: false,
-      canClaimTicket: false,
-      canExecuteTicket: false,
-      canVerifyTicket: false,
-      canCancelTicket: false,
-      canRequestCancellation: false
-    };
-    state.batchCapabilities = {
-      canViewBatches: false,
-      canCreateBatch: false,
-      canModifyBatch: false,
-      canStartBatch: false,
-      canCloseBatch: false,
-      canCancelBatch: false,
-      canReassignPic: false
-    };
+    clearSessionState();
   }
 }
 
@@ -163,208 +234,160 @@ function parseRoute() {
   const [path, queryString = ""] = rawPath.split("?");
   const query = new URLSearchParams(queryString);
 
-  if (path === "/" || path === "/customers") {
-    return { view: "customer-list" };
-  }
-  if (path === "/tickets") {
-    return { view: "ticket-list" };
-  }
-  if (path === "/tickets/mine") {
-    return { view: "ticket-mine" };
-  }
-  if (path === "/tickets/history") {
-    return { view: "ticket-history" };
-  }
+  if (path === "/login") return { view: "login" };
+  if (path === "/profile") return { view: "profile" };
+  if (path === "/admin/users") return { view: "user-list" };
+  if (path === "/admin/users/new") return { view: "user-create" };
+  const userEditMatch = path.match(/^\/admin\/users\/([^/]+)\/edit$/);
+  if (userEditMatch) return { view: "user-edit", userId: decodeURIComponent(userEditMatch[1]) };
+  const userDetailMatch = path.match(/^\/admin\/users\/([^/]+)$/);
+  if (userDetailMatch) return { view: "user-detail", userId: decodeURIComponent(userDetailMatch[1]) };
+
+  if (path === "/" || path === "/customers") return { view: "customer-list" };
+  if (path === "/tickets") return { view: "ticket-list" };
+  if (path === "/tickets/mine") return { view: "ticket-mine" };
+  if (path === "/tickets/history") return { view: "ticket-history" };
   if (path === "/tickets/new") {
     const kind = query.get("kind") === "REPORT" ? "REPORT" : "OPERATIONAL";
     return { view: "ticket-create", kind };
   }
   const ticketDetailMatch = path.match(/^\/tickets\/([^/]+)$/);
-  if (ticketDetailMatch) {
-    return { view: "ticket-detail", ticketId: decodeURIComponent(ticketDetailMatch[1]) };
-  }
-  if (path === "/batches") {
-    return { view: "batch-list" };
-  }
-  if (path === "/batches/new") {
-    return { view: "batch-create", ticketId: query.get("ticketId") || null };
-  }
+  if (ticketDetailMatch) return { view: "ticket-detail", ticketId: decodeURIComponent(ticketDetailMatch[1]) };
+  if (path === "/batches") return { view: "batch-list" };
+  if (path === "/batches/new") return { view: "batch-create", ticketId: query.get("ticketId") || null };
   const batchDetailMatch = path.match(/^\/batches\/([^/]+)$/);
-  if (batchDetailMatch) {
-    return { view: "batch-detail", batchId: decodeURIComponent(batchDetailMatch[1]) };
-  }
-  if (path === "/customers/new") {
-    return { view: "customer-create" };
-  }
+  if (batchDetailMatch) return { view: "batch-detail", batchId: decodeURIComponent(batchDetailMatch[1]) };
+  if (path === "/customers/new") return { view: "customer-create" };
   const custEditMatch = path.match(/^\/customers\/([^/]+)\/edit$/);
-  if (custEditMatch) {
-    return { view: "customer-edit", customerId: decodeURIComponent(custEditMatch[1]) };
-  }
+  if (custEditMatch) return { view: "customer-edit", customerId: decodeURIComponent(custEditMatch[1]) };
   const locNewMatch = path.match(/^\/customers\/([^/]+)\/locations\/new$/);
-  if (locNewMatch) {
-    return { view: "location-create", customerId: decodeURIComponent(locNewMatch[1]) };
-  }
+  if (locNewMatch) return { view: "location-create", customerId: decodeURIComponent(locNewMatch[1]) };
   const custDetailMatch = path.match(/^\/customers\/([^/]+)$/);
-  if (custDetailMatch) {
-    return { view: "customer-detail", customerId: decodeURIComponent(custDetailMatch[1]) };
-  }
+  if (custDetailMatch) return { view: "customer-detail", customerId: decodeURIComponent(custDetailMatch[1]) };
   const locEditMatch = path.match(/^\/locations\/([^/]+)\/edit$/);
-  if (locEditMatch) {
-    return { view: "location-edit", locationId: decodeURIComponent(locEditMatch[1]) };
-  }
-
+  if (locEditMatch) return { view: "location-edit", locationId: decodeURIComponent(locEditMatch[1]) };
   return { view: "not-found" };
 }
 
+function renderAccessDenied() {
+  appContainer.innerHTML = `
+    <div class="state-card" id="access-denied-state">
+      <h2>Access Denied</h2>
+      <p>Your account does not have permission to open this page.</p>
+      <p><a href="#/customers" class="btn btn-secondary">Return to Customer Master</a></p>
+    </div>
+  `;
+}
+
 function renderRoute() {
-  if (!state.devAdapterEnabled && !state.user) {
-    appContainer.innerHTML = `
-      <div class="card">
-        <div class="state-card">
-          <h2>Authentication Not Configured</h2>
-          <p>The server is running in fail-closed mode. Production identity provider integration (e.g., Firebase Authentication candidate) has not been approved yet.</p>
-          <p class="field-help">For local development testing only, start the Worker with <code>npm run dev</code> (enables the opt-in local development identity adapter).</p>
-        </div>
-      </div>
-    `;
+  updateNav();
+  const route = parseRoute();
+
+  if (!state.authenticated) {
+    mountLogin({
+      container: appContainer,
+      api,
+      onLoggedIn: async () => {
+        await loadIdentity();
+        updateNav();
+        renderAuthBanner();
+        navigate("#/customers");
+        renderRoute();
+      }
+    });
     return;
   }
 
-  const route = parseRoute();
+  if (route.view === "login") {
+    navigate("#/customers");
+    renderRoute();
+    return;
+  }
+
   const navCustomers = document.getElementById("nav-customers");
   const navTickets = document.getElementById("nav-tickets");
   const navBatches = document.getElementById("nav-batches");
+  const navUsers = document.getElementById("nav-users");
+  const navProfile = document.getElementById("nav-profile");
   const isTicketRoute = route.view.startsWith("ticket-");
   const isBatchRoute = route.view.startsWith("batch-");
-  const isCustomerRoute = !isTicketRoute && !isBatchRoute;
+  const isUserRoute = route.view.startsWith("user-");
+  const isProfileRoute = route.view === "profile";
+  const isCustomerRoute = !isTicketRoute && !isBatchRoute && !isUserRoute && !isProfileRoute;
   navCustomers?.classList.toggle("active", isCustomerRoute);
   navTickets?.classList.toggle("active", isTicketRoute);
   navBatches?.classList.toggle("active", isBatchRoute);
+  navUsers?.classList.toggle("active", isUserRoute);
+  navProfile?.classList.toggle("active", isProfileRoute);
+
   switch (route.view) {
+    case "profile":
+      return mountProfile({ container: appContainer, api, user: state.user });
+    case "user-list":
+      return mountUserList({ container: appContainer, api, allowed: state.canManageUsers, state });
+    case "user-create":
+      return mountUserForm({
+        container: appContainer,
+        api,
+        mode: "create",
+        allowed: state.canManageUsers,
+        notify,
+        onNavigate: navigate
+      });
+    case "user-edit":
+      return mountUserForm({
+        container: appContainer,
+        api,
+        mode: "edit",
+        userId: route.userId,
+        allowed: state.canManageUsers,
+        notify,
+        onNavigate: navigate
+      });
+    case "user-detail":
+      return mountUserDetail({
+        container: appContainer,
+        api,
+        userId: route.userId,
+        allowed: state.canManageUsers,
+        notify
+      });
     case "customer-list":
-      return mountCustomerList({
-        container: appContainer,
-        api,
-        canWrite: state.canManageMasterData,
-        state,
-        onNavigate: navigate
-      });
+      return mountCustomerList({ container: appContainer, api, canWrite: state.canManageMasterData, state, onNavigate: navigate });
     case "customer-create":
-      return mountCustomerForm({
-        container: appContainer,
-        api,
-        mode: "create",
-        canWrite: state.canManageMasterData,
-        notify,
-        onNavigate: navigate
-      });
+      return state.canManageMasterData
+        ? mountCustomerForm({ container: appContainer, api, mode: "create", canWrite: true, notify, onNavigate: navigate })
+        : renderAccessDenied();
     case "customer-edit":
-      return mountCustomerForm({
-        container: appContainer,
-        api,
-        mode: "edit",
-        customerId: route.customerId,
-        canWrite: state.canManageMasterData,
-        notify,
-        onNavigate: navigate
-      });
+      return state.canManageMasterData
+        ? mountCustomerForm({ container: appContainer, api, mode: "edit", customerId: route.customerId, canWrite: true, notify, onNavigate: navigate })
+        : renderAccessDenied();
     case "customer-detail":
-      return mountCustomerDetail({
-        container: appContainer,
-        api,
-        customerId: route.customerId,
-        canWrite: state.canManageMasterData,
-        confirmDialog,
-        notify
-      });
+      return mountCustomerDetail({ container: appContainer, api, customerId: route.customerId, canWrite: state.canManageMasterData, confirmDialog, notify });
     case "location-create":
-      return mountLocationForm({
-        container: appContainer,
-        api,
-        mode: "create",
-        customerId: route.customerId,
-        canWrite: state.canManageMasterData,
-        confirmDialog,
-        notify,
-        onNavigate: navigate
-      });
+      return state.canManageMasterData
+        ? mountLocationForm({ container: appContainer, api, mode: "create", customerId: route.customerId, canWrite: true, confirmDialog, notify, onNavigate: navigate })
+        : renderAccessDenied();
     case "location-edit":
-      return mountLocationForm({
-        container: appContainer,
-        api,
-        mode: "edit",
-        locationId: route.locationId,
-        canWrite: state.canManageMasterData,
-        confirmDialog,
-        notify,
-        onNavigate: navigate
-      });
+      return state.canManageMasterData
+        ? mountLocationForm({ container: appContainer, api, mode: "edit", locationId: route.locationId, canWrite: true, confirmDialog, notify, onNavigate: navigate })
+        : renderAccessDenied();
     case "ticket-list":
-      return mountTicketList({
-        container: appContainer,
-        api,
-        mode: "queue",
-        state,
-        canCreate: state.ticketCapabilities.canCreateTicket,
-        onNavigate: navigate
-      });
+      return mountTicketList({ container: appContainer, api, mode: "queue", state, canCreate: state.ticketCapabilities.canCreateTicket, onNavigate: navigate });
     case "ticket-mine":
-      return mountTicketList({
-        container: appContainer,
-        api,
-        mode: "mine",
-        state,
-        canCreate: state.ticketCapabilities.canCreateTicket,
-        onNavigate: navigate
-      });
+      return mountTicketList({ container: appContainer, api, mode: "mine", state, canCreate: state.ticketCapabilities.canCreateTicket, onNavigate: navigate });
     case "ticket-history":
-      return mountTicketList({
-        container: appContainer,
-        api,
-        mode: "history",
-        state,
-        canCreate: state.ticketCapabilities.canCreateTicket,
-        onNavigate: navigate
-      });
+      return mountTicketList({ container: appContainer, api, mode: "history", state, canCreate: state.ticketCapabilities.canCreateTicket, onNavigate: navigate });
     case "ticket-create":
-      return mountTicketForm({
-        container: appContainer,
-        api,
-        kind: route.kind,
-        notify,
-        onNavigate: navigate,
-        actorUserId: state.user?.userId ?? null
-      });
+      return mountTicketForm({ container: appContainer, api, kind: route.kind, notify, onNavigate: navigate, actorUserId: state.user?.userId ?? null });
     case "ticket-detail":
-      return mountTicketDetail({
-        container: appContainer,
-        api,
-        ticketId: route.ticketId,
-        notify
-      });
+      return mountTicketDetail({ container: appContainer, api, ticketId: route.ticketId, notify });
     case "batch-list":
-      return mountBatchList({
-        container: appContainer,
-        api,
-        state,
-        canCreate: state.batchCapabilities.canCreateBatch
-      });
+      return mountBatchList({ container: appContainer, api, state, canCreate: state.batchCapabilities.canCreateBatch });
     case "batch-create":
-      return mountBatchForm({
-        container: appContainer,
-        api,
-        notify,
-        onNavigate: navigate,
-        actorUserId: state.user?.userId ?? null,
-        initialTicketId: route.ticketId
-      });
+      return mountBatchForm({ container: appContainer, api, notify, onNavigate: navigate, actorUserId: state.user?.userId ?? null, initialTicketId: route.ticketId });
     case "batch-detail":
-      return mountBatchDetail({
-        container: appContainer,
-        api,
-        batchId: route.batchId,
-        notify
-      });
+      return mountBatchDetail({ container: appContainer, api, batchId: route.batchId, notify });
     default:
       appContainer.innerHTML = `
         <div class="state-card">
@@ -380,9 +403,8 @@ async function bootstrap() {
     const authInfo = await api.getAuthMode();
     state.authMode = authInfo.authMode;
     state.devAdapterEnabled = Boolean(authInfo.devAdapterEnabled);
-    if (state.devAdapterEnabled) {
-      await loadIdentity();
-    }
+    await loadIdentity();
+    updateNav();
     renderAuthBanner();
     renderRoute();
   } catch (err) {

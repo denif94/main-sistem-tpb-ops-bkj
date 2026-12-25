@@ -16,7 +16,14 @@ function mapLocationRow(row) {
   };
 }
 
-export async function listLocationsByCustomer(db, customerId) {
+export async function listLocationsByCustomer(db, customerId, scope = null) {
+  const scoped = scope && !scope.all;
+  const locationIds = scoped ? scope.locationIds ?? [] : [];
+  if (scoped && locationIds.length === 0) return [];
+  const locationWhere = scoped
+    ? `AND wl.work_location_id IN (${locationIds.map(() => "?").join(",")})`
+    : "";
+  const binds = scoped ? [customerId, ...locationIds] : [customerId];
   const res = await db
     .prepare(
       `
@@ -33,12 +40,12 @@ export async function listLocationsByCustomer(db, customerId) {
         wl.updated_at
       FROM work_locations wl
       INNER JOIN customers c ON c.customer_id = wl.customer_id
-      WHERE wl.customer_id = ?
+      WHERE wl.customer_id = ? ${locationWhere}
       ORDER BY wl.location_name COLLATE NOCASE ASC, wl.work_location_id ASC
       LIMIT 200
       `
     )
-    .bind(customerId)
+    .bind(...binds)
     .all();
 
   return (res.results ?? []).map(mapLocationRow);

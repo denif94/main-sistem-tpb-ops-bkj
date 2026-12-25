@@ -55,6 +55,20 @@ export const ERROR_CODES = Object.freeze({
   TICKET_NOT_ELIGIBLE_FOR_BATCH: "TICKET_NOT_ELIGIBLE_FOR_BATCH",
   PIC_FORBIDDEN: "PIC_FORBIDDEN",
   BATCH_REF_CONFLICT: "BATCH_REF_CONFLICT",
+  INVALID_CREDENTIALS: "INVALID_CREDENTIALS",
+  ACCOUNT_INACTIVE: "ACCOUNT_INACTIVE",
+  ACCOUNT_NOT_ACTIVATED: "ACCOUNT_NOT_ACTIVATED",
+  TOO_MANY_ATTEMPTS: "TOO_MANY_ATTEMPTS",
+  ACTIVATION_CODE_INVALID: "ACTIVATION_CODE_INVALID",
+  ACTIVATION_CODE_EXPIRED: "ACTIVATION_CODE_EXPIRED",
+  CURRENT_PASSWORD_INVALID: "CURRENT_PASSWORD_INVALID",
+  USER_NOT_FOUND: "USER_NOT_FOUND",
+  USER_HARD_DELETE_FORBIDDEN: "USER_HARD_DELETE_FORBIDDEN",
+  DUPLICATE_USERNAME: "DUPLICATE_USERNAME",
+  DUPLICATE_EMPLOYEE_NUMBER: "DUPLICATE_EMPLOYEE_NUMBER",
+  SELF_ROLE_CHANGE_FORBIDDEN: "SELF_ROLE_CHANGE_FORBIDDEN",
+  LAST_SUPERUSER_FORBIDDEN: "LAST_SUPERUSER_FORBIDDEN",
+  BOOTSTRAP_ALREADY_DONE: "BOOTSTRAP_ALREADY_DONE",
   METHOD_NOT_ALLOWED: "METHOD_NOT_ALLOWED",
   NOT_FOUND: "NOT_FOUND",
   INVALID_JSON: "INVALID_JSON",
@@ -170,6 +184,35 @@ export function mapDatabaseError(err) {
   }
   if (msg.includes("UNIQUE constraint failed") && msg.includes("mobilization_batches.batch_ref")) {
     return new ApiError(409, ERROR_CODES.BATCH_REF_CONFLICT, "Batch reference allocation conflicted. Retry with a new command.");
+  }
+  if (msg.includes("USER_HARD_DELETE_FORBIDDEN")) {
+    return new ApiError(
+      405,
+      ERROR_CODES.USER_HARD_DELETE_FORBIDDEN,
+      "Users with account history cannot be hard-deleted. Deactivate the account instead."
+    );
+  }
+  if (msg.includes("UNIQUE constraint failed") && msg.includes("users.username")) {
+    return new ApiError(
+      409,
+      ERROR_CODES.DUPLICATE_USERNAME,
+      "A user with this username already exists.",
+      { username: "Username must be unique." }
+    );
+  }
+  if (msg.includes("UNIQUE constraint failed") && msg.includes("users.employee_number")) {
+    return new ApiError(
+      409,
+      ERROR_CODES.DUPLICATE_EMPLOYEE_NUMBER,
+      "A user with this Employee Number already exists.",
+      { employeeNumber: "Employee Number must be unique." }
+    );
+  }
+  if (msg.includes("USER_IDENTITY_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "User identity fields cannot be modified.");
+  }
+  if (msg.includes("USER_SCOPE_HISTORY_IMMUTABLE") || msg.includes("USER_SCOPE_IDENTITY_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "User location scope history is immutable.");
   }
   if (msg.includes("TICKET_HARD_DELETE_FORBIDDEN")) {
     return new ApiError(

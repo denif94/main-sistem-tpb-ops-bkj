@@ -51,12 +51,20 @@ function mapAuditRow(row) {
   };
 }
 
-export async function listCustomers(db, { search = "", status = "ALL", limit = 50, offset = 0 } = {}) {
+export async function listCustomers(db, { search = "", status = "ALL", limit = 50, offset = 0, scope = null } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
   const safeOffset = Math.max(Number(offset) || 0, 0);
 
   const conditions = [];
   const params = [];
+
+  if (scope && !scope.all) {
+    if (!scope.customerIds || scope.customerIds.length === 0) {
+      return { items: [], total: 0, limit: safeLimit, offset: safeOffset, hasMore: false };
+    }
+    conditions.push(`c.customer_id IN (${scope.customerIds.map(() => "?").join(",")})`);
+    params.push(...scope.customerIds);
+  }
 
   if (status === "ACTIVE" || status === "INACTIVE") {
     conditions.push("c.status = ?");
@@ -144,9 +152,18 @@ export async function getCustomerRowById(db, customerId) {
     .first();
 }
 
-export async function getCustomerDetail(db, customerId) {
+export async function getCustomerDetail(db, customerId, scope = null) {
   const customerRow = await getCustomerRowById(db, customerId);
   if (!customerRow) return null;
+
+  const scopedLocations = scope && !scope.all;
+  const locationIds = scopedLocations ? scope.locationIds ?? [] : [];
+  const locationWhere = scopedLocations
+    ? locationIds.length
+      ? `AND work_location_id IN (${locationIds.map(() => "?").join(",")})`
+      : "AND 1 = 0"
+    : "";
+  const locationBinds = scopedLocations ? [customerId, ...locationIds] : [customerId];
 
   const [locationsRes, picHistoryRes, auditRes] = await db.batch([
     db
@@ -154,12 +171,12 @@ export async function getCustomerDetail(db, customerId) {
         `
         SELECT work_location_id, customer_id, location_code, location_name, status, version, created_at, updated_at
         FROM work_locations
-        WHERE customer_id = ?
+        WHERE customer_id = ? ${locationWhere}
         ORDER BY location_name COLLATE NOCASE ASC, work_location_id ASC
         LIMIT 200
         `
       )
-      .bind(customerId),
+      .bind(...locationBinds),
     db
       .prepare(
         `

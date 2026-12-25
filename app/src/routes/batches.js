@@ -61,7 +61,7 @@ async function authenticateBatch(request, env, authAdapter) {
 }
 
 export async function handleListBatches(request, env, url, correlationId, authAdapter) {
-  await authenticateBatch(request, env, authAdapter);
+  const actor = await authenticateBatch(request, env, authAdapter);
   assertNoDuplicateOrUnknownParams(url, new Set(["status", "customerId", "workLocationId", "limit", "offset"]));
 
   const status = validateBatchListStatus(url.searchParams.get("status"));
@@ -89,7 +89,8 @@ export async function handleListBatches(request, env, url, correlationId, authAd
     customerId: customerIdRaw ? customerIdRaw.trim() : null,
     workLocationId: locationIdRaw ? locationIdRaw.trim() : null,
     limit,
-    offset
+    offset,
+    actor
   });
   return jsonResponse(result, 200, correlationId);
 }
@@ -104,7 +105,7 @@ export async function handleGetBatch(request, env, batchId, correlationId, authA
 }
 
 export async function handleListBatchSuggestionsForTicket(request, env, url, correlationId, authAdapter) {
-  await authenticateBatch(request, env, authAdapter);
+  const actor = await authenticateBatch(request, env, authAdapter);
   assertNoDuplicateOrUnknownParams(url, new Set(["ticketId", "batchId"]));
   const ticketId = (url.searchParams.get("ticketId") ?? "").trim();
   const batchId = (url.searchParams.get("batchId") ?? "").trim();
@@ -112,16 +113,16 @@ export async function handleListBatchSuggestionsForTicket(request, env, url, cor
     throw flatError(400, ERROR_CODES.VALIDATION_ERROR, "Provide exactly one of ticketId or batchId.");
   }
   if (ticketId) {
-    const result = await listBatchSuggestionsForTicket(env.DB, ticketId);
+    const result = await listBatchSuggestionsForTicket(env.DB, ticketId, actor);
     return jsonResponse(result, 200, correlationId);
   }
-  const result = await listBatchSuggestionsForBatch(env.DB, batchId);
+  const result = await listBatchSuggestionsForBatch(env.DB, batchId, actor);
   return jsonResponse(result, 200, correlationId);
 }
 
 export async function handleListBatchSuggestionsForBatch(request, env, batchId, correlationId, authAdapter) {
-  await authenticateBatch(request, env, authAdapter);
-  const result = await listBatchSuggestionsForBatch(env.DB, batchId);
+  const actor = await authenticateBatch(request, env, authAdapter);
+  const result = await listBatchSuggestionsForBatch(env.DB, batchId, actor);
   return jsonResponse(result, 200, correlationId);
 }
 

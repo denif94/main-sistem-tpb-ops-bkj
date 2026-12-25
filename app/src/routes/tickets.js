@@ -1,5 +1,6 @@
-import { getTicketCapabilities, requireAuthenticated, ROLES } from "../auth/authorization.js";
+import { getAuthMode, getTicketCapabilities, requireAuthenticated, ROLES } from "../auth/authorization.js";
 import { listEligibleSupervisors } from "../config/supervisors.js";
+import { listActiveSupervisorsFromDb } from "../db/user-repository.js";
 import {
   cancelTicket,
   claimTicket,
@@ -63,7 +64,7 @@ async function authenticateTicket(request, env, authAdapter) {
 }
 
 export async function handleListTickets(request, env, url, correlationId, authAdapter) {
-  await authenticateTicket(request, env, authAdapter);
+  const actor = await authenticateTicket(request, env, authAdapter);
   assertNoDuplicateOrUnknownParams(url, new Set(["customerId", "cursor"]));
   const customerId = url.searchParams.get("customerId");
   const cursor = url.searchParams.get("cursor");
@@ -75,13 +76,14 @@ export async function handleListTickets(request, env, url, correlationId, authAd
   }
   const result = await listTicketQueue(env.DB, {
     customerId: customerId ? customerId.trim() : null,
-    cursor: cursor ? cursor.trim() : null
+    cursor: cursor ? cursor.trim() : null,
+    actor
   });
   return jsonResponse(result, 200, correlationId);
 }
 
 export async function handleListTicketHistory(request, env, url, correlationId, authAdapter) {
-  await authenticateTicket(request, env, authAdapter);
+  const actor = await authenticateTicket(request, env, authAdapter);
   assertNoDuplicateOrUnknownParams(
     url,
     new Set(["status", "ticketType", "customerId", "workLocationId", "q", "limit", "offset"])
@@ -119,7 +121,8 @@ export async function handleListTicketHistory(request, env, url, correlationId, 
     workLocationId,
     search,
     limit,
-    offset
+    offset,
+    actor
   });
   return jsonResponse(result, 200, correlationId);
 }
@@ -132,7 +135,28 @@ export async function handleListMyTickets(request, env, correlationId, authAdapt
 
 export async function handleListSupervisors(request, env, correlationId, authAdapter) {
   await authenticateTicket(request, env, authAdapter);
-  return jsonResponse({ items: listEligibleSupervisors() }, 200, correlationId);
+  let mode = "LOCAL_CREDENTIAL_SESSION";
+  try {
+    mode = getAuthMode(env);
+  } catch {
+    mode = "UNCONFIGURED_FAIL_CLOSED";
+  }
+  const dbSupervisors = env?.DB ? await listActiveSupervisorsFromDb(env.DB) : [];
+  const seen = new Set();
+  const items = [];
+  for (const s of dbSupervisors) {
+    if (seen.has(s.userId)) continue;
+    seen.add(s.userId);
+    items.push(s);
+  }
+  if (mode === "DEV_ADAPTER_NON_PRODUCTION") {
+    for (const s of listEligibleSupervisors()) {
+      if (seen.has(s.userId)) continue;
+      seen.add(s.userId);
+      items.push(s);
+    }
+  }
+  return jsonResponse({ items }, 200, correlationId);
 }
 
 export async function handleCreateTicket(request, env, correlationId, authAdapter) {
@@ -183,7 +207,7 @@ export async function handleGetTicket(request, env, ticketId, correlationId, aut
 }
 
 export async function handleGetTicketEvents(request, env, url, ticketId, correlationId, authAdapter) {
-  await authenticateTicket(request, env, authAdapter);
+  const actor = await authenticateTicket(request, env, authAdapter);
   assertNoDuplicateOrUnknownParams(url, new Set(["limit", "offset"]));
   const limitRaw = url.searchParams.get("limit");
   const offsetRaw = url.searchParams.get("offset");
@@ -195,7 +219,7 @@ export async function handleGetTicketEvents(request, env, url, ticketId, correla
   if (!Number.isInteger(offset) || offset < 0) {
     throw flatError(400, ERROR_CODES.VALIDATION_ERROR, "offset must be a non-negative integer.");
   }
-  const result = await listTicketEvents(env.DB, ticketId, { limit, offset });
+  const result = await listTicketEvents(env.DB, ticketId, { limit, offset, actor });
   if (!result) {
     throw flatError(404, ERROR_CODES.TICKET_NOT_FOUND, "Ticket was not found.");
   }

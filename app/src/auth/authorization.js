@@ -1,4 +1,5 @@
 import { ApiError, ERROR_CODES } from "../lib/errors.js";
+import { resolveSessionIdentity, extractSessionToken } from "./session.js";
 
 /**
  * Canonical application roles from PRD v2.0 & Permission Matrix v2.0.
@@ -13,12 +14,11 @@ export const ROLES = Object.freeze({
 const VALID_ROLE_SET = new Set(Object.values(ROLES));
 
 /**
- * Checks whether the development-only identity adapter is explicitly opted in.
- * IMPORTANT SECURITY RULE:
- *   - Disabled by default (ALLOW_DEV_AUTH_ADAPTER must equal exact string "true").
- *   - Strictly rejected whenever ENVIRONMENT === "production".
- *   - Only allowed when ENVIRONMENT === "development".
- *   - Does NOT provide production authentication or security.
+ * Authentication mode resolution.
+ *   - Dev identity headers are allowed ONLY when ENVIRONMENT=development AND
+ *     ALLOW_DEV_AUTH_ADAPTER=true. They are rejected in every other configuration.
+ *   - Production/default uses application-owned D1 credentials and opaque sessions.
+ *     There is no silent fallback to the development identity adapter.
  */
 export function getAuthMode(env) {
   const environment = String(env?.ENVIRONMENT ?? "production").trim().toLowerCase();
@@ -36,23 +36,29 @@ export function getAuthMode(env) {
     return "DEV_ADAPTER_NON_PRODUCTION";
   }
 
-  return "UNCONFIGURED_FAIL_CLOSED";
+  return "LOCAL_CREDENTIAL_SESSION";
 }
 
 /**
  * Default isolated AuthorizationAdapter.
- * Production authentication provider is NOT yet approved/configured (Firebase Auth Spark
- * remains an unapproved candidate only).
- *
- * When a production identity provider is approved in a future task, swap this adapter
- * without changing route/business logic.
+ * 1. Resolves a trusted D1 session (opaque cookie or Bearer token) with server-side role/scope.
+ * 2. In explicit development mode only, falls back to synthetic X-Dev-* headers.
+ * Client-supplied roles or user IDs are never trusted in production.
  */
 export const defaultAuthAdapter = {
   async resolveIdentity(request, env) {
     const mode = getAuthMode(env);
 
+    // D1-backed sessions are available in every mode, including production.
+    if (env?.DB) {
+      const token = extractSessionToken(request);
+      if (token) {
+        const sessionIdentity = await resolveSessionIdentity(env.DB, token);
+        if (sessionIdentity) return sessionIdentity;
+      }
+    }
+
     if (mode !== "DEV_ADAPTER_NON_PRODUCTION") {
-      // Fail-closed: never trust client-supplied identity headers when dev adapter is disabled.
       return null;
     }
 
@@ -64,19 +70,22 @@ export const defaultAuthAdapter = {
       return null;
     }
     if (!VALID_ROLE_SET.has(rawRole)) {
-      throw new ApiError(
-        401,
-        ERROR_CODES.UNAUTHENTICATED,
-        "Invalid development role header."
-      );
+      throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, "Invalid development role header.");
     }
 
+    // Legacy dev adapter identities are not backed by the user directory and keep
+    // the pre-Task-04 development read behaviour. This path is never active in production.
     return {
       userId: rawUserId.slice(0, 80),
+      username: rawUserId.slice(0, 80),
       displayName: (rawDisplayName || `Dev ${rawRole}`).slice(0, 100),
       role: rawRole,
       status: "ACTIVE",
-      authSource: "DEV_ADAPTER_NON_PRODUCTION"
+      authSource: "DEV_ADAPTER_NON_PRODUCTION",
+      scopeAll: true,
+      locationIds: [],
+      customerIds: [],
+      assignedLocations: []
     };
   }
 };
@@ -90,18 +99,26 @@ export async function requireAuthenticated(request, env, authAdapter = defaultAu
     throw new ApiError(
       401,
       ERROR_CODES.UNAUTHENTICATED,
-      "Authentication required. No approved production identity provider is configured, and the development identity adapter is disabled by default."
+      "Authentication required. Sign in with a valid active account."
     );
   }
-  if (identity.status !== "ACTIVE" || !VALID_ROLE_SET.has(identity.role)) {
+  if (identity.status !== "ACTIVE") {
+    throw new ApiError(403, ERROR_CODES.ACCOUNT_INACTIVE, "Account is inactive or suspended.");
+  }
+  if (!VALID_ROLE_SET.has(identity.role)) {
     throw new ApiError(403, ERROR_CODES.FORBIDDEN, "Account is not authorized.");
   }
   return identity;
 }
 
+export function requireSuperuser(identity) {
+  if (!identity || identity.status !== "ACTIVE" || identity.role !== ROLES.SUPERUSER) {
+    throw new ApiError(403, ERROR_CODES.FORBIDDEN, "Only a Superuser account is authorized for this action.");
+  }
+}
+
 /**
  * Enforces Master Data management permission (Superuser only per Permission Matrix v2.0).
- * Technician, Supervisor, and Manager are strictly rejected server-side.
  */
 export function requireMasterDataWrite(identity) {
   if (!identity || identity.role !== ROLES.SUPERUSER) {
@@ -117,9 +134,91 @@ export function canManageMasterData(identity) {
   return Boolean(identity && identity.status === "ACTIVE" && identity.role === ROLES.SUPERUSER);
 }
 
+export function canManageUsers(identity) {
+  return Boolean(identity && identity.status === "ACTIVE" && identity.role === ROLES.SUPERUSER);
+}
+
+/**
+ * Location scope helpers. Superuser has global access; every other role is limited
+ * to explicitly granted, effective Work Location scopes. Role never grants global access.
+ */
+export function isGlobalScope(identity) {
+  if (!identity) return false;
+  if (identity.scopeAll === true) return true;
+  if (identity.role === ROLES.SUPERUSER) return identity.scopeAll !== false;
+  return false;
+}
+
+export function scopeFilter(identity) {
+  if (isGlobalScope(identity)) {
+    return { all: true, locationIds: [], customerIds: [] };
+  }
+  return {
+    all: false,
+    locationIds: Array.isArray(identity?.locationIds) ? identity.locationIds : [],
+    customerIds: Array.isArray(identity?.customerIds) ? identity.customerIds : []
+  };
+}
+
+export function canAccessLocation(identity, locationId) {
+  if (!identity || !locationId) return false;
+  if (isGlobalScope(identity)) return true;
+  return Array.isArray(identity.locationIds) && identity.locationIds.includes(locationId);
+}
+
+export function canAccessCustomer(identity, customerId) {
+  if (!identity || !customerId) return false;
+  if (isGlobalScope(identity)) return true;
+  return Array.isArray(identity.customerIds) && identity.customerIds.includes(customerId);
+}
+
+/**
+ * Builds a SQL condition restricting a ticket query to authorized locations/customers.
+ * Caller must bind returned params in order.
+ */
+export function buildTicketScopeSql(scope, alias = "t") {
+  if (
+    !scope ||
+    scope.all ||
+    (scope.locationIds.length === 0 && scope.customerIds.length === 0)
+  ) {
+    if (!scope || scope.all) return { sql: "1 = 1", params: [] };
+    return { sql: "1 = 0", params: [] };
+  }
+  const locationIds = scope.locationIds;
+  const customerIds = scope.customerIds;
+  const parts = [];
+  const params = [];
+  if (locationIds.length > 0) {
+    parts.push(`(${alias}.work_location_id IS NOT NULL AND ${alias}.work_location_id IN (${locationIds.map(() => "?").join(",")}))`);
+    params.push(...locationIds);
+  }
+  if (customerIds.length > 0) {
+    parts.push(`(${alias}.ticket_kind = 'REPORT' AND ${alias}.customer_id IN (${customerIds.map(() => "?").join(",")}))`);
+    params.push(...customerIds);
+  }
+  return { sql: parts.length ? `(${parts.join(" OR ")})` : "1 = 0", params };
+}
+
+export function buildBatchScopeSql(scope, alias = "b") {
+  if (!scope || scope.all) return { sql: "1 = 1", params: [] };
+  if (!scope.locationIds.length) return { sql: "1 = 0", params: [] };
+  return {
+    sql: `${alias}.work_location_id IN (${scope.locationIds.map(() => "?").join(",")})`,
+    params: [...scope.locationIds]
+  };
+}
+
+export function isTicketRowInScope(identity, row) {
+  if (!row) return false;
+  if (isGlobalScope(identity)) return true;
+  if (row.work_location_id) return canAccessLocation(identity, row.work_location_id);
+  if (row.ticket_kind === "REPORT") return canAccessCustomer(identity, row.customer_id);
+  return false;
+}
+
 /**
  * Ticket capability summary per Final Decisions v1.0 section 6.
- * Only a summary for UI visibility; every route enforces its own guards server-side.
  */
 export function getTicketCapabilities(identity) {
   const active = Boolean(identity && identity.status === "ACTIVE" && VALID_ROLE_SET.has(identity.role));
@@ -154,8 +253,6 @@ export function isFieldExecutionRole(identity) {
 
 /**
  * Mobilization Batch capability summary per Final Decisions v1.0 section 6.
- * Only a summary for UI visibility; routes and repository enforce guards server-side.
- * Relation-based permissions (Batch PIC) are evaluated against each Batch record.
  */
 export function getBatchCapabilities(identity) {
   const active = Boolean(identity && identity.status === "ACTIVE" && VALID_ROLE_SET.has(identity.role));

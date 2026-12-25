@@ -1,4 +1,9 @@
-import { requireAuthenticated, requireMasterDataWrite } from "../auth/authorization.js";
+import {
+  canAccessCustomer,
+  requireAuthenticated,
+  requireMasterDataWrite,
+  scopeFilter
+} from "../auth/authorization.js";
 import {
   createCustomer,
   getCustomerDetail,
@@ -11,14 +16,20 @@ import { jsonResponse, readJsonBody } from "../lib/response.js";
 import { validateCreateCustomer, validateUpdateCustomer } from "../lib/validation.js";
 
 export async function handleListCustomers(request, env, url, correlationId, authAdapter) {
-  await requireAuthenticated(request, env, authAdapter);
+  const actor = await requireAuthenticated(request, env, authAdapter);
   const search = url.searchParams.get("q") ?? "";
   const rawStatus = (url.searchParams.get("status") ?? "ALL").trim().toUpperCase();
   const status = ["ACTIVE", "INACTIVE", "ALL"].includes(rawStatus) ? rawStatus : "ALL";
   const limit = url.searchParams.get("limit") ?? "50";
   const offset = url.searchParams.get("offset") ?? "0";
 
-  const result = await listCustomers(env.DB, { search, status, limit, offset });
+  const result = await listCustomers(env.DB, {
+    search,
+    status,
+    limit,
+    offset,
+    scope: scopeFilter(actor)
+  });
   return jsonResponse(result, 200, correlationId);
 }
 
@@ -33,8 +44,11 @@ export async function handleCreateCustomer(request, env, correlationId, authAdap
 }
 
 export async function handleGetCustomer(request, env, customerId, correlationId, authAdapter) {
-  await requireAuthenticated(request, env, authAdapter);
-  const customer = await getCustomerDetail(env.DB, customerId);
+  const actor = await requireAuthenticated(request, env, authAdapter);
+  if (!canAccessCustomer(actor, customerId)) {
+    throw new ApiError(404, ERROR_CODES.CUSTOMER_NOT_FOUND, "Customer was not found.");
+  }
+  const customer = await getCustomerDetail(env.DB, customerId, scopeFilter(actor));
   if (!customer) {
     throw new ApiError(404, ERROR_CODES.CUSTOMER_NOT_FOUND, "Customer was not found.");
   }
