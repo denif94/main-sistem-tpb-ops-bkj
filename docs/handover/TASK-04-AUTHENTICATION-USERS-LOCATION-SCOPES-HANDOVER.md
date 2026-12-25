@@ -10,7 +10,7 @@
 | Repository | `https://github.com/denif94/main-sistem-tpb-ops-bkj` |
 | Active branch | `main` (`Arsip` is historical only and was not touched) |
 | Baseline commit SHA before Task 04 | `32e0c2d740108e79686c8fcbd0d076111eedfac0` |
-| Task 04 implementation commit SHA | Recorded in the follow-up handover SHA-update commit and final report |
+| Task 04 implementation commit SHA | `f045da1459108a18a1fcd2eb1455ab5d847fc7b4` |
 | Environment | Local development only; Rp0; no hosted or production resources created |
 | Data | Synthetic data only in tests and local smoke |
 
@@ -234,7 +234,8 @@ Not modified: canonical specification documents other than the handover and evid
 ## 13. Commit SHA
 
 - Baseline before Task 04: `32e0c2d740108e79686c8fcbd0d076111eedfac0`.
-- Task 04 implementation commit: recorded in the follow-up handover SHA-update commit and the final response; the final remote `main` tip is verified with `git ls-remote origin refs/heads/main`.
+- Task 04 implementation commit: `f045da1459108a18a1fcd2eb1455ab5d847fc7b4` (`feat(auth-users-scopes): implement authentication, user management and location scopes`).
+- This handover SHA update is the follow-up documentation-only commit; the final remote `main` tip is verified with `git ls-remote origin refs/heads/main`.
 - No force push, no history rewrite, no new branch, no `Arsip` usage.
 
 ## 14. Instructions and Dependencies for the Next Task
