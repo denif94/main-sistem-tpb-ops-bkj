@@ -84,5 +84,6 @@ These documents are retained for provenance only. Do not implement from them. Us
 - Only `main` is the active product/specification baseline. `Arsip` is historical/testing evidence only.
 - Use [Repository Document Register](docs/readiness/REPOSITORY-DOCUMENT-REGISTER-v1.0.md) to distinguish canonical, supporting, historical and experimental files.
 - Use [Test Evidence Register](docs/testing/TEST-EVIDENCE-REGISTER-v1.0.md) for verified runs, tested scope and limitations.
+- Task 06 local verification and deployment preparation: [Task 06 Handover](docs/handover/TASK-06-INTEGRATION-BACKUP-RECOVERY-TESTING-HANDOVER.md) and [Deployment Readiness](docs/operations/DEPLOYMENT-READINESS-TASK-06.md). These are local engineering checks only; no production deployment or production resource creation occurred.
 - Current readiness remains HOLD: Rp0 evidence storage, hosted D1/R2/Workers behavior, physical Android/device security, Google Drive restore and migration-source inventory are not proven.
 - No frontend/core production implementation, production deployment, production migration, KKH integration or paid service is authorized until all gates pass and the owner explicitly approves.
