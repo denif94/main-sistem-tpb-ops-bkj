@@ -1,4 +1,5 @@
 import { ApiError, ERROR_CODES } from "./errors.js";
+import { logEvent } from "./logger.js";
 
 const SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
@@ -48,14 +49,10 @@ export function errorResponse(err, correlationId = null) {
     return jsonResponse(payload, err.status, correlationId);
   }
 
-  console.error(
-    JSON.stringify({
-      level: "error",
-      event: "unhandled_api_error",
-      correlationId,
-      errorName: err?.name ?? "Error"
-    })
-  );
+  logEvent("error", "unhandled_api_error", {
+    correlationId,
+    errorName: err?.name ?? "Error"
+  });
 
   return jsonResponse(
     {

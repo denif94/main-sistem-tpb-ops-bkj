@@ -49,6 +49,14 @@ import {
 } from "./routes/attachments.js";
 import { handleSyncChanges, handleSyncCommands } from "./routes/sync.js";
 import {
+  handleCreateBackup,
+  handleIntegrityCheck,
+  handleListBackups,
+  handleRestoreBackup,
+  handleVerifyBackup
+} from "./routes/backups.js";
+import { diagnosticEventForError, logEvent, routeGroupForLog } from "./lib/logger.js";
+import {
   handleAttachTicket,
   handleBatchCommand,
   handleCreateBatch,
@@ -173,6 +181,39 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
         if (method === "GET") return await handleGetUser(request, env, userId, correlationId, authAdapter);
         if (method === "PATCH") return await handleUpdateUser(request, env, userId, correlationId, authAdapter);
         if (method === "DELETE") return await handleDeleteUser();
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // Task 06: Private backup, restore and integrity diagnostics (Superuser only)
+      if (pathname === "/api/v1/admin/backups") {
+        if (method === "GET") {
+          return await handleListBackups(request, env, correlationId, authAdapter);
+        }
+        if (method === "POST") {
+          return await handleCreateBackup(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const backupRestoreMatch = pathname.match(/^\/api\/v1\/admin\/backups\/([^/]+)\/restore$/);
+      if (backupRestoreMatch) {
+        const backupId = decodeSegment(backupRestoreMatch[1]);
+        if (method === "POST") {
+          return await handleRestoreBackup(request, env, backupId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const backupVerifyMatch = pathname.match(/^\/api\/v1\/admin\/backups\/([^/]+)$/);
+      if (backupVerifyMatch) {
+        const backupId = decodeSegment(backupVerifyMatch[1]);
+        if (method === "GET") {
+          return await handleVerifyBackup(request, env, backupId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      if (pathname === "/api/v1/admin/integrity") {
+        if (method === "GET") {
+          return await handleIntegrityCheck(request, env, correlationId, authAdapter);
+        }
         throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
       }
 
@@ -496,6 +537,15 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
 
       throw new ApiError(404, ERROR_CODES.NOT_FOUND, "API endpoint not found.");
     } catch (err) {
+      const status = err instanceof ApiError ? err.status : 500;
+      const code = err instanceof ApiError ? err.code : ERROR_CODES.INTERNAL_ERROR;
+      logEvent(status >= 500 ? "error" : "warn", diagnosticEventForError({ status, code, pathname }), {
+        correlationId,
+        method,
+        route: routeGroupForLog(pathname),
+        status,
+        errorCode: code
+      });
       return errorResponse(err, correlationId);
     }
   };

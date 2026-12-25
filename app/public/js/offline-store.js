@@ -525,6 +525,34 @@ export async function reconcileOperation(
   }
 }
 
+/**
+ * Explicit recovery path for an operation stopped by an expired session (HTTP 401).
+ * The operation ID, payload, expected version and local evidence are preserved.
+ * Call after the same user signs in again and connectivity is available.
+ */
+export async function requeueAuthReviewOperation(database, operationId, { now = Date.now() } = {}) {
+  const current = await getOperation(database, operationId);
+  if (!current) throw createOfflineError("OFFLINE_OPERATION_NOT_FOUND", "Local offline operation was not found.");
+  if (current.syncState !== SYNC_STATES.REVIEW) {
+    throw createOfflineError("OFFLINE_OPERATION_NOT_REVIEW", "Only an operation in review can be retried after sign-in.");
+  }
+  const isAuthProblem = current.lastError?.code === "UNAUTHENTICATED" || current.lastError?.httpStatus === 401;
+  if (!isAuthProblem) {
+    throw createOfflineError(
+      "OFFLINE_OPERATION_NOT_AUTH_REVIEW",
+      "This operation needs lifecycle or conflict review, not a sign-in retry."
+    );
+  }
+  return updateOperation(database, operationId, {
+    syncState: SYNC_STATES.WAITING,
+    attempts: 0,
+    nextRetryAt: null,
+    lastError: null,
+    conflict: null,
+    updatedAt: now
+  });
+}
+
 export async function countUnsyncedOperations(database, ownerUserId) {
   const rows = await listOperationsForOwner(database, ownerUserId);
   return rows.filter(

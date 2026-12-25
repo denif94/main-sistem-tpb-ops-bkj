@@ -10,6 +10,7 @@ import {
   listOperationsForOwner,
   openOfflineDatabase,
   reconcileOperation,
+  requeueAuthReviewOperation,
   sha256HexBytes,
   updateOperation
 } from "../offline-store.js";
@@ -164,6 +165,9 @@ export function renderEvidenceSectionHtml({ ticket, localOps = [], localEvidence
           const stageCode = op.payload?.stageCode ?? null;
           const canRetry = op.syncState === SYNC_STATES.FAILED;
           const canRequeue = op.syncState === SYNC_STATES.REVIEW && op.lastError?.code === "STALE_VERSION";
+          const canRetryAfterSignIn =
+            op.syncState === SYNC_STATES.REVIEW &&
+            (op.lastError?.code === "UNAUTHENTICATED" || op.lastError?.httpStatus === 401);
           return `
             <article class="submission-card" data-local-operation="${escapeHtml(op.operationId)}">
               <div class="item-card-head">
@@ -216,6 +220,7 @@ export function renderEvidenceSectionHtml({ ticket, localOps = [], localEvidence
               <div class="ticket-actions">
                 ${canRetry ? `<button type="button" class="btn btn-primary btn-sm" data-local-retry="${escapeHtml(op.operationId)}">Retry Now</button>` : ""}
                 ${canRequeue ? `<button type="button" class="btn btn-primary btn-sm" data-local-requeue="${escapeHtml(op.operationId)}">Requeue with Fresh Version</button>` : ""}
+                ${canRetryAfterSignIn ? `<button type="button" class="btn btn-primary btn-sm" data-local-auth-retry="${escapeHtml(op.operationId)}">Retry After Sign-In</button>` : ""}
               </div>
             </article>`;
         })
@@ -530,6 +535,18 @@ export function bindEvidencePanel({
           await syncNow();
         } catch (err) {
           showPanelError(err.message ?? "Could not retry operation.");
+        }
+      });
+    });
+    container.querySelectorAll("[data-local-auth-retry]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const opId = btn.getAttribute("data-local-auth-retry");
+        try {
+          await withDb((db) => requeueAuthReviewOperation(db, opId, { now: Date.now() }));
+          notify?.("Operation requeued with the same ID. Sign in again if prompted, then sync.", "info");
+          await syncNow();
+        } catch (err) {
+          showPanelError(err.message ?? "Could not requeue operation after sign-in.");
         }
       });
     });

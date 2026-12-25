@@ -6,6 +6,7 @@ import {
   listOperationsForOwner,
   openOfflineDatabase,
   reconcileOperation,
+  requeueAuthReviewOperation,
   updateOperation
 } from "../offline-store.js";
 import { synchronizeQueue } from "../sync-engine.js";
@@ -54,6 +55,9 @@ function renderSyncHtml({ operations, evidence }) {
           const canRequeue =
             op.syncState === SYNC_STATES.REVIEW &&
             (op.lastError?.code === "STALE_VERSION" || op.lastError?.code === "TICKET_NOT_ACTIONABLE");
+          const canRetryAfterSignIn =
+            op.syncState === SYNC_STATES.REVIEW &&
+            (op.lastError?.code === "UNAUTHENTICATED" || op.lastError?.httpStatus === 401);
           return `
           <article class="submission-card" data-sync-operation="${escapeHtml(op.operationId)}">
             <div class="item-card-head">
@@ -103,6 +107,7 @@ function renderSyncHtml({ operations, evidence }) {
             <div class="ticket-actions">
               ${canRetry ? `<button type="button" class="btn btn-primary btn-sm" data-sync-retry="${escapeHtml(op.operationId)}">Retry Now</button>` : ""}
               ${canRequeue ? `<button type="button" class="btn btn-primary btn-sm" data-sync-requeue="${escapeHtml(op.operationId)}">Requeue with Fresh Version</button>` : ""}
+              ${canRetryAfterSignIn ? `<button type="button" class="btn btn-primary btn-sm" data-sync-auth-retry="${escapeHtml(op.operationId)}">Retry After Sign-In</button>` : ""}
               <a class="btn btn-secondary btn-sm" href="#/tickets/${encodeURIComponent(op.ticketId)}">Open Ticket</a>
             </div>
           </article>`;
@@ -196,6 +201,18 @@ export function mountSyncView({ container, api, ownerUserId, notify }) {
           await syncNow();
         } catch (err) {
           showError(err.message ?? "Could not retry.");
+        }
+      });
+    });
+    container.querySelectorAll("[data-sync-auth-retry]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          const db = await dbPromise;
+          await requeueAuthReviewOperation(db, btn.getAttribute("data-sync-auth-retry"), { now: Date.now() });
+          notify?.("Operation requeued with the same ID. Sign in again if prompted, then sync.", "info");
+          await syncNow();
+        } catch (err) {
+          showError(err.message ?? "Could not requeue operation after sign-in.");
         }
       });
     });

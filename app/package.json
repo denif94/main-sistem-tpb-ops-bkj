@@ -2,7 +2,7 @@
   "name": "pttpb-oms-app",
   "private": true,
   "type": "module",
-  "description": "PT TPB Operations Management System — Local development application (Tasks 01–05: Customer Master & Work Location; Ticketing Core & Ticket Lifecycle; Mobilization Batch; Authentication, Users & Location Scopes; Evidence, Photo Workflow & Offline Synchronization)",
+  "description": "PT TPB Operations Management System — Local development application (Tasks 01–06: Customer Master & Work Location; Ticketing Core & Ticket Lifecycle; Mobilization Batch; Authentication, Users & Location Scopes; Evidence, Photo Workflow & Offline Synchronization; System Integration, Backup & Recovery, and Comprehensive Testing)",
   "engines": {
     "node": ">=22.0.0"
   },
@@ -13,7 +13,10 @@
     "db:seed:local": "wrangler d1 execute DB --local --file=./seeds/dev_synthetic_seed.sql",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:check": "wrangler deploy --dry-run --outdir=.wrangler/dry-run"
+    "build:check": "wrangler deploy --dry-run --outdir=.wrangler/dry-run",
+    "task06:validate-migrations": "node scripts/validate-migrations-local.mjs",
+    "task06:backup-restore-local": "node scripts/backup-restore-local.mjs",
+    "task06:integrity-local": "node scripts/integrity-check-local.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
