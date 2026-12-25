@@ -1,14 +1,15 @@
-# PT TPB OMS — Local Development App (Tasks 01–04)
+# PT TPB OMS — Local Development App (Tasks 01–05)
 
-Local-only implementation of **Customer Master & Work Location** (Task 01), **Ticketing Core & Ticket Lifecycle** (Task 02), **Mobilization Batch** (Task 03) and **Authentication, Users & Location Scopes** (Task 04) for PT Trisatria Persada Borneo (PT TPB).
+Local-only implementation of **Customer Master & Work Location** (Task 01), **Ticketing Core & Ticket Lifecycle** (Task 02), **Mobilization Batch** (Task 03), **Authentication, Users & Location Scopes** (Task 04) and **Evidence, Photo Workflow & Offline Synchronization** (Task 05) for PT Trisatria Persada Borneo (PT TPB).
 
 > **Important:** This is a local development implementation only. It is **not** approved for production, uses application-owned D1 credentials/sessions (no external identity provider), and does **not** deploy any hosted cloud resources.
 
 ## Architecture (Rp0 Target Stack)
 
 - **Backend API:** Cloudflare Workers (`src/`) — zero runtime dependencies.
-- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql`, `migrations/0002_ticketing_core.sql`, `migrations/0003_mobilization_batches.sql`, `migrations/0004_auth_users_location_scopes.sql`).
-- **Frontend UI:** Responsive vanilla ES-module SPA compatible with Cloudflare Pages (`public/`).
+- **Database:** Cloudflare D1 / SQLite (`migrations/0001_customer_and_work_locations.sql` … `migrations/0005_evidence_work_stages_offline_sync.sql`).
+- **Private evidence storage:** local Cloudflare R2 binding `ATTACHMENTS` (`pttpb-oms-local-attachments`); no hosted bucket is created or deployed.
+- **Frontend UI:** Responsive vanilla ES-module SPA compatible with Cloudflare Pages (`public/`), with IndexedDB offline queue (`public/js/offline-store.js`, `public/js/sync-engine.js`).
 - **Tests:** Vitest + `@cloudflare/vitest-plugin` against the local D1/Workers runtime (`test/`).
 
 ## Local Setup & Commands
@@ -31,7 +32,7 @@ npm run dev:strict
 To run automated checks:
 
 ```bash
-npm test                    # Vitest suite (119 tests)
+npm test                    # Vitest suite (144 tests)
 npm run build:check         # wrangler deploy --dry-run
 ```
 
@@ -118,6 +119,23 @@ Batch mutations use the same canonical command envelope `{ commandId, schemaVers
 - `POST /api/v1/mobilization-batches/:batchId/pic` — reassign PIC; Supervisor/Superuser only.
 - `DELETE /api/v1/mobilization-batches/:batchId` → `405 BATCH_HARD_DELETE_FORBIDDEN`.
 
-Batch photo evidence is stored as interim reference strings until the R2/attachment module is implemented. `GET /api/v1/me` now also returns `batchCapabilities`. Batch membership never grants Ticket claim/execution rights; one physical trip covers one Customer and one exact Work Location; Report Tickets cannot join a Batch.
+Batch photo evidence remains an interim reference string; batch photo upload through the Task 05 attachment/R2 flow is not implemented. `GET /api/v1/me` now also returns `batchCapabilities`. Batch membership never grants Ticket claim/execution rights; one physical trip covers one Customer and one exact Work Location; Report Tickets cannot join a Batch.
 
-WITA day-boundary Pending transition logic lives in `src/jobs/wita-boundary.js` and is exported through the Worker `scheduled` entry. No Cloudflare Cron Trigger is configured in this local-only task. Offline sync, attachments/R2 and production authentication are not implemented.
+### Task 05 Evidence, Photo Workflow & Offline Synchronization endpoints
+
+Evidence is private: R2 objects are accessed only through authenticated, scope-checked API endpoints; there are no public object URLs. Photos are JPEG only (max 960×960 px / 1 MB), PDFs are allowed only for Report Tickets (max 5 MB), max 20 photos + 5 PDFs per Ticket, and files are validated by size, SHA-256 and basic JPEG/PDF structure before verification.
+
+- `POST /api/v1/attachments/upload-intents` — create/replay an idempotent upload intent for the active execution owner while Ticket is `IN_PROGRESS`; server generates attachment ID, private object key and scoped upload token.
+- `PUT /api/v1/attachments/:attachmentId/content` — upload raw bytes (session or `X-Upload-Token`); validates size, SHA-256, JPEG/PDF integrity/dimensions, writes to private R2 and reads back.
+- `POST /api/v1/attachments/:attachmentId/confirm` — reads object from R2, recalculates SHA-256 and marks `VERIFIED` (idempotent).
+- `GET /api/v1/attachments/:attachmentId` — scoped metadata; `GET /api/v1/attachments/:attachmentId/content` — scoped private download (`Cache-Control: private, no-store`, `nosniff`).
+- `DELETE /api/v1/attachments/:attachmentId` → `405 ATTACHMENT_HARD_DELETE_FORBIDDEN`.
+- `POST /api/v1/tickets/:ticketId/work-stages` — complete the next ordered stage (`PREPARE`, `ARRIVE_CHECK`, `BASELINE`, `EXECUTE`, `TEST`, `HANDOVER`) with structured checklist, verified evidence and optional SN/IMEI/GSM old/new identity evidence; appends `WORK_STAGE_COMPLETED` event and audit record.
+- `POST /api/v1/sync/commands` — offline sync batch (1–10 commands), only `COMPLETE_WORK_STAGE`, `SUBMIT_PENDING`, `SUBMIT_COMPLETION`; each command is idempotent by `commandId`, returns per-command `ACCEPTED`/`CONFLICT`/`REJECTED`/`FAILED` result and never treats queued work as accepted. Online-only operations are rejected with `OFFLINE_OPERATION_FORBIDDEN`.
+- `GET /api/v1/sync/changes?cursor=...` — bounded, location-scoped Ticket change feed with opaque cursor.
+- Completion requires all six stage records with verified evidence; Report completion requires a verified `FINAL_DOCUMENT` PDF at `HANDOVER` and a final `.pdf` output reference/attachment.
+- Frontend: Ticket Detail has Evidence & Work Stages, online upload/complete and “Save Offline (Sync Later)”; `#/sync` shows the local IndexedDB queue with `Waiting to Sync`, `Syncing`, `Synced`, `Failed`, `Requires Review`, local file verification, auto backoff retry, manual retry and stale-version requeue with local evidence preserved. Locally saved, uploaded/verified and workflow-accepted states are shown separately.
+
+Known Task 05 limits: local offline data is not encrypted at rest, no device registration/revocation or 24-hour offline lease, no hosted R2 bucket, batch photos are not migrated to attachments, and no browser/Playwright E2E was run. See `docs/handover/TASK-05-EVIDENCE-OFFLINE-SYNC-HANDOVER.md`.
+
+WITA day-boundary Pending transition logic lives in `src/jobs/wita-boundary.js` and is exported through the Worker `scheduled` entry. No Cloudflare Cron Trigger is configured or deployed in this local-only task; required production cron is `0 16 * * *` (00:00 WITA).

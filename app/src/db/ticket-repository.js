@@ -26,6 +26,9 @@ import {
   TICKET_TYPE_LABELS
 } from "../lib/ticket-constants.js";
 import { getWitaYear } from "../lib/wita.js";
+import { WORK_STAGE_DEFINITIONS, getStageRequirements } from "../lib/evidence-constants.js";
+import { mapAttachmentRow } from "./attachment-repository.js";
+import { getCompletionStageState, mapStageRow } from "./evidence-repository.js";
 
 const QUEUE_PAGE_SIZE = 10;
 
@@ -1052,9 +1055,54 @@ export async function submitCompletion(db, ticketId, { expectedVersion, commandI
     throw commandError(new ApiError(403, ERROR_CODES.CLAIM_NOT_OWNED, "Execution owner does not match the active claim owner."), commandId);
   }
 
-  // Automatic completion validation before the Ticket may wait for verification.
+  // Canonical completion validation: all six ordered work stages and their verified evidence
+  // must exist for the active execution before the Ticket may wait for verification.
+  const stageState = await getCompletionStageState(db, ticketId, activeExecution.execution_id);
+  if (stageState.missingStages.length > 0) {
+    throw commandError(
+      new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "All six required work stages and their verified evidence must be completed before submission.", {
+        stages: `Missing or unverified stage(s): ${stageState.missingStages.join(", ")}.`
+      }),
+      commandId
+    );
+  }
+
+  let finalOutputRef = payload.finalOutputRef ?? null;
+  if (payload.finalOutputAttachmentId) {
+    const finalAttachment = await db
+      .prepare(`SELECT * FROM attachments WHERE attachment_id = ?`)
+      .bind(payload.finalOutputAttachmentId)
+      .first();
+    if (
+      !finalAttachment ||
+      finalAttachment.ticket_id !== ticketId ||
+      finalAttachment.workflow_stage !== "HANDOVER" ||
+      finalAttachment.category !== "FINAL_DOCUMENT" ||
+      finalAttachment.media_type !== "application/pdf" ||
+      finalAttachment.upload_state !== "VERIFIED"
+    ) {
+      throw commandError(
+        new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "Final output must be a verified final PDF attachment from stage HANDOVER.", {
+          finalOutputAttachmentId: "Select the verified FINAL_DOCUMENT PDF attachment."
+        }),
+        commandId
+      );
+    }
+    if (!finalOutputRef) {
+      finalOutputRef = finalAttachment.file_name || `${finalAttachment.attachment_id}.pdf`;
+      if (!/\.pdf$/i.test(finalOutputRef)) finalOutputRef = `${finalOutputRef}.pdf`;
+    }
+  }
   if (ticket.ticket_kind === "REPORT") {
-    const output = payload.finalOutputRef;
+    if (!stageState.hasFinalPdf) {
+      throw commandError(
+        new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "A Report Ticket completion requires a verified final PDF from stage HANDOVER.", {
+          stages: "Complete HANDOVER with a FINAL_DOCUMENT PDF."
+        }),
+        commandId
+      );
+    }
+    const output = finalOutputRef;
     if (!output || !/\.pdf$/i.test(output)) {
       throw commandError(
         new ApiError(
@@ -1067,10 +1115,38 @@ export async function submitCompletion(db, ticketId, { expectedVersion, commandI
       );
     }
   }
-  if (!Array.isArray(payload.evidenceRefs) || payload.evidenceRefs.length === 0) {
+
+  let evidenceRefs = Array.isArray(payload.evidenceRefs) ? [...payload.evidenceRefs] : [];
+  if (Array.isArray(payload.attachmentIds) && payload.attachmentIds.length > 0) {
+    const rows = await Promise.all(
+      payload.attachmentIds.map((id) => db.prepare(`SELECT * FROM attachments WHERE attachment_id = ?`).bind(id).first())
+    );
+    for (let i = 0; i < rows.length; i++) {
+      const att = rows[i];
+      if (
+        !att ||
+        att.ticket_id !== ticketId ||
+        att.upload_state !== "VERIFIED"
+      ) {
+        throw commandError(
+          new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "Every submission attachment must be verified and belong to this Ticket.", {
+            attachmentIds: "Use verified attachments from this Ticket."
+          }),
+          commandId
+        );
+      }
+      if (!evidenceRefs.includes(att.attachment_id)) evidenceRefs.push(att.attachment_id);
+    }
+  }
+  if (evidenceRefs.length === 0) {
+    evidenceRefs = stageState.stages.flatMap((stage) =>
+      stage.evidenceAttachmentIds.map((id) => `attachment:${id}`)
+    );
+  }
+  if (evidenceRefs.length === 0) {
     throw commandError(
-      new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "At least one evidence reference is required.", {
-        evidenceRefs: "Provide at least one evidence reference."
+      new ApiError(400, ERROR_CODES.EVIDENCE_INCOMPLETE, "At least one verified evidence attachment is required.", {
+        evidenceRefs: "Complete all required work stages with verified evidence."
       }),
       commandId
     );
@@ -1110,8 +1186,8 @@ export async function submitCompletion(db, ticketId, { expectedVersion, commandI
           actor.userId,
           now,
           payload.note ?? null,
-          JSON.stringify(payload.evidenceRefs),
-          payload.finalOutputRef ?? null,
+          JSON.stringify(evidenceRefs),
+          finalOutputRef,
           ticketId,
           nextVersion
         ),
@@ -1144,8 +1220,8 @@ export async function submitCompletion(db, ticketId, { expectedVersion, commandI
         commandId,
         metadata: {
           submissionId,
-          evidenceCount: payload.evidenceRefs.length,
-          finalOutputRef: payload.finalOutputRef ?? null
+          evidenceCount: evidenceRefs.length,
+          finalOutputRef: finalOutputRef ?? null
         }
       }),
       auditInsertStatement(db, {
@@ -1622,11 +1698,13 @@ export async function getTicketDetail(db, ticketId, actor) {
   if (!row) return null;
   if (actor && !isTicketRowInScope(actor, row)) return null;
 
-  const [claimsRes, executionsRes, submissionsRes, eventsRes] = await db.batch([
+  const [claimsRes, executionsRes, submissionsRes, eventsRes, stagesRes, attachmentsRes] = await db.batch([
     db.prepare(`SELECT * FROM ticket_claims WHERE ticket_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 30`).bind(ticketId),
     db.prepare(`SELECT * FROM ticket_executions WHERE ticket_id = ? ORDER BY started_at DESC, rowid DESC LIMIT 30`).bind(ticketId),
     db.prepare(`SELECT * FROM ticket_submissions WHERE ticket_id = ? ORDER BY submitted_at DESC, rowid DESC LIMIT 30`).bind(ticketId),
-    db.prepare(`SELECT * FROM ticket_events WHERE ticket_id = ? ORDER BY occurred_at ASC, rowid ASC LIMIT 200`).bind(ticketId)
+    db.prepare(`SELECT * FROM ticket_events WHERE ticket_id = ? ORDER BY occurred_at ASC, rowid ASC LIMIT 200`).bind(ticketId),
+    db.prepare(`SELECT * FROM ticket_work_stages WHERE ticket_id = ? ORDER BY completed_at ASC, stage_sequence ASC, rowid ASC LIMIT 100`).bind(ticketId),
+    db.prepare(`SELECT * FROM attachments WHERE ticket_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 100`).bind(ticketId)
   ]);
 
   const claims = (claimsRes.results ?? []).map(mapClaimRow);
@@ -1635,6 +1713,20 @@ export async function getTicketDetail(db, ticketId, actor) {
   const events = (eventsRes.results ?? []).map(mapEventRow);
   const activeClaim = claims.find((c) => c.state === "ACTIVE") ?? null;
   const activeExecution = executions.find((e) => e.endedAt === null) ?? null;
+  const workStages = (stagesRes.results ?? []).map(mapStageRow);
+  const allAttachments = (attachmentsRes.results ?? []).map(mapAttachmentRow);
+  const attachments = allAttachments.filter((att) => {
+    if (!actor) return att.uploadState === "VERIFIED";
+    return att.uploadedBy === actor.userId || att.uploadState === "VERIFIED";
+  });
+  const currentExecutionStages = activeExecution
+    ? workStages
+        .filter((stage) => stage.executionId === activeExecution.executionId)
+        .sort((a, b) => a.sequence - b.sequence)
+    : [];
+  const nextStageDef = activeExecution
+    ? WORK_STAGE_DEFINITIONS.find((def) => !currentExecutionStages.some((s) => s.stageCode === def.code)) ?? null
+    : null;
   const latestExecutionRow = (executionsRes.results ?? [])[0] ?? null;
   const latestSubmissionRow = (submissionsRes.results ?? [])[0] ?? null;
 
@@ -1685,6 +1777,19 @@ export async function getTicketDetail(db, ticketId, actor) {
     executions,
     submissions,
     events,
+    workStages,
+    currentExecutionStages,
+    nextStageCode: nextStageDef?.code ?? null,
+    stageRequirements: getStageRequirements(row.ticket_type, row.ticket_kind),
+    attachments,
+    viewerIsExecutionOwner: Boolean(activeExecution && actor && activeExecution.technicianId === actor.userId),
+    canManageStages: Boolean(
+      activeExecution &&
+        actor &&
+        activeExecution.technicianId === actor.userId &&
+        row.status === "IN_PROGRESS" &&
+        isFieldExecutionRole(actor)
+    ),
     allowedVerifier: await canUseVerifier(db, actor, row.verifier_user_id),
     verificationBlocked: verificationFailures.length > 0
   };

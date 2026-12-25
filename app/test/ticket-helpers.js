@@ -29,12 +29,20 @@ export function headersFor(actor) {
 
 export async function apiRequest(
   path,
-  { method = "GET", body, actor = USERS.superuser, headers = null, runtimeEnv = DEV_ENV() } = {}
+  { method = "GET", body, rawBody, actor = USERS.superuser, headers = null, runtimeEnv = DEV_ENV() } = {}
 ) {
+  const requestBody =
+    rawBody !== undefined
+      ? rawBody
+      : body !== undefined
+        ? typeof body === "string"
+          ? body
+          : JSON.stringify(body)
+        : undefined;
   const req = new Request(`http://localhost${path}`, {
     method,
     headers: headers ?? headersFor(actor),
-    body: body !== undefined ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined
+    body: requestBody
   });
   const res = await worker.fetch(req, runtimeEnv);
   const text = await res.text();
@@ -173,8 +181,150 @@ export async function submitPending(ticketId, actor, reasonCode = "RAINING") {
   return runCommand(ticketId, "pending", { reasonCode }, actor, t.version);
 }
 
+let evidenceSerial = 0;
+
+export function makeJpegBytes(width = 64, height = 64, seed = null) {
+  evidenceSerial += 1;
+  const comment = new TextEncoder().encode(`synthetic-${seed ?? evidenceSerial}-${Date.now()}-${evidenceSerial}`);
+  const bytes = [
+    0xff, 0xd8,
+    0xff, 0xfe, (comment.length >> 8) & 0xff, comment.length & 0xff, ...comment,
+    0xff, 0xc0, 0x00, 0x11, 0x08,
+    (height >> 8) & 0xff, height & 0xff,
+    (width >> 8) & 0xff, width & 0xff,
+    0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
+    0xff, 0xda, 0x00, 0x0c, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3f, 0x00,
+    0x01, 0x02, 0x03,
+    0xff, 0xd9
+  ];
+  return new Uint8Array(bytes);
+}
+
+export function makePdfBytes(seed = null) {
+  evidenceSerial += 1;
+  const text = `%PDF-1.4\n1 0 obj\n<< /Seed (synthetic-${seed ?? evidenceSerial}-${Date.now()}-${evidenceSerial}) >>\nendobj\n%%EOF\n`;
+  return new TextEncoder().encode(text);
+}
+
+export async function sha256HexBytes(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function uploadEvidence({
+  ticketId,
+  actor = USERS.tech1,
+  headers = null,
+  runtimeEnv = DEV_ENV(),
+  workflowStage = "PREPARE",
+  category = "PREPARATION_CONTEXT",
+  mediaType = "image/jpeg",
+  bytes = null,
+  otherDescription = null,
+  source = "CAMERA",
+  fileName = null,
+  capturedAt = Date.now(),
+  clientAttachmentId = null
+}) {
+  const data = bytes ?? (mediaType === "application/pdf" ? makePdfBytes() : makeJpegBytes());
+  const sha256 = await sha256HexBytes(data);
+  const baseHeaders = headers ?? headersFor(actor);
+  const intentRes = await apiRequest("/api/v1/attachments/upload-intents", {
+    method: "POST",
+    headers: baseHeaders,
+    runtimeEnv,
+    body: {
+      clientAttachmentId: clientAttachmentId ?? `local-${crypto.randomUUID()}`,
+      entityType: "TICKET",
+      entityId: ticketId,
+      workflowStage,
+      category,
+      ...(otherDescription ? { otherDescription } : {}),
+      mediaType,
+      byteSize: data.length,
+      sha256,
+      capturedAt,
+      source,
+      fileName: fileName ?? (mediaType === "application/pdf" ? "synthetic-evidence.pdf" : "synthetic-evidence.jpg")
+    }
+  });
+  if (intentRes.status !== 201 && intentRes.status !== 200) {
+    throw new Error(`upload intent failed: ${intentRes.status} ${intentRes.text}`);
+  }
+  const { attachmentId } = intentRes.data.data;
+  const putRes = await apiRequest(`/api/v1/attachments/${attachmentId}/content`, {
+    method: "PUT",
+    headers: { ...baseHeaders, "Content-Type": mediaType },
+    runtimeEnv,
+    rawBody: data
+  });
+  if (putRes.status !== 200) throw new Error(`upload content failed: ${putRes.status} ${putRes.text}`);
+  const confirmRes = await apiRequest(`/api/v1/attachments/${attachmentId}/confirm`, {
+    method: "POST",
+    headers: baseHeaders,
+    runtimeEnv,
+    body: {}
+  });
+  if (confirmRes.status !== 200) throw new Error(`confirm attachment failed: ${confirmRes.status} ${confirmRes.text}`);
+  return { attachmentId, sha256, bytes: data, intent: intentRes.data.data, confirm: confirmRes.data.data };
+}
+
+/**
+ * Completes all six canonical work stages for the active execution using synthetic evidence.
+ * Used by legacy Task 02-04 regression flows that now must satisfy Task 05 evidence rules.
+ */
+export async function completeAllStages(ticketId, actor = USERS.tech1, { headers = null, runtimeEnv = DEV_ENV() } = {}) {
+  const detailRes = await apiRequest(`/api/v1/tickets/${ticketId}`, { headers: headers ?? headersFor(actor), runtimeEnv });
+  if (detailRes.status !== 200) throw new Error(`getTicket failed: ${detailRes.status} ${detailRes.text}`);
+  const ticket = detailRes.data.data;
+  if (ticket.status !== "IN_PROGRESS") throw new Error(`completeAllStages requires IN_PROGRESS, got ${ticket.status}`);
+  const existing = ticket.currentExecutionStages?.map((s) => s.stageCode) ?? [];
+  const { WORK_STAGE_DEFINITIONS } = await import("../src/lib/evidence-constants.js");
+  for (const stage of WORK_STAGE_DEFINITIONS) {
+    if (existing.includes(stage.code)) continue;
+    let category = stage.categories[0];
+    let mediaType = "image/jpeg";
+    if (ticket.ticketKind === "REPORT" && stage.code === "HANDOVER") {
+      category = "FINAL_DOCUMENT";
+      mediaType = "application/pdf";
+    }
+    const uploaded = await uploadEvidence({
+      ticketId,
+      actor,
+      headers,
+      runtimeEnv,
+      workflowStage: stage.code,
+      category,
+      mediaType,
+      bytes: mediaType === "application/pdf" ? makePdfBytes(`${ticketId}-${stage.code}`) : makeJpegBytes(64, 64, `${ticketId}-${stage.code}`),
+      fileName: mediaType === "application/pdf" ? "final-report.pdf" : `${stage.code.toLowerCase()}.jpg`
+    });
+    const freshRes = await apiRequest(`/api/v1/tickets/${ticketId}`, { headers: headers ?? headersFor(actor), runtimeEnv });
+    const fresh = freshRes.data.data;
+    const res = await apiRequest(`/api/v1/tickets/${ticketId}/work-stages`, {
+      method: "POST",
+      headers: headers ?? headersFor(actor),
+      runtimeEnv,
+      body: commandBody(
+        {
+          stageCode: stage.code,
+          outcomeCode: stage.outcomeCode,
+          checklist: Object.fromEntries(stage.checklist.map((item) => [item.key, true])),
+          evidenceAttachmentIds: [uploaded.attachmentId]
+        },
+        { expectedVersion: fresh.version }
+      )
+    });
+    if (res.status !== 200) throw new Error(`stage ${stage.code} failed: ${res.status} ${res.text}`);
+  }
+}
+
 export async function submitCompletion(ticketId, actor, payload = { evidenceRefs: ["photo-1"] }) {
-  const t = await getTicket(ticketId, actor);
+  let t = await getTicket(ticketId, actor);
+  if (t.status === "IN_PROGRESS") {
+    await completeAllStages(ticketId, actor);
+    t = await getTicket(ticketId, actor);
+  }
   return runCommand(ticketId, "completion", payload, actor, t.version);
 }
 

@@ -23,6 +23,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "ATTACHMENTS",
+      "bucket_name": "pttpb-oms-local-attachments"
+    }
+  ],
   "vars": {
     "ENVIRONMENT": "production",
     "ALLOW_DEV_AUTH_ADAPTER": "false"

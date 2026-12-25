@@ -69,6 +69,17 @@ export const ERROR_CODES = Object.freeze({
   SELF_ROLE_CHANGE_FORBIDDEN: "SELF_ROLE_CHANGE_FORBIDDEN",
   LAST_SUPERUSER_FORBIDDEN: "LAST_SUPERUSER_FORBIDDEN",
   BOOTSTRAP_ALREADY_DONE: "BOOTSTRAP_ALREADY_DONE",
+  ATTACHMENT_NOT_FOUND: "ATTACHMENT_NOT_FOUND",
+  ATTACHMENT_NOT_READY: "ATTACHMENT_NOT_READY",
+  ATTACHMENT_POLICY_REJECTED: "ATTACHMENT_POLICY_REJECTED",
+  ATTACHMENT_INTEGRITY_FAILED: "ATTACHMENT_INTEGRITY_FAILED",
+  DUPLICATE_EVIDENCE: "DUPLICATE_EVIDENCE",
+  OBJECT_KEY_CONFLICT: "OBJECT_KEY_CONFLICT",
+  ATTACHMENT_HARD_DELETE_FORBIDDEN: "ATTACHMENT_HARD_DELETE_FORBIDDEN",
+  STAGE_ALREADY_COMPLETED: "STAGE_ALREADY_COMPLETED",
+  STAGE_OUT_OF_ORDER: "STAGE_OUT_OF_ORDER",
+  TICKET_WORK_STAGE_IMMUTABLE: "TICKET_WORK_STAGE_IMMUTABLE",
+  OFFLINE_OPERATION_FORBIDDEN: "OFFLINE_OPERATION_FORBIDDEN",
   METHOD_NOT_ALLOWED: "METHOD_NOT_ALLOWED",
   NOT_FOUND: "NOT_FOUND",
   INVALID_JSON: "INVALID_JSON",
@@ -213,6 +224,27 @@ export function mapDatabaseError(err) {
   }
   if (msg.includes("USER_SCOPE_HISTORY_IMMUTABLE") || msg.includes("USER_SCOPE_IDENTITY_IMMUTABLE")) {
     return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "User location scope history is immutable.");
+  }
+  if (msg.includes("ATTACHMENT_HARD_DELETE_FORBIDDEN")) {
+    return new ApiError(405, ERROR_CODES.ATTACHMENT_HARD_DELETE_FORBIDDEN, "Evidence attachments cannot be deleted. Preserve evidence history.");
+  }
+  if (msg.includes("ATTACHMENT_INVALID_STATE_TRANSITION")) {
+    return new ApiError(409, ERROR_CODES.ATTACHMENT_NOT_READY, "Attachment state transition is not allowed.");
+  }
+  if (msg.includes("ATTACHMENT_POLICY_REJECTED")) {
+    return new ApiError(400, ERROR_CODES.ATTACHMENT_POLICY_REJECTED, "Evidence does not meet the evidence policy or ticket limit.");
+  }
+  if (msg.includes("ATTACHMENT_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, "Attachment metadata is immutable.");
+  }
+  if (msg.includes("TICKET_WORK_STAGE_IMMUTABLE")) {
+    return new ApiError(400, ERROR_CODES.TICKET_WORK_STAGE_IMMUTABLE, "Completed work stage records are immutable.");
+  }
+  if (msg.includes("UNIQUE constraint failed") && msg.includes("attachments.ticket_id")) {
+    return new ApiError(409, ERROR_CODES.DUPLICATE_EVIDENCE, "This exact evidence already exists for the Ticket.");
+  }
+  if (msg.includes("UNIQUE constraint failed") && msg.includes("attachments.uploaded_by")) {
+    return new ApiError(409, ERROR_CODES.IDEMPOTENCY_KEY_REUSED, "This clientAttachmentId was already used with different evidence metadata.");
   }
   if (msg.includes("TICKET_HARD_DELETE_FORBIDDEN")) {
     return new ApiError(

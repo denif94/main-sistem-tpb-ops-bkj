@@ -2,7 +2,7 @@
   "name": "pttpb-oms-app",
   "private": true,
   "type": "module",
-  "description": "PT TPB Operations Management System — Local development application (Tasks 01–04: Customer Master & Work Location; Ticketing Core & Ticket Lifecycle; Mobilization Batch; Authentication, Users & Location Scopes)",
+  "description": "PT TPB Operations Management System — Local development application (Tasks 01–05: Customer Master & Work Location; Ticketing Core & Ticket Lifecycle; Mobilization Batch; Authentication, Users & Location Scopes; Evidence, Photo Workflow & Offline Synchronization)",
   "engines": {
     "node": ">=22.0.0"
   },
@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
+    "fake-indexeddb": "^6.2.2",
     "vitest": "4.1.0",
     "wrangler": "4.176.0"
   }

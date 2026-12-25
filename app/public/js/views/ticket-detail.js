@@ -1,4 +1,12 @@
 import { escapeHtml, formatWita } from "../validation.js";
+import { bindEvidencePanel, renderEvidenceSectionHtml } from "./evidence-panel.js";
+import {
+  cacheTicket,
+  getCachedTicket,
+  listEvidenceForOwner,
+  listOperationsForOwner,
+  openOfflineDatabase
+} from "../offline-store.js";
 import {
   OPERATIONAL_TYPES,
   PENDING_REASONS,
@@ -45,7 +53,13 @@ const ACTION_BUTTONS = [
   { action: "REQUEST_CANCELLATION", label: "Request Cancellation", cls: "btn-secondary" }
 ];
 
-export function renderTicketDetailHtml({ ticket, actionError = null }) {
+export function renderTicketDetailHtml({
+  ticket,
+  actionError = null,
+  localOps = [],
+  localEvidence = [],
+  offlineMode = false
+}) {
   const actions = Array.isArray(ticket.allowedActions) ? ticket.allowedActions : [];
   const claims = ticket.claims ?? [];
   const executions = ticket.executions ?? [];
@@ -264,6 +278,8 @@ export function renderTicketDetailHtml({ ticket, actionError = null }) {
       </details>
     </section>
 
+    ${renderEvidenceSectionHtml({ ticket, localOps, localEvidence, offlineMode })}
+
     <section class="card" aria-labelledby="submission-heading">
       <h2 id="submission-heading" class="card-title" style="margin-bottom:0.85rem;">Pending, Revision &amp; Verification</h2>
       ${pendingRevisionBlock}
@@ -429,8 +445,28 @@ function actionFormConfig(action, ticket) {
   }
 }
 
-export function mountTicketDetail({ container, api, ticketId, notify }) {
+export function mountTicketDetail({ container, api, ticketId, notify, ownerUserId = null }) {
   let currentTicket = null;
+  let offlineMode = false;
+
+  async function readLocalState() {
+    if (!ownerUserId) return { ops: [], evidence: [] };
+    try {
+      const db = await openOfflineDatabase();
+      try {
+        const ops = await listOperationsForOwner(db, ownerUserId);
+        const evidence = await listEvidenceForOwner(db, ownerUserId);
+        return {
+          ops: ops.filter((op) => op.ticketId === ticketId),
+          evidence: evidence.filter((ev) => ev.ticketId === ticketId)
+        };
+      } finally {
+        db.close();
+      }
+    } catch {
+      return { ops: [], evidence: [] };
+    }
+  }
 
   async function load() {
     container.innerHTML = `
@@ -441,16 +477,79 @@ export function mountTicketDetail({ container, api, ticketId, notify }) {
     try {
       const res = await api.getTicket(ticketId);
       currentTicket = res.data;
-      container.innerHTML = renderTicketDetailHtml({ ticket: currentTicket });
+      offlineMode = false;
+      if (ownerUserId) {
+        try {
+          const db = await openOfflineDatabase();
+          try {
+            await cacheTicket(db, ownerUserId, currentTicket);
+          } finally {
+            db.close();
+          }
+        } catch {
+          // Cache quota errors must not block online viewing; local queue will report quota separately.
+        }
+      }
+      const local = await readLocalState();
+      container.innerHTML = renderTicketDetailHtml({
+        ticket: currentTicket,
+        localOps: local.ops,
+        localEvidence: local.evidence,
+        offlineMode
+      });
       bindActions();
+      bindEvidencePanel({
+        container,
+        api,
+        ticket: currentTicket,
+        ownerUserId,
+        offlineMode,
+        reload: load,
+        notify
+      });
     } catch (err) {
-      container.innerHTML = `
-        <nav class="breadcrumb"><a href="#/tickets">Tickets</a></nav>
-        <div class="error-banner" role="alert" id="ticket-detail-error">
-          <strong>Could not load Ticket:</strong> ${escapeHtml(err.message)}
-        </div>
-        <a href="#/tickets" class="btn btn-secondary">Back to Tickets</a>
-      `;
+      let cached = null;
+      if (ownerUserId) {
+        try {
+          const db = await openOfflineDatabase();
+          try {
+            cached = await getCachedTicket(db, ownerUserId, ticketId);
+          } finally {
+            db.close();
+          }
+        } catch {
+          cached = null;
+        }
+      }
+      if (cached?.ticket) {
+        currentTicket = cached.ticket;
+        offlineMode = true;
+        const local = await readLocalState();
+        container.innerHTML = renderTicketDetailHtml({
+          ticket: currentTicket,
+          localOps: local.ops,
+          localEvidence: local.evidence,
+          offlineMode: true
+        });
+        bindActions();
+        bindEvidencePanel({
+          container,
+          api,
+          ticket: currentTicket,
+          ownerUserId,
+          offlineMode: true,
+          reload: load,
+          notify
+        });
+      } else {
+        container.innerHTML = `
+          <nav class="breadcrumb"><a href="#/tickets">Tickets</a></nav>
+          <div class="error-banner" role="alert" id="ticket-detail-error">
+            <strong>Could not load Ticket:</strong> ${escapeHtml(err.message)}
+          </div>
+          <a href="#/tickets" class="btn btn-secondary">Back to Tickets</a>
+        `;
+      }
     }
   }
 

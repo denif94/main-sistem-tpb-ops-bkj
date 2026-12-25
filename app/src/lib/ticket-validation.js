@@ -232,29 +232,59 @@ export function validatePendingPayload(payload) {
 }
 
 export function validateCompletionPayload(payload) {
-  const allowed = new Set(["evidenceRefs", "finalOutputRef", "note"]);
+  const allowed = new Set(["evidenceRefs", "attachmentIds", "finalOutputRef", "finalOutputAttachmentId", "note"]);
   const extra = Object.keys(payload).filter((k) => !allowed.has(k));
   if (extra.length > 0) fail(`Unsupported payload field(s): ${extra.join(", ")}.`);
 
   const fieldErrors = {};
   const rawRefs = payload.evidenceRefs;
   const evidenceRefs = [];
-  if (!Array.isArray(rawRefs) || rawRefs.length === 0) {
-    fieldErrors.evidenceRefs = "At least one execution or submission evidence reference is required.";
-  } else if (rawRefs.length > MAX_EVIDENCE_REFS) {
-    fieldErrors.evidenceRefs = `At most ${MAX_EVIDENCE_REFS} evidence references are allowed per submission.`;
-  } else {
-    for (const item of rawRefs) {
-      if (typeof item !== "string" || !item.trim()) {
-        fieldErrors.evidenceRefs = "Every evidence reference must be non-empty text.";
-        break;
+  if (rawRefs !== undefined) {
+    if (!Array.isArray(rawRefs) || rawRefs.length === 0) {
+      fieldErrors.evidenceRefs = "At least one execution or submission evidence reference is required.";
+    } else if (rawRefs.length > MAX_EVIDENCE_REFS) {
+      fieldErrors.evidenceRefs = `At most ${MAX_EVIDENCE_REFS} evidence references are allowed per submission.`;
+    } else {
+      for (const item of rawRefs) {
+        if (typeof item !== "string" || !item.trim()) {
+          fieldErrors.evidenceRefs = "Every evidence reference must be non-empty text.";
+          break;
+        }
+        const trimmed = item.trim();
+        if (trimmed.length > MAX_SHORT_TEXT) {
+          fieldErrors.evidenceRefs = `Each evidence reference must be at most ${MAX_SHORT_TEXT} characters.`;
+          break;
+        }
+        evidenceRefs.push(trimmed);
       }
-      const trimmed = item.trim();
-      if (trimmed.length > MAX_SHORT_TEXT) {
-        fieldErrors.evidenceRefs = `Each evidence reference must be at most ${MAX_SHORT_TEXT} characters.`;
-        break;
+    }
+  }
+
+  const attachmentIds = [];
+  if (payload.attachmentIds !== undefined) {
+    if (!Array.isArray(payload.attachmentIds) || payload.attachmentIds.length === 0) {
+      fieldErrors.attachmentIds = "attachmentIds must be a non-empty array when supplied.";
+    } else if (payload.attachmentIds.length > 50) {
+      fieldErrors.attachmentIds = "At most 50 attachment IDs are allowed per submission.";
+    } else {
+      const seen = new Set();
+      for (const item of payload.attachmentIds) {
+        if (typeof item !== "string" || !item.trim()) {
+          fieldErrors.attachmentIds = "Every attachment ID must be non-empty text.";
+          break;
+        }
+        const trimmed = item.trim();
+        if (trimmed.length > 100) {
+          fieldErrors.attachmentIds = "Each attachment ID must be at most 100 characters.";
+          break;
+        }
+        if (seen.has(trimmed)) {
+          fieldErrors.attachmentIds = "Duplicate attachment IDs are not allowed.";
+          break;
+        }
+        seen.add(trimmed);
+        attachmentIds.push(trimmed);
       }
-      evidenceRefs.push(trimmed);
     }
   }
 
@@ -263,6 +293,13 @@ export function validateCompletionPayload(payload) {
     fieldErrors.finalOutputRef = "Final output reference must be text.";
   } else if (finalOutputRef && finalOutputRef.length > MAX_SHORT_TEXT) {
     fieldErrors.finalOutputRef = `Final output reference must be at most ${MAX_SHORT_TEXT} characters.`;
+  }
+
+  const finalOutputAttachmentId = optionalTrimmed(payload.finalOutputAttachmentId);
+  if (finalOutputAttachmentId === "__INVALID__") {
+    fieldErrors.finalOutputAttachmentId = "Final output attachment ID must be text.";
+  } else if (finalOutputAttachmentId && finalOutputAttachmentId.length > 100) {
+    fieldErrors.finalOutputAttachmentId = "Final output attachment ID must be at most 100 characters.";
   }
 
   const note = optionalTrimmed(payload.note);
@@ -275,7 +312,9 @@ export function validateCompletionPayload(payload) {
 
   return {
     evidenceRefs,
+    attachmentIds,
     finalOutputRef: finalOutputRef ?? null,
+    finalOutputAttachmentId: finalOutputAttachmentId ?? null,
     note: note ?? null
   };
 }

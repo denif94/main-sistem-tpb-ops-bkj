@@ -40,6 +40,15 @@ import {
   handleUpdateLocation
 } from "./routes/locations.js";
 import {
+  handleConfirmAttachment,
+  handleCreateUploadIntent,
+  handleDeleteAttachment,
+  handleGetAttachment,
+  handleGetAttachmentContent,
+  handleUploadAttachmentContent
+} from "./routes/attachments.js";
+import { handleSyncChanges, handleSyncCommands } from "./routes/sync.js";
+import {
   handleAttachTicket,
   handleBatchCommand,
   handleCreateBatch,
@@ -51,6 +60,7 @@ import {
   handleListBatches
 } from "./routes/batches.js";
 import {
+  handleCompleteWorkStage,
   handleCreateTicket,
   handleDeleteTicket,
   handleGetTicket,
@@ -163,6 +173,58 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
         if (method === "GET") return await handleGetUser(request, env, userId, correlationId, authAdapter);
         if (method === "PATCH") return await handleUpdateUser(request, env, userId, correlationId, authAdapter);
         if (method === "DELETE") return await handleDeleteUser();
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // Task 05: Evidence upload intents and private attachment access
+      if (pathname === "/api/v1/attachments/upload-intents") {
+        if (method === "POST") {
+          return await handleCreateUploadIntent(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const attachmentContentMatch = pathname.match(/^\/api\/v1\/attachments\/([^/]+)\/content$/);
+      if (attachmentContentMatch) {
+        const attachmentId = decodeSegment(attachmentContentMatch[1]);
+        if (method === "GET") {
+          return await handleGetAttachmentContent(request, env, attachmentId, correlationId, authAdapter);
+        }
+        if (method === "PUT") {
+          return await handleUploadAttachmentContent(request, env, attachmentId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const attachmentConfirmMatch = pathname.match(/^\/api\/v1\/attachments\/([^/]+)\/confirm$/);
+      if (attachmentConfirmMatch) {
+        const attachmentId = decodeSegment(attachmentConfirmMatch[1]);
+        if (method === "POST") {
+          return await handleConfirmAttachment(request, env, attachmentId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      const attachmentMatch = pathname.match(/^\/api\/v1\/attachments\/([^/]+)$/);
+      if (attachmentMatch) {
+        const attachmentId = decodeSegment(attachmentMatch[1]);
+        if (method === "GET") {
+          return await handleGetAttachment(request, env, attachmentId, correlationId, authAdapter);
+        }
+        if (method === "DELETE") {
+          return await handleDeleteAttachment();
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // Task 05: Offline synchronization endpoints
+      if (pathname === "/api/v1/sync/commands") {
+        if (method === "POST") {
+          return await handleSyncCommands(request, env, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+      if (pathname === "/api/v1/sync/changes") {
+        if (method === "GET") {
+          return await handleSyncChanges(request, env, url, correlationId, authAdapter);
+        }
         throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
       }
 
@@ -328,6 +390,16 @@ export function createAppHandler(authAdapter = defaultAuthAdapter) {
         const ticketId = decodeSegment(ticketEventsMatch[1]);
         if (method === "GET") {
           return await handleGetTicketEvents(request, env, url, ticketId, correlationId, authAdapter);
+        }
+        throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
+      }
+
+      // /api/v1/tickets/:ticketId/work-stages — complete the next evidence stage
+      const ticketStageMatch = pathname.match(/^\/api\/v1\/tickets\/([^/]+)\/work-stages$/);
+      if (ticketStageMatch) {
+        const ticketId = decodeSegment(ticketStageMatch[1]);
+        if (method === "POST") {
+          return await handleCompleteWorkStage(request, env, ticketId, correlationId, authAdapter);
         }
         throw new ApiError(405, ERROR_CODES.METHOD_NOT_ALLOWED, `Method ${method} is not allowed on this resource.`);
       }

@@ -15,7 +15,7 @@ import {
   runBatchCommand,
   setupBatchScenario
 } from "./batch-helpers.js";
-import { advanceToSubmitted, claim, createCustomer, getTicket, start, submitPending } from "./ticket-helpers.js";
+import { advanceToSubmitted, claim, createCustomer, getTicket, start, submitCompletion, submitPending } from "./ticket-helpers.js";
 
 describe("Task 03 Batch Membership, Suggestions & Optional Batching", () => {
   it("adds one and multiple Tickets, prevents duplicates, and allows later additions to an active Batch", async () => {
@@ -75,12 +75,8 @@ describe("Task 03 Batch Membership, Suggestions & Optional Batching", () => {
     const revTicket = revisionSame.ticketId;
     await claim(revTicket, USERS.tech1);
     await start(revTicket, USERS.tech1);
-    const t = await getTicket(revTicket);
-    await apiRequest(`/api/v1/tickets/${revTicket}/completion`, {
-      method: "POST",
-      actor: USERS.tech1,
-      body: commandBody({ evidenceRefs: ["rev.jpg"] }, { expectedVersion: t.version })
-    });
+    const completionRes = await submitCompletion(revTicket, USERS.tech1, { evidenceRefs: ["rev.jpg"] });
+    expect(completionRes.status).toBe(200);
     const awaiting = await getTicket(revTicket);
     await apiRequest(`/api/v1/tickets/${revTicket}/verification`, {
       method: "POST",

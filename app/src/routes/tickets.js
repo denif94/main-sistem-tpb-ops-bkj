@@ -17,6 +17,8 @@ import {
   submitPending,
   verifyTicket
 } from "../db/ticket-repository.js";
+import { completeWorkStage } from "../db/evidence-repository.js";
+import { validateStagePayload } from "../lib/evidence-validation.js";
 import {
   assertPayloadKeys,
   commandError,
@@ -231,7 +233,7 @@ const COMMAND_PAYLOAD_KEYS = Object.freeze({
   release: new Set(["reasonCode"]),
   start: new Set(),
   pending: new Set(["reasonCode"]),
-  completion: new Set(["evidenceRefs", "finalOutputRef", "note"]),
+  completion: new Set(["evidenceRefs", "attachmentIds", "finalOutputRef", "finalOutputAttachmentId", "note"]),
   verification: new Set(["decision", "reasonCode"]),
   cancel: new Set(["reason"]),
   "cancel-request": new Set(["reason"])
@@ -327,6 +329,47 @@ export async function handleTicketCommand(request, env, ticketId, action, correl
         payloadHash
       },
       envelope.payload,
+      actor,
+      correlationId
+    );
+    return jsonResponse(result.body, result.status, correlationId);
+  } catch (err) {
+    throw commandError(err, commandId);
+  }
+}
+
+export async function handleCompleteWorkStage(request, env, ticketId, correlationId, authAdapter) {
+  const actor = await authenticateTicket(request, env, authAdapter);
+  let commandId = null;
+  try {
+    const body = await readJsonBody(request);
+    commandId = extractCommandId(body);
+    const envelope = parseCommandEnvelope(body, { requireExpectedVersion: true });
+    const payloadHash = await computeCommandHash({
+      commandType: "COMPLETE_WORK_STAGE",
+      ticketId,
+      expectedVersion: envelope.expectedVersion,
+      payload: envelope.payload
+    });
+    const existingReceipt = await getReceipt(env.DB, envelope.commandId);
+    if (existingReceipt) {
+      const replay = handleReceiptReplay(existingReceipt, {
+        actor,
+        payloadHash,
+        commandId: envelope.commandId
+      });
+      return jsonResponse(replay.body, replay.status, correlationId);
+    }
+    const payload = validateStagePayload(envelope.payload, null);
+    const result = await completeWorkStage(
+      env.DB,
+      ticketId,
+      {
+        expectedVersion: envelope.expectedVersion,
+        commandId: envelope.commandId,
+        payloadHash
+      },
+      payload,
       actor,
       correlationId
     );

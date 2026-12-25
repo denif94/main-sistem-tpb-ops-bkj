@@ -12,6 +12,9 @@ import { mountProfile } from "./views/profile.js";
 import { mountTicketDetail } from "./views/ticket-detail.js";
 import { mountTicketForm } from "./views/ticket-form.js";
 import { mountTicketList } from "./views/ticket-list.js";
+import { mountSyncView } from "./views/sync.js";
+import { openOfflineDatabase } from "./offline-store.js";
+import { synchronizeQueue } from "./sync-engine.js";
 import { mountUserDetail } from "./views/user-detail.js";
 import { mountUserForm } from "./views/user-form.js";
 import { mountUserList } from "./views/user-list.js";
@@ -65,6 +68,65 @@ const api = createApiClient({
   isDevAdapter: () => state.devAdapterEnabled
 });
 
+function syncOwnerId() {
+  return state.user?.userId ?? null;
+}
+
+let backgroundSyncTimer = null;
+let syncInFlight = null;
+
+async function runBackgroundSync() {
+  const ownerUserId = syncOwnerId();
+  if (!state.authenticated || !ownerUserId || navigator.onLine === false) return null;
+  if (syncInFlight) return syncInFlight;
+  syncInFlight = (async () => {
+    try {
+      const db = await openOfflineDatabase();
+      try {
+        const summary = await synchronizeQueue({
+          db,
+          api,
+          ownerUserId,
+          online: navigator.onLine !== false,
+          now: () => Date.now()
+        });
+        if (summary.accepted || summary.needsReview || summary.failed) {
+          window.dispatchEvent(new CustomEvent("pttpb:sync-updated"));
+          if (summary.needsReview > 0 || summary.failed > 0) {
+            notify(
+              `Offline sync: ${summary.accepted} accepted, ${summary.needsReview} need review, ${summary.failed} failed.`,
+              "info"
+            );
+          } else {
+            notify(`Offline sync complete: ${summary.accepted} operation(s) accepted by server.`, "success");
+          }
+        }
+        return summary;
+      } finally {
+        db.close();
+      }
+    } catch (err) {
+      console.warn("Offline sync failed temporarily:", err?.code ?? err?.name ?? "error");
+      return null;
+    } finally {
+      syncInFlight = null;
+    }
+  })();
+  return syncInFlight;
+}
+
+function startBackgroundSync() {
+  if (backgroundSyncTimer) return;
+  backgroundSyncTimer = window.setInterval(() => {
+    if (state.authenticated) runBackgroundSync();
+  }, 15000);
+  window.addEventListener("online", () => {
+    runBackgroundSync();
+    window.dispatchEvent(new CustomEvent("pttpb:sync-updated"));
+  });
+  window.addEventListener("offline", () => window.dispatchEvent(new CustomEvent("pttpb:sync-updated")));
+}
+
 function notify(message, type = "success") {
   const el = document.createElement("div");
   el.className = `toast toast-${type}`;
@@ -108,9 +170,11 @@ function updateNav() {
   const navUsers = document.getElementById("nav-users");
   const navProfile = document.getElementById("nav-profile");
   const navLogin = document.getElementById("nav-login");
+  const navSync = document.getElementById("nav-sync");
   navUsers?.classList.toggle("hidden", !(state.authenticated && state.canManageUsers));
   navProfile?.classList.toggle("hidden", !state.authenticated);
   navLogin?.classList.toggle("hidden", state.authenticated);
+  navSync?.classList.toggle("hidden", !state.authenticated);
 }
 
 function renderAuthBanner() {
@@ -236,6 +300,7 @@ function parseRoute() {
 
   if (path === "/login") return { view: "login" };
   if (path === "/profile") return { view: "profile" };
+  if (path === "/sync") return { view: "sync" };
   if (path === "/admin/users") return { view: "user-list" };
   if (path === "/admin/users/new") return { view: "user-create" };
   const userEditMatch = path.match(/^\/admin\/users\/([^/]+)\/edit$/);
@@ -291,6 +356,8 @@ function renderRoute() {
         await loadIdentity();
         updateNav();
         renderAuthBanner();
+        startBackgroundSync();
+        runBackgroundSync();
         navigate("#/customers");
         renderRoute();
       }
@@ -309,20 +376,30 @@ function renderRoute() {
   const navBatches = document.getElementById("nav-batches");
   const navUsers = document.getElementById("nav-users");
   const navProfile = document.getElementById("nav-profile");
+  const navSync = document.getElementById("nav-sync");
   const isTicketRoute = route.view.startsWith("ticket-");
   const isBatchRoute = route.view.startsWith("batch-");
   const isUserRoute = route.view.startsWith("user-");
   const isProfileRoute = route.view === "profile";
-  const isCustomerRoute = !isTicketRoute && !isBatchRoute && !isUserRoute && !isProfileRoute;
+  const isSyncRoute = route.view === "sync";
+  const isCustomerRoute = !isTicketRoute && !isBatchRoute && !isUserRoute && !isProfileRoute && !isSyncRoute;
   navCustomers?.classList.toggle("active", isCustomerRoute);
   navTickets?.classList.toggle("active", isTicketRoute);
   navBatches?.classList.toggle("active", isBatchRoute);
   navUsers?.classList.toggle("active", isUserRoute);
   navProfile?.classList.toggle("active", isProfileRoute);
+  navSync?.classList.toggle("active", isSyncRoute);
 
   switch (route.view) {
     case "profile":
       return mountProfile({ container: appContainer, api, user: state.user });
+    case "sync":
+      return mountSyncView({
+        container: appContainer,
+        api,
+        ownerUserId: syncOwnerId(),
+        notify
+      });
     case "user-list":
       return mountUserList({ container: appContainer, api, allowed: state.canManageUsers, state });
     case "user-create":
@@ -381,7 +458,7 @@ function renderRoute() {
     case "ticket-create":
       return mountTicketForm({ container: appContainer, api, kind: route.kind, notify, onNavigate: navigate, actorUserId: state.user?.userId ?? null });
     case "ticket-detail":
-      return mountTicketDetail({ container: appContainer, api, ticketId: route.ticketId, notify });
+      return mountTicketDetail({ container: appContainer, api, ticketId: route.ticketId, notify, ownerUserId: syncOwnerId() });
     case "batch-list":
       return mountBatchList({ container: appContainer, api, state, canCreate: state.batchCapabilities.canCreateBatch });
     case "batch-create":
@@ -407,6 +484,8 @@ async function bootstrap() {
     updateNav();
     renderAuthBanner();
     renderRoute();
+    startBackgroundSync();
+    if (state.authenticated) runBackgroundSync();
   } catch (err) {
     authBanner.className = "auth-banner auth-banner-error";
     authBanner.innerHTML = `<div class="auth-banner-inner"><span><strong>Server Error:</strong> ${escapeHtml(err.message)}</span></div>`;

@@ -37,10 +37,18 @@ export function setSelectedDevRole(role) {
 }
 
 export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis), isDevAdapter = () => false } = {}) {
-  async function request(path, { method = "GET", body = undefined } = {}) {
+  async function request(
+    path,
+    { method = "GET", body = undefined, rawBody = undefined, contentType = null, uploadToken = null } = {}
+  ) {
     const headers = { Accept: "application/json" };
-    if (body !== undefined) {
+    if (rawBody !== undefined) {
+      headers["Content-Type"] = contentType ?? "application/octet-stream";
+    } else if (body !== undefined) {
       headers["Content-Type"] = "application/json";
+    }
+    if (uploadToken) {
+      headers["X-Upload-Token"] = uploadToken;
     }
     if (isDevAdapter()) {
       const persona = DEV_PERSONAS[getSelectedDevRole()] ?? DEV_PERSONAS.SUPERUSER;
@@ -49,10 +57,14 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
       headers["X-Dev-User-Name"] = persona.displayName;
     }
 
+    let requestBody;
+    if (rawBody !== undefined) requestBody = rawBody;
+    else if (body !== undefined) requestBody = JSON.stringify(body);
+
     const response = await fetchImpl(path, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined
+      body: requestBody
     });
 
     const correlationId = response.headers.get("X-Correlation-Id");
@@ -211,6 +223,58 @@ export function createApiClient({ fetchImpl = globalThis.fetch.bind(globalThis),
       ticketCommand(ticketId, "cancel", { reason }, expectedVersion),
     requestCancellation: (ticketId, expectedVersion, reason) =>
       ticketCommand(ticketId, "cancel-request", { reason }, expectedVersion),
+
+    // Task 05 Work Stage Evidence & Offline Synchronization
+    completeWorkStage: (ticketId, expectedVersion, payload) =>
+      ticketCommand(ticketId, "work-stages", payload, expectedVersion),
+    createAttachmentUploadIntent: (payload) =>
+      request("/api/v1/attachments/upload-intents", { method: "POST", body: payload }),
+    uploadAttachmentContent: (attachmentId, bytes, { uploadToken = null, contentType = "application/octet-stream" } = {}) =>
+      request(`/api/v1/attachments/${encodeURIComponent(attachmentId)}/content`, {
+        method: "PUT",
+        rawBody: bytes,
+        contentType,
+        uploadToken
+      }),
+    confirmAttachment: (attachmentId) =>
+      request(`/api/v1/attachments/${encodeURIComponent(attachmentId)}/confirm`, { method: "POST", body: {} }),
+    getAttachment: (attachmentId) => request(`/api/v1/attachments/${encodeURIComponent(attachmentId)}`),
+    downloadAttachmentContent: async (attachmentId) => {
+      const headers = { Accept: "image/jpeg,application/pdf,*/*" };
+      if (isDevAdapter()) {
+        const persona = DEV_PERSONAS[getSelectedDevRole()] ?? DEV_PERSONAS.SUPERUSER;
+        headers["X-Dev-User-Id"] = persona.userId;
+        headers["X-Dev-User-Role"] = persona.role;
+        headers["X-Dev-User-Name"] = persona.displayName;
+      }
+      const response = await fetchImpl(`/api/v1/attachments/${encodeURIComponent(attachmentId)}/content`, {
+        method: "GET",
+        headers
+      });
+      if (!response.ok) {
+        let errObj = {};
+        try {
+          const data = await response.json();
+          errObj = data?.error ?? data ?? {};
+        } catch {
+          errObj = {};
+        }
+        throw new ApiClientError(
+          response.status,
+          errObj.code ?? `HTTP_${response.status}`,
+          errObj.message ?? `Could not download evidence (${response.status}).`
+        );
+      }
+      return response.blob();
+    },
+    syncCommands: (commands) =>
+      request("/api/v1/sync/commands", { method: "POST", body: { commands } }),
+    getSyncChanges: (cursor = "") => {
+      const params = new URLSearchParams();
+      if (cursor) params.set("cursor", cursor);
+      const qs = params.toString();
+      return request(`/api/v1/sync/changes${qs ? `?${qs}` : ""}`);
+    },
 
     // Task 03 Mobilization Batch
     listBatches: ({ status = "ALL", customerId = "", workLocationId = "", limit = 20, offset = 0 } = {}) => {
